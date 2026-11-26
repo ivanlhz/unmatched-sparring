@@ -17,12 +17,12 @@ import time
 from dataclasses import replace
 
 from .. import ai_double, decision_log, enraged, tracks
-from ..ai_medusa import GAZE, Act, MedusaAI, scheme_fighter
+from ..ai_medusa import GAZE, Act, MedusaAI, boost_effect_value, scheme_fighter
 from ..cards import Card
 from ..combat import is_medusa_card
 from ..controller import Controller
 from ..state import Fighter, Game
-from .adapter import EngineState, EvalWeights, hero_weights, Knowledge, by_title, plan_frenzy, sidekick_plan
+from .adapter import EngineState, EvalWeights, hero_weights, Knowledge, by_title, plan_frenzy, reach, sidekick_plan
 from .defense import settle
 from .plans import compare_plans
 from .ismcts import ISMCTS, SearchConfig, SearchReport
@@ -221,6 +221,8 @@ class IsmctsMedusa(Controller):
             _, dest, policy = sub.get("place", ("place", hero.pos, "stay"))
             extra = (boost.boost if boost else 0) + game.maneuver_bonus(self.me, boost)
             plan = sidekick_plan(game, self.me, extra, policy, hero_dest=dest)
+            if boost is not None and self._boost_is_idle(game, boost, dest, policy, plan):
+                boost = None        # the same squares without the card: spending it is a pure loss (Elektra's 2nd maneuver, 12:08)
             return Act("maneuver", fid=hero.fid, moves=dict(((hero.fid, dest),) + plan), boost=boost)
         if kind == "scheme" and first[2] is not None:
             return Act("glance", fid=hero.fid, target=first[2], card=by_title(hand, first[1]))
@@ -231,6 +233,17 @@ class IsmctsMedusa(Controller):
             card = by_title(hand, first[1])
             return Act("scheme", fid=scheme_fighter(game, self.me, card).fid, card=card, variant=first[3])
         raise ValueError(f"move without an equivalent action: {chosen!r}")
+
+    def _boost_is_idle(self, game: Game, boost: Card, dest: int, policy: str, plan) -> bool:
+        """The maneuver ends on the very same squares without the boost (hero in reach of its plain move, every sidekick where the plan
+        without the card puts it) and the card's BOOSTED WITH is worth nothing: the card stays in the hand."""
+        hero = game.hero(self.me)
+        if game.fx.hero_rule(self.me, "maneuver_boost_places_hero") or boost_effect_value(game, self.me, boost) > 0:
+            return False
+        bare = game.maneuver_bonus(self.me, None)
+        if dest != hero.pos and dest not in reach(game, hero, hero.move + bare):
+            return False
+        return sidekick_plan(game, self.me, bare, policy, hero_dest=dest) == plan
 
     def execute(self, game: Game, act: Act) -> None:
         self.heuristic.execute(game, act)
