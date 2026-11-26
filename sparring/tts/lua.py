@@ -3784,7 +3784,8 @@ MAX_BOX_SLOTS = 7
 BOX_CARD_SHORT, BOX_CARD_LONG = 2.2, 3.3      # a card on the table: its width and its height, whichever way it is turned
 BOX_GAP = 0.3                                 # between the Box and her deck when it lies beside it
 BOX_PILE_GAP = 0.2                            # between her deck and the first Misery of the pile
-BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # how far each new Misery lies from the one under it, along the card's own bottom edge: the tightest that still shows each name is tried when the roomy one does not fit
+BOX_PILE_SPREAD = 0.25                        # the clear gap between two revealed Miseries lying side by side (Ivan 26/11/2026, live: the cascade laid them too close together)
+BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # the old cascade, kept as the fall-back when the side-by-side row fits nowhere: how far each new Misery lies from the one under it, along the card's own bottom edge
 BOX_PILE_MARGIN = 0.05                        # the reveal zone around the pile (the plan keeps this much clear around each card too)
 BOX_ZONE_MARGIN = 0.2                         # a Box zone is the deck's own footprint plus this
 BOX_ZONE_SIZE = 3.8                           # side of the square zone made when the Box is not on the table yet (its turn is not known): fits any way up
@@ -3858,7 +3859,7 @@ _BOX_FINDER = """local function findBox(guid)
 end
 """
 
-_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@
+_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN, SPREAD = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@, @SPREAD@
 local function aabb(o)
   local b = o.getBounds()
   return {cx = b.center.x, cz = b.center.z, hx = b.size.x / 2, hz = b.size.z / 2}
@@ -3905,10 +3906,13 @@ local function pilePlan(P)
     if sa ~= sb then return sa > sb end
     return a[2] > b[2]
   end)
-  local tries = {{"below"}, {"side", sides[1]}, {"side", sides[2]}, {"above"}}
+  -- first a row of whole cards side by side (no overlap), starting just below the deck and running across her view; the cascades only when no row fits
+  local tries = {{"below", sides[1], true}, {"below", sides[2], true}, {"below"}, {"side", sides[1]}, {"side", sides[2]}, {"above"}}
   local best = nil
   for i, try in ipairs(tries) do
-    for _, step in ipairs(STEPS) do
+    local steps, rx, rz = STEPS, P.dx, P.dz
+    if try[3] then steps, rx, rz = {CARD_S + SPREAD}, try[2][1], try[2][2] end
+    for _, step in ipairs(steps) do
       local ox, oz = 0, 0
       if try[1] == "below" then
         local r = deckAlong / 2 + GAP + CARD_L / 2
@@ -3922,7 +3926,7 @@ local function pilePlan(P)
       end
       local rects, area = {}, 0
       for k = 1, SLOTS do
-        rects[k] = {cx = P.ax + ox + P.dx * (k - 1) * step, cz = P.az + oz + P.dz * (k - 1) * step, hx = hx, hz = hz}
+        rects[k] = {cx = P.ax + ox + rx * (k - 1) * step, cz = P.az + oz + rz * (k - 1) * step, hx = hx, hz = hz}
         area = area + crowd({cx = rects[k].cx, cz = rects[k].cz, hx = hx + MARGIN, hz = hz + MARGIN}, obs, P.limits)
       end
       local plan = {step = step, rects = rects, area = area, side = try[1]}
@@ -3945,6 +3949,7 @@ end
 """
 _PILE_LUA = (_PILE_LUA.replace("@S@", repr(BOX_CARD_SHORT)).replace("@L@", repr(BOX_CARD_LONG)).replace("@GAP@", repr(BOX_PILE_GAP))
              .replace("@TOL@", repr(BOX_OVERLAP_TOLERANCE)).replace("@SLOTS@", repr(MAX_BOX_SLOTS)).replace("@MARGIN@", repr(BOX_PILE_MARGIN))
+             .replace("@SPREAD@", repr(BOX_PILE_SPREAD))
              .replace("@STEPS@", "{" + ", ".join(repr(v) for v in BOX_PILE_STEPS) + "}"))
 
 

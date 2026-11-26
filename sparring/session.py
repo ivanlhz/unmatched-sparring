@@ -1424,9 +1424,12 @@ class Session:
                 self._combat_step_done(self.pending)
             return
         asked = run.awaiting
+        alive = self._alive_map()
         ok = self._guarded(lambda: self._answer_run(run, value))
         hidden.close_row(self, value, ok)
         peek.answered(self, asked, value, ok)     # the card of the row goes back on top or to the bottom of the bot's deck
+        if ok:
+            self._table_follows_answer(run, alive)
         if ok and run.done:
             if kind == "effect":
                 self.free_effect = None
@@ -1434,6 +1437,18 @@ class Session:
                 self.game.fx.parked.remove(run)
             self._effect_finished()
             self._effect_done(run)
+
+    def _table_follows_answer(self, run: EffectRun, alive_before: dict[str, bool]) -> None:
+        """What the answer just did to the fighters reaches the table at once, even when the run stops again at its next question (live
+        26/11/2026, Pandora's Box: PAIN hurt Elektra and defeated a Hand in the engine, but the dials and the miniature waited for the
+        end of the Box, so the table showed no damage while "reveal another?" was open and the human took it off by hand a second time).
+        A bot's fighter the step defeated is set aside by the bot like any other casualty; the human's own are theirs, said as before."""
+        for fid, was in alive_before.items():
+            f = self.game.fighters[fid]
+            if was and not f.alive and f.owner == self.bot:
+                self._announce_fall(f)
+        if not run.done:                          # a finished run writes them itself (`_effect_finished`)
+            self._write_dials(post=True)
 
     def _effect_done(self, run: EffectRun) -> None:
         """A run that stopped at a decision of the human is now done. A scheme (parked by `ongoing.resolve_scheme`)
