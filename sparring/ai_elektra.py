@@ -83,3 +83,39 @@ def presses(game, owner: int) -> bool:
     With a shorter hand the search decides: pressed always she attacked more and lost more (28 seeds against Liz Sherman, 200
     iterations: 17 won unpressed, 14 pressed with a full hand, 11 from four cards, 12 always)."""
     return is_hers(game, owner) and len(game.players[owner].hand) >= _limit(game, owner) - FULL_ROOM
+
+
+SNAKEROOT = "Snakeroot Clan"
+HAND_NAME = "The Hand"
+
+
+def snakeroot_hand(game, owner: int):
+    """A Hand on the board that can take her place with Snakeroot Clan, or None (no Hand left, or `owner` does not play Elektra)."""
+    if not is_hers(game, owner):
+        return None
+    return next((f for f in game.own(owner) if f.name == HAND_NAME), None)
+
+
+def hand_price(hand, p_hit: float, harpy: float) -> float:
+    """What the swap costs when the Hand takes the blow: the Hand, a hit point and no more (`harpy` is the AI's price of a sidekick's
+    hit point). Ivan 26/11/2026, live: "defend with Snakeroot Clan and swap with a Hand, so the Hand dies and eats a lot of damage". The
+    Hand is a card engine worth a defense card, not the kill value the generic sidekick price protects, and the Resurrect brings it back."""
+    return -harpy * hand.max_hp * p_hit
+
+
+def swap_pays(game, this, blow: float) -> bool:
+    """Snakeroot Clan, "may swap": yes whenever the blow would hurt her, a Hand dying for it is the point of the card (the generic rule weighed
+    the Hand's kill value against the damage and let her take blows of three or four)."""
+    return bool(this.hero and snakeroot_hand(game, this.owner) and game.combat_damage_taken(this, blow) >= 1)
+
+
+SNAKEROOT_MARGIN = 1.2     # the heuristic must value Snakeroot Clan this much (one hit point) above the search's defense to override it
+
+
+def prefer_snakeroot(scores: list, chosen: str | None) -> bool:
+    """The search weighed the Hand's death like a kill of the rival's (its value in the evaluation) and let her take blows of two and three
+    hit points with Sai (Ivan 26/11/2026, live: "it is important to use Snakeroot Clan and swap with a Hand, so the Hand dies and eats a lot
+    of damage"). `scores` are the heuristic's, which prices the swap (`hand_price`): Snakeroot Clan is played when it is worth more than
+    the search's choice by `SNAKEROOT_MARGIN`."""
+    by_title = {s["move"][1]: s["score"] for s in scores}
+    return SNAKEROOT in by_title and chosen != SNAKEROOT and by_title[SNAKEROOT] >= by_title.get(chosen, float("-inf")) + SNAKEROOT_MARGIN

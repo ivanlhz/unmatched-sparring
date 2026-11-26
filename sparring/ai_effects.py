@@ -31,7 +31,7 @@ import random
 from functools import lru_cache
 from itertools import combinations
 
-from . import ai_achilles, ai_blackbeard, ai_little_red, ai_mary, ai_pandora, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
+from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_pandora, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
                         W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
@@ -869,6 +869,8 @@ class EffectAI:
             mates = [f for f in mates if this.pos is not None and f.pos in game.board.adj[this.pos]]
             margin = SPY_SWAP_MARGIN
         blow = req.extra.get("at_stake", 0)
+        if ai_elektra.snakeroot_hand(game, me) is not None:          # Snakeroot Clan: a Hand takes every blow that would hurt her (ai_elektra)
+            return ai_elektra.swap_pays(game, this, blow)
         lose = lambda f: -self.hp_change(f, f.hp - game.combat_damage_taken(f, blow), me, game)     # Luke Cage takes 2 less
         return any(lose(other) < lose(this) - margin for other in mates)
 

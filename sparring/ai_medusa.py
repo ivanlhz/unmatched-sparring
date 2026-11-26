@@ -63,7 +63,7 @@ from math import ceil, comb
 from . import ai_ciri as ciri_ai
 from . import decision_log, enraged
 from .cards import can_be_boost
-from .ai_hazards import attack_harm, zone_cover_factor, zone_hazard
+from .ai_hazards import after_heal, attack_harm, during_bonus, zone_cover_factor, zone_hazard
 from .combat import GAZE_DAMAGE, GLANCE_DAMAGE, ON_EARTH
 from .controller import Controller
 from .guard import guard_dest, hero_shielded, path_steps
@@ -523,18 +523,30 @@ class Model:
 
     def attack_dist(self, f: Fighter):
         bonus = self.game.attack_bonus(f)
-        return self.best_dist(("atk", f.name, bonus, self.voyages),
-                              lambda c: c.value + bonus + voyage_extra(c, self.voyages) if c.can_attack and c.usable_by(f.name) else None)
+        return self.best_dist(("atk", f.name, bonus, self.voyages, self.counters_key(f)), self.attack_value_fn(f, bonus))
+
+    def counters_key(self, f: Fighter) -> tuple:
+        """The ability counters of `f`'s owner, public on the table: a DURING bonus that counts them (Hera's Curiosity) changes the values."""
+        return tuple(sorted(self.game.fx.counters[f.owner].items()))
 
     def attack_value_fn(self, f: Fighter, bonus: int):
-        return lambda c: c.value + bonus + voyage_extra(c, self.voyages) if c.can_attack and c.usable_by(f.name) else None
+        """The value of each attack card of `f`'s hero: printed, plus the bonus, plus what the card counts DURING COMBAT (`during_bonus`)."""
+        return lambda c: (c.value + bonus + voyage_extra(c, self.voyages) + during_bonus(self.game, f.owner, c)
+                          if c.can_attack and c.usable_by(f.name) else None)
 
     def committed_harm_by_value(self, f: Fighter, target: Fighter | None = None, uncancelable: bool = False) -> dict:
         """value -> (discards, damage, direct) the committed attack's card effects do to the defender, averaged over the
         cards of the rival's pool that attack with that value (the committed card is, by symmetry, any of them).
         `uncancelable`: only the harm a cancel leaves standing (`uncancelable_harm`)."""
         fn = self.attack_value_fn(f, self.game.attack_bonus(f, target))
-        harm = (lambda c: uncancelable_harm(self.game, c, f)) if uncancelable else attack_harm
+        game = self.game
+
+        def harm(c):
+            if uncancelable and not is_uncancelable(c, game, f):
+                return (0.0, 0.0, 0.0)
+            discards, damage, direct = attack_harm(c)
+            return discards, damage, direct + after_heal(game, f.owner, c)      # the rival hero's heal (Aphrodite's Beauty) is a gain for it
+
         by_value: dict = {}
         for c in self.pool:
             v = fn(c)
@@ -551,11 +563,21 @@ class Model:
                 by_value.setdefault(v, []).append(c)
         return by_value
 
+    def committed_printed_values(self, f: Fighter, target: Fighter | None = None) -> dict:
+        """value -> the values those cards have once their effects are canceled (no DURING bonus: Hera's Curiosity is a 3 again), one per card
+        of the rival's pool that attacks with that value. What a cancel-effects defense meets instead of the value `committed_attack_dist` gives."""
+        fn = self.attack_value_fn(f, self.game.attack_bonus(f, target))
+        by_value: dict = {}
+        for c in self.pool:
+            if (v := fn(c)) is not None:
+                by_value.setdefault(v, []).append(v if is_uncancelable(c, self.game, f) else v - during_bonus(self.game, f.owner, c))
+        return by_value
+
     def committed_attack_dist(self, f: Fighter, target: Fighter | None = None):
         """Value of the attack given that the rival has already played a card: without the "has no card" mass, renormalized."""
         bonus = self.game.attack_bonus(f, target)
         fn = self.attack_value_fn(f, bonus)
-        dist = [(p, v) for p, v in self.best_dist(("commit", f.name, bonus, self.voyages), fn, max(self.h, 1)) if v is not None]
+        dist = [(p, v) for p, v in self.best_dist(("commit", f.name, bonus, self.voyages, self.counters_key(f)), fn, max(self.h, 1)) if v is not None]
         total = sum(p for p, _ in dist)
         if total == 0:
             return [(1.0, 0)]
@@ -1918,15 +1940,18 @@ class MedusaAI(Controller):
             if second is not None:            # the second part of a double attack: its value is known and the card has no effects left
                 dist = [(1.0, second + ai_double.second_bonus(game, attacker, target))]
                 self._attack_harm = self._attack_harm_fixed = {}
-                self._attack_cards = {}
+                self._attack_cards = self._attack_printed = {}
             elif attack_card is not None:
-                dist = [(1.0, (attack_card.value or 0) + game.attack_bonus(attacker, target))]
+                during = during_bonus(game, attacker.owner, attack_card)
+                dist = [(1.0, (attack_card.value or 0) + game.attack_bonus(attacker, target) + during)]
+                self._attack_printed = {dist[0][1]: [dist[0][1] - during]}
                 self._attack_cards = {dist[0][1]: [attack_card]}
                 self._attack_harm = {dist[0][1]: attack_harm(attack_card)}
                 self._attack_harm_fixed = {dist[0][1]: uncancelable_harm(game, attack_card, attacker)}
             else:
                 dist = model.committed_attack_dist(attacker, target)
                 self._attack_cards = model.committed_cards_by_value(attacker, target)
+                self._attack_printed = model.committed_printed_values(attacker, target)
                 self._attack_harm = model.committed_harm_by_value(attacker, target)
                 self._attack_harm_fixed = model.committed_harm_by_value(attacker, target, uncancelable=True)
             best, best_v = None, None
@@ -1947,7 +1972,7 @@ class MedusaAI(Controller):
         finally:
             self._attacker = self._defender = None
             self._attack_harm = self._attack_harm_fixed = {}
-            self._attack_cards = {}
+            self._attack_cards = self._attack_printed = {}
         return best
 
     def mists_dist(self, game: Game, model: Model, attacker: Fighter, target: Fighter | None = None) -> list[tuple[float, int]]:
@@ -2056,9 +2081,14 @@ class MedusaAI(Controller):
         # Bloody Mary's Mirror Image copies the PRINTED value of the attack it meets: only what the attacker adds to it (a bonus) gets through
         mirror_bonus = (game.attack_bonus(attacker, target) if attacker is not None else 0) if c is not None and ai_mary.is_mirror(game, target.owner, c) else None
 
+        blows = dist
+        if c is not None and cancels_effects(c) and getattr(self, "_attack_printed", None):
+            # a cancel-effects defense meets the printed value: the DURING bonus (Hera's Curiosity +1 per revealed MISERY) is canceled with the rest
+            blows = [(p / len(printed), v) for p, av in dist for printed in [self._attack_printed.get(av) or [av]] for v in printed]
+
         def tally(victim: Fighter):
             exp = p_dead = p_hit = p_block = 0.0
-            for p, av in dist:
+            for p, av in blows:
                 value = dv if mirror_bonus is None else (av or 0) - mirror_bonus
                 net = game.combat_damage_taken(victim, max(0, (av or 0) - value)) if av is not None else 0
                 if c is not None and c.title == DEEDS and victim is target:
@@ -2081,6 +2111,10 @@ class MedusaAI(Controller):
             swapped = tally(luke)
             if price(luke, *swapped[:3]) > v:
                 (exp, p_dead, p_hit, p_block), v = swapped, price(luke, *swapped[:3])
+        if c is not None and c.title == ai_elektra.SNAKEROOT and target.hero and (hand := ai_elektra.snakeroot_hand(game, target.owner)) is not None:
+            swapped = tally(hand)         # she may swap with a Hand and the Hand is the defender (Ivan 26/11/2026): the cheaper blow of the two
+            if ai_elektra.hand_price(hand, swapped[2], HARPY_VALUE) > v and p_hit > 0:
+                (exp, p_dead, p_hit, p_block), v = swapped, ai_elektra.hand_price(hand, swapped[2], HARPY_VALUE)
         v -= self.attack_effect_harm(game, effects_dist, target, c, effects_harm)
         self._second_loss = self.second_part_loss(game, target, dist, c, dv, price)
         v -= self._second_loss

@@ -16,7 +16,7 @@ import random
 import time
 from dataclasses import replace
 
-from .. import ai_double, decision_log, enraged, tracks
+from .. import ai_double, ai_elektra, decision_log, enraged, tracks
 from ..ai_medusa import GAZE, Act, MedusaAI, boost_effect_value, scheme_fighter
 from ..cards import Card
 from ..combat import is_medusa_card
@@ -200,7 +200,12 @@ class IsmctsMedusa(Controller):
             return None
         move = self._decide(root)[0]
         move = settle(root, self.last_report, move, self.config.seed)
-        return by_title(game.players[self.me].hand, move[1]) if move[1] is not None else None
+        card = by_title(game.players[self.me].hand, move[1]) if move[1] is not None else None
+        if ai_elektra.snakeroot_hand(game, self.me) is not None and any(c.title == ai_elektra.SNAKEROOT for c in game.players[self.me].hand):
+            self.heuristic._choose_defense(game, attacker, target, attack_card)
+            if ai_elektra.prefer_snakeroot(self.heuristic._defense_scores, None if card is None else card.title):
+                return by_title(game.players[self.me].hand, ai_elektra.SNAKEROOT)
+        return card
 
     def to_act(self, game: Game, chosen: list) -> Act:
         """From the chain of sub-moves to the `Act` that `execute` and the session understand."""
