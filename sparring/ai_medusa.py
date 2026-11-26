@@ -409,6 +409,7 @@ def discard_cut(game: Game, player: int, cards, key, n: int, hand=None) -> list:
     by_key = lambda group: sorted(group, key=lambda c: (key(c), c.card_id))
     live = [c for c in cards if can_use(game, player, c)]
     order = by_key(c for c in cards if c not in live) + by_key(live)
+    order = [c for c in order if not ai_elektra.combo_piece(game, player, c)] + [c for c in order if ai_elektra.combo_piece(game, player, c)]    # Elektra's combo goes last (Ivan 26/11/2026: the limit threw both Mesmerize away)
     out, kept = order[:n], order[n:]
     defends = lambda c: c.can_defend and can_use(game, player, c)
     left = list(cards if hand is None else hand)       # what stays, by position: a hand may hold one card object twice (a search clone)

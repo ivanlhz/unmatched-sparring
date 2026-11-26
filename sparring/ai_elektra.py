@@ -54,8 +54,18 @@ def holds(game, owner: int, card) -> bool:
         # the combo itself: the Mesmerize first, so the rival has lost its defenses when the Hand strike
         return card.title == FIST and _count(hand, MESMERIZE) > 0 and game.turn == owner
     if card.title == MESMERIZE:
-        return True
+        # resurrected and waiting, but the hand is about full: the limit would throw it away, so it strips a rival card now (Ivan 26/11/2026)
+        return not (resurrected(game, owner) and game.turn == owner and len(hand) >= _limit(game, owner) - 1)
     return _count(hand, FIST) <= KEEP_FISTS
+
+
+def _limit(game, owner: int) -> int:
+    return game.fx.hand_limit(owner, game.hand_cap(owner))
+
+
+def combo_piece(game, owner: int, card) -> bool:
+    """A card of the combo (Mesmerize, The Fist) in Elektra's hand: the hand limit throws everything else away first."""
+    return card.title in (MESMERIZE, FIST) and is_hers(game, owner)
 
 
 def discard_key(game, owner: int, card) -> tuple:
