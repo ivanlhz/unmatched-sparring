@@ -203,14 +203,15 @@ def test_mesmerize_looks_at_the_hand_and_gains_an_action_and_discards_nothing_be
     assert sorted(c.card_id for c in g.players[0].known.cards(g.players[1])) == sorted([k.card_id, w.card_id])
 
 
-def test_mesmerize_resurrected_also_makes_them_discard_the_card_she_chooses(bprd):
+def test_mesmerize_resurrected_also_makes_them_discard_their_best_defense(bprd):
+    """The bot's Elektra chooses from the hand it has just seen (`ControllerChooser._from_rival_hand`): the best defense before the most
+    valuable card (Ivan 26/11/2026, `ai_elektra.discard_key`: her combo strips the defenses). Katana (attack 6) stays, the 5 defense goes."""
     g = resurrected(mk(bprd))
     k = hand_of(g, 1, "Katana")
     w = wall(g)
-    g.controllers[0].queue = [lambda r: [k.card_id] if k.card_id in r.options else list(r.options)[:1]]
     actions = g.actions_left
     g.play_scheme(0, g.fighters["elektra"], give(g, 0, "Mesmerize"))
-    assert g.players[1].hand == [w] and k in g.players[1].discard and g.actions_left == actions
+    assert g.players[1].hand == [k] and w in g.players[1].discard and g.actions_left == actions
 
 
 def test_ninjitsu_places_the_fighter_that_played_it_in_any_space(bprd):
