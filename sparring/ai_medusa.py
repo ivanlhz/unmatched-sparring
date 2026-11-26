@@ -2113,8 +2113,8 @@ class MedusaAI(Controller):
                 (exp, p_dead, p_hit, p_block), v = swapped, price(luke, *swapped[:3])
         if c is not None and c.title == ai_elektra.SNAKEROOT and target.hero and (hand := ai_elektra.snakeroot_hand(game, target.owner)) is not None:
             swapped = tally(hand)         # she may swap with a Hand and the Hand is the defender (Ivan 26/11/2026): the cheaper blow of the two
-            if ai_elektra.hand_price(hand, swapped[2], HARPY_VALUE) > v and p_hit > 0:
-                (exp, p_dead, p_hit, p_block), v = swapped, ai_elektra.hand_price(hand, swapped[2], HARPY_VALUE)
+            if ai_elektra.hand_price(game, hand, swapped[2], HARPY_VALUE) > v and p_hit > 0:
+                (exp, p_dead, p_hit, p_block), v = swapped, ai_elektra.hand_price(game, hand, swapped[2], HARPY_VALUE)
         v -= self.attack_effect_harm(game, effects_dist, target, c, effects_harm)
         self._second_loss = self.second_part_loss(game, target, dist, c, dv, price)
         v -= self._second_loss

@@ -203,7 +203,8 @@ class IsmctsMedusa(Controller):
         card = by_title(game.players[self.me].hand, move[1]) if move[1] is not None else None
         if ai_elektra.snakeroot_hand(game, self.me) is not None and any(c.title == ai_elektra.SNAKEROOT for c in game.players[self.me].hand):
             self.heuristic._choose_defense(game, attacker, target, attack_card)
-            if ai_elektra.prefer_snakeroot(self.heuristic._defense_scores, None if card is None else card.title):
+            if ai_elektra.prefer_snakeroot(self.heuristic._defense_scores, None if card is None else card.title,
+                                          ai_elektra.hand_is_free(game, self.me)):
                 return by_title(game.players[self.me].hand, ai_elektra.SNAKEROOT)
         return card
 

@@ -96,11 +96,19 @@ def snakeroot_hand(game, owner: int):
     return next((f for f in game.own(owner) if f.name == HAND_NAME), None)
 
 
-def hand_price(hand, p_hit: float, harpy: float) -> float:
+def hand_is_free(game, owner: int) -> bool:
+    """A Hand lost in her first life costs nothing: it comes back with her at the Resurrect (also the ones defeated earlier, the three
+    `revive` of her effects file) and Hands of Red can return one sooner (Ivan 26/11/2026, live game 20261126-193643: at 2 health the
+    search chose no defense against Hera's Curiosity because falling in the first life looked cheap)."""
+    return is_hers(game, owner) and not resurrected(game, owner)
+
+
+def hand_price(game, hand, p_hit: float, harpy: float) -> float:
     """What the swap costs when the Hand takes the blow: the Hand, a hit point and no more (`harpy` is the AI's price of a sidekick's
     hit point). Ivan 26/11/2026, live: "defend with Snakeroot Clan and swap with a Hand, so the Hand dies and eats a lot of damage". The
-    Hand is a card engine worth a defense card, not the kill value the generic sidekick price protects, and the Resurrect brings it back."""
-    return -harpy * hand.max_hp * p_hit
+    Hand is a card engine worth a defense card, not the kill value the generic sidekick price protects, and the Resurrect brings it back.
+    In the first life it is free (`hand_is_free`); resurrected there is no second Resurrect and the combo needs a Hand on the board."""
+    return 0.0 if hand_is_free(game, hand.owner) else -harpy * hand.max_hp * p_hit
 
 
 def swap_pays(game, this, blow: float) -> bool:
@@ -112,10 +120,11 @@ def swap_pays(game, this, blow: float) -> bool:
 SNAKEROOT_MARGIN = 1.2     # the heuristic must value Snakeroot Clan this much (one hit point) above the search's defense to override it
 
 
-def prefer_snakeroot(scores: list, chosen: str | None) -> bool:
+def prefer_snakeroot(scores: list, chosen: str | None, free: bool = False) -> bool:
     """The search weighed the Hand's death like a kill of the rival's (its value in the evaluation) and let her take blows of two and three
     hit points with Sai (Ivan 26/11/2026, live: "it is important to use Snakeroot Clan and swap with a Hand, so the Hand dies and eats a lot
     of damage"). `scores` are the heuristic's, which prices the swap (`hand_price`): Snakeroot Clan is played when it is worth more than
-    the search's choice by `SNAKEROOT_MARGIN`."""
+    the search's choice by `SNAKEROOT_MARGIN`; with the Hand free (`hand_is_free`, her first life: live game 20261126-193643, the search let
+    Cloaked In Shadow take a hit point at two health) by anything: it then costs only the card, and the blow it stops is a Hand that returns."""
     by_title = {s["move"][1]: s["score"] for s in scores}
-    return SNAKEROOT in by_title and chosen != SNAKEROOT and by_title[SNAKEROOT] >= by_title.get(chosen, float("-inf")) + SNAKEROOT_MARGIN
+    return SNAKEROOT in by_title and chosen != SNAKEROOT and by_title[SNAKEROOT] >= by_title.get(chosen, float("-inf")) + (0.0 if free else SNAKEROOT_MARGIN)

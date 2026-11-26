@@ -114,3 +114,77 @@ def test_with_many_miseries_out_the_search_cancels_the_effects_too(bprd, seed):
     ai.me = 1
     g, pandora, bullseye = pandora_table(bprd, ai, 4, ["Feint", "Tactical Retreat"])
     assert ai.choose_defense(g, pandora, bullseye).title == "Feint"
+
+
+# ---------------------------------------------------------------- live game 20261126-193643: a Hand lost in the first life is free
+
+def elektra_vs_pandora(bprd, ai, hand, hp=2, revealed=5):
+    """Elektra (player 0, the bot, first life) at `hp`, the four Hand one to a zone, Pandora (human seat, her turn) next to her with `revealed`
+    Miseries out and Hera's Curiosity in her hand."""
+    g = Game.new(bprd, 3, controllers={0: ai, 1: Answers()}, heroes=("elektra", "pandora"), bot_player=0)
+    g.turn, g.turn_no = 1, 2
+    g.begin_turn(emit=False)
+    for p in g.players:
+        p.hand.clear()
+    pandora, e = pair(g, "pandora", "elektra")
+    far = [s for s in sorted(g.board.spaces, reverse=True) if not g.board.share_zone(s, e.pos) and all(f.pos != s for f in g.fighters.values() if f.alive)]
+    for h, s in zip(HANDS, far):
+        g.fighters[h].pos = s
+    g.fx.set_counter(1, "revealed", revealed)
+    e.hp = hp
+    for title in hand:
+        give(g, 0, title)
+    for title in ("Hera's Curiosity", "Hindsight"):
+        give(g, 1, title)
+    return g, pandora, e
+
+
+LIVE_HAND = ["Snakeroot Clan", "Whirlwind", "Cloaked In Shadow", "Ninjitsu"]
+
+
+def test_the_heuristic_defends_with_snakeroot_clan_at_two_health_against_hera_with_five_miseries_out(bprd):
+    ai = MedusaAI(0)
+    g, pandora, e = elektra_vs_pandora(bprd, ai, LIVE_HAND)
+    assert ai.choose_defense(g, pandora, e).title == "Snakeroot Clan"
+    assert ai.choose_defense(g, pandora, e, give(g, 1, "Hera's Curiosity", 1)).title == "Snakeroot Clan"
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_the_search_defends_with_snakeroot_clan_in_the_live_situation(bprd, seed):
+    ai = make_bot_ai({"ai": "ismcts", "ai_iterations": 150, "ai_seed": seed})
+    ai.me = 0
+    g, pandora, e = elektra_vs_pandora(bprd, ai, LIVE_HAND)
+    assert ai.choose_defense(g, pandora, e, give(g, 1, "Hera's Curiosity", 1)).title == "Snakeroot Clan"
+
+
+def test_and_the_bot_swaps_so_a_hand_takes_the_blow_and_she_stays_on_the_board(bprd):
+    g, pandora, e = elektra_vs_pandora(bprd, MedusaAI(0), LIVE_HAND)
+    res = g.attack(pandora, e, give(g, 1, "Hera's Curiosity", 1), give(g, 0, "Snakeroot Clan"))
+    assert res.target in HANDS and e.alive and e.hp == 2 and g.fx.counter_value(0, "life") == 0
+
+
+def test_the_hands_lost_before_her_first_fall_come_back_with_her_all_four(bprd):
+    from test_elektra_effects import mk, remove_elektra, resurrect
+    g = mk(bprd)
+    g.defeat(g.fighters["hand2"])
+    g.defeat(g.fighters["hand4"])
+    remove_elektra(g)
+    resurrect(g, [lambda r: [r.options[0]]] * 8)
+    assert all(g.fighters[h].alive and g.fighters[h].pos is not None for h in HANDS)
+
+
+def test_a_hand_is_free_in_the_first_life_and_costs_a_hit_point_once_resurrected(bprd):
+    from sparring.ai_elektra import hand_price
+    g, _, e = elektra_vs_pandora(bprd, MedusaAI(0), [])
+    hand = g.fighters["hand1"]
+    assert hand_price(g, hand, 1.0, 0.9) == 0.0
+    g.fx.set_counter(0, "life", 2)
+    assert hand_price(g, hand, 1.0, 0.9) == -0.9
+
+
+def test_with_no_hand_to_swap_with_the_bot_does_not_pick_snakeroot_clan_for_its_value_one(bprd):
+    ai = MedusaAI(0)
+    g, pandora, e = elektra_vs_pandora(bprd, ai, LIVE_HAND, hp=7)
+    for h in HANDS:
+        g.defeat(g.fighters[h])
+    assert ai.choose_defense(g, pandora, e, give(g, 1, "Hera's Curiosity", 1)).title != "Snakeroot Clan"
