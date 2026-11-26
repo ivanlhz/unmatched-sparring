@@ -1,0 +1,64 @@
+"""Elektra's game plan (Ivan 26/11/2026, live): play passive in the first life, keep the combo for the second.
+
+First life: hold on with the Hand until they fall, spend the deck freely (the Resurrect shuffles the whole discard pile back into it) and
+keep in the hand the two Mesmerize and at least one The Fist, which come back to the hand anyway.
+
+Resurrected, the combo: the two Mesmerize first (each gives its action back and makes the rival discard the card she chooses: their best
+defenses), then the Hand around the rival attack with The Fist (3), each one deals itself the 1 damage, The Fist returns to the hand with
+one more action and the next Hand attacks with it, so the rival meets every blow with no defense left. While a piece of the combo is still
+to be drawn she waits: the Hand hold the line and make the rival spend cards killing them, Elektra stays out of reach.
+
+These are hard gates on the cards (like `ai_mary.holds_for_third`): the search's rollouts play the cards of a turn in random order and
+would never find the combo by themselves."""
+from __future__ import annotations
+
+HERO_FID = "elektra"
+MESMERIZE = "Mesmerize"
+FIST = "The Fist"
+RESURRECTED = 2            # the `life` counter of her effects: 0 first life, 1 off the board, 2 resurrected
+KEEP_FISTS = 1             # The Fist kept in the hand while the combo waits
+
+
+def is_hers(game, owner: int) -> bool:
+    return game.players[owner].hero.fid == HERO_FID
+
+
+def resurrected(game, owner: int) -> bool:
+    return game.fx.counter_value(owner, "life") >= RESURRECTED
+
+
+def _count(cards, title: str) -> int:
+    return sum(1 for c in cards if c.title == title)
+
+
+def combo_ready(game, owner: int) -> bool:
+    """Resurrected, a Hand on the board, and every Mesmerize and a The Fist she can still have are in the hand: a piece in the discard
+    pile (the rival made her discard it) is not waited for, only one still to be drawn from the deck."""
+    if not resurrected(game, owner):
+        return False
+    st = game.players[owner]
+    if not any(f.alive and not f.hero for f in game.own(owner)):
+        return False
+    hand, deck = st.hand, st.deck
+    mesmerize_wanted = min(2, _count(hand, MESMERIZE) + _count(deck, MESMERIZE))
+    fist_wanted = min(1, _count(hand, FIST) + _count(deck, FIST))
+    return _count(hand, MESMERIZE) >= mesmerize_wanted and _count(hand, FIST) >= fist_wanted
+
+
+def holds(game, owner: int, card) -> bool:
+    """`card` stays in Elektra's hand for now: not played as a scheme or an attack, not spent as a boost."""
+    if card.title not in (MESMERIZE, FIST) or not is_hers(game, owner):
+        return False
+    hand = game.players[owner].hand
+    if combo_ready(game, owner):
+        # the combo itself: the Mesmerize first, so the rival has lost its defenses when the Hand strike
+        return card.title == FIST and _count(hand, MESMERIZE) > 0 and game.turn == owner
+    if card.title == MESMERIZE:
+        return True
+    return _count(hand, FIST) <= KEEP_FISTS
+
+
+def discard_key(game, owner: int, card) -> tuple:
+    """Mesmerize resurrected: the rival's best defense goes first (the combo strips the two best), then the card it would miss most."""
+    defends = bool(card.can_defend)
+    return (not defends, -(card.value or 0) if defends else 0)

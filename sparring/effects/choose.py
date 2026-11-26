@@ -165,6 +165,9 @@ class ControllerChooser:
         # Ivan, 20/11: a card only a fallen fighter could play (Batter up! with Casey Jones defeated) is worth its boost alone
         worth = lambda c: card_worth(c) if can_use(game, of, c) else 0.5 * c.boost
         key = (lambda i: (-worth(seen[i]), i)) if game.players[req.player].hero.fid != "mary" else (lambda i: (-seen[i].boost, -worth(seen[i]), i))
+        if game.players[req.player].hero.fid == "elektra":       # Mesmerize: her combo strips the rival's best defenses (Ivan 26/11/2026)
+            from ..ai_elektra import discard_key
+            key = lambda i: (*discard_key(game, req.player, seen[i]), -worth(seen[i]), i)
         ranked = sorted((i for i in req.options if i in seen), key=key)      # Bloody Mary's Stolen Memories names the highest BOOST (Ivan 2026-11-20), ties by worth
         picked = ranked[:max(req.min, min(req.max, len(ranked)))]
         blind = [i for i in req.options if i not in picked]

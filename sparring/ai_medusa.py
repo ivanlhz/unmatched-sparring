@@ -70,7 +70,7 @@ from .guard import guard_dest, hero_shielded, path_steps
 from .effects.model import walk_ops
 from .effects.modifiers import boost_limit, card_effects, defers_defeat, is_uncancelable
 from .ai_profile import FINISHER_BOOSTS, STYLE_HIT_AND_RUN, derive_style
-from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_loki, ai_mary, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
+from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_elektra, ai_loki, ai_mary, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
 from .ai_sinbad import own_value as sinbad_own_value, voyage_count, voyage_extra
 from .effects.select import defeated
 from .state import ANUNG, EXHAUST_DAMAGE, Fighter, Game
@@ -314,7 +314,8 @@ def held_for_plan(game: Game, me: int, card, hand) -> bool:
     """The card serves the finisher (Sleight Of Hand, the Magician) and a Big Reveal may still come, or it is Bloody Mary's Speak Three
     Times waiting for her third action: the bot does not play it as a scheme or spend it as a Maneuver boost (a hard gate: the weights lost to
     the position value and the two-action planner)."""
-    return (card.title in SETUP_CARDS and finisher_plan(game, me, card, hand) is not None) or ai_mary.holds_for_third(game, me, card)
+    return (card.title in SETUP_CARDS and finisher_plan(game, me, card, hand) is not None) or ai_mary.holds_for_third(game, me, card) \
+        or ai_elektra.holds(game, me, card)
 
 
 def finisher_plan(game: Game, me: int, card, hand) -> str | None:
@@ -1024,7 +1025,7 @@ class MedusaAI(Controller):
                 seen = set()
                 for c in hand:
                     if (c.title in seen or not enraged.may_attack_with(game, self.me, c) or not c.usable_by(f.name)
-                            or not game.attack_card_reaches(f, t, c) or ai_mary.holds_for_third(game, self.me, c)):
+                            or not game.attack_card_reaches(f, t, c) or ai_mary.holds_for_third(game, self.me, c) or ai_elektra.holds(game, self.me, c)):
                         continue
                     seen.add(c.title)
                     value, dmg, kill = self.attack_outcome(game, model, f, t, c)

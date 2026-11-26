@@ -41,7 +41,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from math import comb, fsum, prod, sqrt
 
-from .. import ai_achilles, ai_double, ai_mary, enraged, off_board, pack, tracks, tricks
+from .. import ai_achilles, ai_double, ai_elektra, ai_mary, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
 from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, beside_stake, boost_effect_value, bot_may_spend,
                          can_use, discard_cut, exhaustion_owed, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
@@ -125,6 +125,7 @@ RESOLUTION: dict[str, float] = {"turn_plans": 1.0, "normalize": 1.0, "card_hp": 
 # their deck defends). A bot of another hero facing the Raptors keeps the old evaluation: one life there cost it attacks and, if
 # anything, games (120 paired games of Liz Sherman, features.json)
 HERO_EVAL: dict[str, dict[str, float]] = {"doctor-strange": {"caution": 0.3},
+                                          "elektra": {"caution": 1.5},      # passive: the Hand hold the line, Elektra stays out of reach (Ivan 26/11/2026, ai_elektra)
                                           "raptors": {"team_life": 1.0, "reserve": 1.0, "hand_reserve": 0.45}}
 
 
@@ -882,7 +883,7 @@ class EngineState:
     def _attack_titles(self, p: int, f: Fighter, target: Fighter | None = None) -> list[str]:
         """The titles `f` may attack with; with `target`, only the cards that can reach it (an adjacent-only attack)."""
         return list(dict.fromkeys(c.title for c in self.game.players[p].hand if enraged.may_attack_with(self.game, p, c) and c.usable_by(f.name)
-                                  and (target is None or self.game.attack_card_reaches(f, target, c)) and not (p == self.observer and ai_mary.holds_for_third(self.game, p, c))))
+                                  and (target is None or self.game.attack_card_reaches(f, target, c)) and not (p == self.observer and (ai_mary.holds_for_third(self.game, p, c) or ai_elektra.holds(self.game, p, c)))))
 
     def _attack_moves(self, p: int) -> list:
         g = self.game
@@ -906,6 +907,8 @@ class EngineState:
         for c in g.players[p].hand:
             if not c.is_scheme or c.title in seen or scheme_fighter(g, p, c) is None:
                 continue
+            if p == self.observer and ai_elektra.holds(g, p, c):
+                continue      # Elektra keeps her Mesmerize for the combo (ai_elektra)
             seen.add(c.title)
             if c.title == "A Momentary Glance":
                 out += [("scheme", c.title, t.fid, None) for t in g.foes(p) if g.board.share_zone(hero.pos, t.pos)]
