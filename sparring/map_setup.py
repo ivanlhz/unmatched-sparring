@@ -6,8 +6,9 @@ the catalog key (`data/maps/catalog.json`):
 
     {"bprd-hq": {"scale": 1.1, "position": [x, y, z], "rot_y": 270.0, "layout": {"bot": {...}, "human": {...}}}}
 
-`layout` has the shape of the `layout` key of config/table.json (see `sparring/table_layout.py`). A map without an entry is
-"not calibrated": the gate uses it as it lies (no scaling, no moving) with the default `layout` of config/table.json.
+`layout` has the shape of the `layout` key of config/table.json (see `sparring/table_layout.py`). An entry may leave `layout` out
+(a map that only remembers where the board lies): the gate still puts the board there, with the default `layout` of
+config/table.json. A map without an entry is "not calibrated": the gate uses it as it lies (no scaling, no moving).
 
 Nobody writes this file by hand: Ivan arranges the table with the map and both heroes and runs `python -m sparring.calibrate
 --map <key>`, which reads the live transforms and calls `save` here."""
@@ -29,7 +30,7 @@ class MapSetup:
     scale: float
     position: tuple[float, float, float]
     rot_y: float
-    layout: dict            # {"bot": {role: slot...}, "human": {...}} as in config/table.json
+    layout: dict | None     # {"bot": {role: slot...}, "human": {...}} as in config/table.json; None: the default layout
 
 
 def _number(value, key: str) -> float:
@@ -47,6 +48,8 @@ def parse_setup(slug: str, spec) -> MapSetup:
         raise ValueError(t("cfg.map_setups_bad", key=f"{slug}.scale"))
     position = table_layout._vec3(spec.get("position"), f"{slug}.position")
     layout = spec.get("layout")
+    if layout is None:
+        return MapSetup(scale, position, _number(spec.get("rot_y", 0.0), f"{slug}.rot_y"), None)
     if not isinstance(layout, dict):
         raise ValueError(t("cfg.map_setups_bad", key=f"{slug}.layout"))
     for side in SIDES:
@@ -78,7 +81,7 @@ def overrides(slug: str, path: Path | None = None) -> dict:
     """The keys of config/table.json that a calibrated map replaces: its `layout` and the two deck spots the game finds the
     draw decks at (the deck slots of the layout, as (x, z)). `{}` for a map that is not calibrated."""
     setup = setup_for(slug, path)
-    if setup is None:
+    if setup is None or setup.layout is None:
         return {}
     decks = {side: table_layout.slots({"layout": setup.layout}, side)["deck"].pos for side in SIDES}
     return {"layout": setup.layout, "bot_deck_spot": [decks["bot"][0], decks["bot"][2]],
@@ -92,6 +95,8 @@ def save(slug: str, setup: MapSetup, path: Path | None = None) -> None:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raw = {}
-    raw[slug] = {"scale": setup.scale, "position": list(setup.position), "rot_y": setup.rot_y, "layout": setup.layout}
+    raw[slug] = {"scale": setup.scale, "position": list(setup.position), "rot_y": setup.rot_y}
+    if setup.layout is not None:
+        raw[slug]["layout"] = setup.layout
     parse_setup(slug, raw[slug])
     path.write_text(json.dumps(raw, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
