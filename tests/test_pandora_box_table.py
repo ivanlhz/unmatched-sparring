@@ -28,6 +28,13 @@ from test_pandora_human import BOT_HAND, HAND, IDX, keeps, order, reload  # noqa
 from test_review10 import rt  # noqa: F401
 from test_review9 import STUB, conv, run
 
+# Ivan 26/11/2026: the pile is a column going down toward her seat, not the tight cascade: whole cards apart when they fit, else the largest
+# of `BOX_PILE_DOWN_STEPS` that does
+WHOLE_STEP = lua.BOX_CARD_LONG + lua.BOX_PILE_SPREAD
+REAL_STEP = 2.2            # on the real table, from the human's Box (-6.7) to the edge on their side: seven places fit 2.2 apart, not 2.6
+assert REAL_STEP in lua.BOX_PILE_DOWN_STEPS
+
+
 MISERIES = "4581f8"
 BOX = load_hero_table("pandora").box
 TEST_IDENTITY = (("https://img.test/misery/face", "https://img.test/misery/back"),)      # what the Lua stub gives the cards of owner "misery"
@@ -170,7 +177,7 @@ def test_a_misery_is_taken_out_of_the_box_by_its_card_id_and_laid_face_up_in_the
     got = rt.eval("TAKEN")
     assert (got.guid, got.smooth) == ("c17703", False)
     first = 10 + 1.65 + lua.BOX_PILE_GAP + 1.65                                   # her deck's far edge, the gap, half a card
-    assert (got.pos.x, got.pos.z) == (pytest.approx(first + lua.BOX_PILE_STEPS[0]), 2), "the second place: one step further toward her seat"
+    assert (got.pos.x, got.pos.z) == (pytest.approx(first + WHOLE_STEP), 2), "the second place: a whole card and the gap further toward her seat"
     assert got.pos.y == pytest.approx(2.5 + 1 + 0.25), "lifted off the table a little more for each card, so it lands on the one before"
     assert got.rot.y == 90 and got.rot.z == 0                       # face up (the Box lies face down at z = 180), upright for her seat
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 6
@@ -405,7 +412,7 @@ def test_the_human_s_pile_lies_below_their_box_toward_their_seat_on_the_real_tab
     assert_pile_is_clear(rt, spots, pile, zone, session.cfg.human_seat_geo.keep)
     assert {round(z, 3) for _, z, *_ in spots} == {20.05}
     xs = [round(x, 2) for x, *_ in spots]
-    assert xs == [-10.2, -10.8, -11.4, -12.0, -12.6, -13.2, -13.8], "just below the Box (gap 0.2), every 0.6 toward their seat (-x)"
+    assert xs == [round(-10.2 - k * REAL_STEP, 2) for k in range(7)], "just below the Box (gap 0.2), a column toward their seat (-x): the largest step that fits"
     assert {round(yaw % 360) for _, _, yaw, *_ in spots} == {270}
     assert min(z for _, z, *_ in spots) - 1.1 > 17.246 and max(xs) + 1.65 < -8.0, "clear of the discard zone (to z 17.246) and of the Box"
 
@@ -542,7 +549,7 @@ def test_the_reveal_zone_is_made_around_the_pile_of_seven_places_and_holds_every
     assert out["status"] == "created" and out["crowded"] is False and out["side"] == "below"
     zone = zone_rect(rt, REVEAL)
     first = 10 + 1.65 + lua.BOX_PILE_GAP
-    length = 3.3 + 6 * lua.BOX_PILE_STEPS[0]
+    length = 3.3 + 6 * WHOLE_STEP
     assert zone[0] == pytest.approx(first - lua.BOX_PILE_MARGIN) and zone[1] == pytest.approx(first + length + lua.BOX_PILE_MARGIN)
     assert (zone[3] - zone[2]) == pytest.approx(lua.BOX_CARD_SHORT + 2 * lua.BOX_PILE_MARGIN) and (zone[2] + zone[3]) / 2 == pytest.approx(2)
     for slot in range(1, 8):
@@ -601,7 +608,7 @@ def test_the_button_takes_the_top_card_face_up_into_the_next_place_of_the_pile_a
     assert rt.eval("TAKEN.guid") is None and rt.eval("TAKEN.rot.y") == 90 and rt.eval("TAKEN.rot.z") == 0, "no GUID asked for: the top; face up, upright for her seat"
     first = 10 + 1.65 + lua.BOX_PILE_GAP + 1.65
     assert round(rt.eval("TAKEN.pos.x"), 3) == round(first, 3) and rt.eval("TAKEN.pos.z") == 2
-    assert run(rt, draw(2, pile=pile))["idx"] == 1 and round(rt.eval("TAKEN.pos.x"), 3) == round(first + lua.BOX_PILE_STEPS[0], 3)
+    assert run(rt, draw(2, pile=pile))["idx"] == 1 and round(rt.eval("TAKEN.pos.x"), 3) == round(first + WHOLE_STEP, 3)
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 5
     assert run(rt, lua.box_read(REVEAL, identity=TEST_IDENTITY)) == {"zone": True, "cards": [{"idx": 4, "guid": "c17704"}, {"idx": 1, "guid": "c17701"}]}
 
@@ -745,7 +752,7 @@ def test_the_human_pandora_s_box_gets_a_zone_and_a_reveal_zone_saved_on_resume(r
     guid, reveal_guid = session.cfg.human_box_zone, session.cfg.human_reveal_zone
     zone, reveal_zone = rt.globals().getObjectFromGUID(guid), rt.globals().getObjectFromGUID(reveal_guid)
     assert guid and reveal_guid and session.cfg.box_zone is None and (zone.pos.x, zone.pos.z) == (-6.7, 20.05)
-    length = lua.BOX_CARD_LONG + 6 * lua.BOX_PILE_STEPS[0] + 2 * lua.BOX_PILE_MARGIN
+    length = lua.BOX_CARD_LONG + 6 * REAL_STEP + 2 * lua.BOX_PILE_MARGIN
     first = -6.7 - 1.65 - lua.BOX_PILE_GAP
     assert (reveal_zone.pos.x, reveal_zone.pos.z) == pytest.approx((first - length / 2 + lua.BOX_PILE_MARGIN, 20.05)), "below their Box, toward their seat at -x"
     assert (reveal_zone.scale.x, reveal_zone.scale.z) == pytest.approx((length, lua.BOX_CARD_SHORT + 2 * lua.BOX_PILE_MARGIN)), "the pile of seven cards"
@@ -1225,7 +1232,7 @@ def test_the_human_s_first_misery_is_taken_from_the_real_box_in_the_real_order_a
     press(session, table, True)
     assert game.fx.counter_value(1, "box_mask") == 1 << IDX["Misfortune"] | 1 << IDX["Toil"]
     x2, z2, _, hand2 = card_at(rt, 17701)
-    assert z2 == pytest.approx(z) and x - x2 == pytest.approx(lua.BOX_PILE_STEPS[0]) and hand2 is None
+    assert z2 == pytest.approx(z) and x - x2 == pytest.approx(REAL_STEP) and hand2 is None
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 5
 
 
@@ -1660,7 +1667,7 @@ def test_their_own_deck_is_an_obstacle_for_the_pile_that_hangs_on_the_box(rig, r
     session.cfg.human_box_zone = None
     pile = session_pandora.pile_of(session, human=True)
     assert any(abs(k[0] - -6.7) < 1e-6 and abs(k[1] - 17.55) < 1e-6 for k in pile.keep), "their deck is in the plan"
-    blockers = ((-12.0, 20.05, 3.5, 1.2), (-9.0, 22.45, 5.0, 1.3), (-1.5, 20.05, 4.0, 1.2))
+    blockers = ((-20.0, 20.05, 11.5, 1.2), (-9.0, 22.45, 5.0, 1.3), (-1.5, 20.05, 4.0, 1.2))      # the first one all the way to their seat: no step of the column clears it
     make_deck(rt, at=(-6.7, 20.05), yaw=270)
     out = run(rt, lua.box_reveal(MISERIES, 1, 1, identity=TEST_IDENTITY, spot=(-6.7, 20.05), pile=replace(pile, keep=pile.keep + blockers)))
     assert out["crowded"] is True and out["side"] == "side"

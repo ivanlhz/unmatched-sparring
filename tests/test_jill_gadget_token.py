@@ -73,7 +73,7 @@ def test_the_token_is_a_hero_token_with_one_place_per_side_and_the_bag_is_still_
     assert player_setup._bag_hero([TOKEN], tables) == "jill-trent"
 
 
-@pytest.mark.parametrize("layout", [RAW["layout"], *(e["layout"] for e in SETUPS.values())])
+@pytest.mark.parametrize("layout", [RAW["layout"], *(e["layout"] for e in SETUPS.values() if "layout" in e)])
 @pytest.mark.parametrize("side", ["bot", "human"])
 def test_the_place_comes_from_the_character_card_spot_of_every_calibrated_layout(layout, side):
     """Past the deck (z + 2.7), away from the map, in the card's column (measured live on B.P.R.D. HQ, 2026-11-08: the first guess,
