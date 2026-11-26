@@ -413,6 +413,8 @@ class Session:
         self.wildfire_scene: dict | None = None  # what the bot's Wildfire did at the turn change, shown at its first write
         self.said_returns: set[int] = set()      # cards whose return to the bot's hand the Wildfire scene already announced
         self.limit_waived = False
+        self.wildfire_owed: set[int] = set()     # burning cards a forced discard left on the pile this turn: Wildfire returns them to the hand when he picks them up
+        self.pickup_told = False                 # End action already asked him to take them back before the hand-limit check
         self.only_attack_warned: int | None = None       # `Game.attack_grants` when End action warned that only attack-only actions are left; any action of the human clears it
         self.flush_failures = 0                  # consecutive table failures (SessionError) while settling the debt
         self.state_path: Path | None = None      # if set, saved after every start/resume/handle
@@ -3486,6 +3488,9 @@ class Session:
         if self.pending_discard is not None and not self._discard_done():
             return
         owed_cause = (self.pending_discard or {}).get("draw_cause")
+        d = self.pending_discard
+        if d is not None and d["kind"] != "limit" and d.get("baseline") is not None and self._human_wildfire():
+            self.wildfire_owed |= {c.card_id for c in self.game.players[self.human].discard[d["baseline"]:] if "burning" in c.tags}
         self.pending_discard = None
         self._deal_owed_draws(owed_cause)         # the draws that came after the discard are dealt now
         walks_open &= set(self.game.hand_moves)   # only walks open before this press: a plan resolved now grants its own, untouched
@@ -3815,6 +3820,15 @@ class Session:
             self.say(t("turn.look_first"), ChatKind.YOUR_TURN)
             return
         hand = g.players[self.human].hand
+        st = g.players[self.human]
+        # Wildfire: a burning card discarded by an effect is still on the pile at this press and comes back to the hand
+        # when he takes it; the hand limit is judged with it counted, or he ends the turn holding more than the limit.
+        coming = [c for c in st.discard if c.card_id in self.wildfire_owed]
+        if coming and not self.pickup_told and len(hand) + len(coming) > g.hand_cap(self.human):
+            self.pickup_told = True
+            self.say(t("discard.wildfire_pickup", cards=", ".join(c.title for c in coming)), ChatKind.YOUR_TURN)
+            return
+        self.wildfire_owed, self.pickup_told = set(), False
         excess = len(hand) - self.game.hand_cap(self.human)
         if excess > 0 and self.limit_waived:      # the human annulled the discard: the engine does not demand it again
             self._trim_virtual_hand(self.game.hand_cap(self.human))
