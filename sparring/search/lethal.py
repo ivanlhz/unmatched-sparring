@@ -80,6 +80,8 @@ def known_lethal_reply(state):
         return None
     known = [card for card in seen.cards(rival) if card in rival.hand]
     victim = game.hero(state.observer)
+    if victim.pos is None or game.hero(attacker).pos is None:
+        return None              # a hero off the board (Elektra between her lives) shares no zone: nothing to verify
     schemes = [card for card in known if card.is_scheme and _scheme_zone_damage(rival.hero.slug, card.title) >= victim.hp
                and scheme_fighter(game, attacker, card) is not None]
     if not schemes:

@@ -1,4 +1,4 @@
-"""Elektra's game plan (Ivan 26/11/2026, live): play passive in the first life, keep the combo for the second.
+"""Elektra's game plan (Ivan 26/11/2026, live): keep the combo for the second life, and meanwhile land every blow a full hand can pay for.
 
 First life: hold on with the Hand until they fall, spend the deck freely (the Resurrect shuffles the whole discard pile back into it) and
 keep in the hand the two Mesmerize and at least one The Fist, which come back to the hand anyway.
@@ -17,6 +17,7 @@ MESMERIZE = "Mesmerize"
 FIST = "The Fist"
 RESURRECTED = 2            # the `life` counter of her effects: 0 first life, 1 off the board, 2 resurrected
 KEEP_FISTS = 1             # The Fist kept in the hand while the combo waits
+FULL_ROOM = 1              # the hand is about full with this much room or less under its limit: the card a walk draws would be thrown away
 
 
 def is_hers(game, owner: int) -> bool:
@@ -55,7 +56,7 @@ def holds(game, owner: int, card) -> bool:
         return card.title == FIST and _count(hand, MESMERIZE) > 0 and game.turn == owner
     if card.title == MESMERIZE:
         # resurrected and waiting, but the hand is about full: the limit would throw it away, so it strips a rival card now (Ivan 26/11/2026)
-        return not (resurrected(game, owner) and game.turn == owner and len(hand) >= _limit(game, owner) - 1)
+        return not (resurrected(game, owner) and game.turn == owner and len(hand) >= _limit(game, owner) - FULL_ROOM)
     return _count(hand, FIST) <= KEEP_FISTS
 
 
@@ -72,3 +73,13 @@ def discard_key(game, owner: int, card) -> tuple:
     """Mesmerize resurrected: the rival's best defense goes first (the combo strips the two best), then the card it would miss most."""
     defends = bool(card.can_defend)
     return (not defends, -(card.value or 0) if defends else 0)
+
+
+def presses(game, owner: int) -> bool:
+    """Elektra lands the blow she has (Ivan 26/11/2026, live: resurrected she walked for seven turns, twice a turn, with six to eight
+    cards in the hand, Mystic Assassin, Sai and Hands of Red among them). With the hand about full, her last action is never a walk when
+    a fighter of hers can attack with a card the gates do not hold, and the walk of a first action ends where one of them can, Elektra
+    or a Hand: the search priced the blow as a card spent and the walk as a card drawn, and the limit threw that card away.
+    With a shorter hand the search decides: pressed always she attacked more and lost more (28 seeds against Liz Sherman, 200
+    iterations: 17 won unpressed, 14 pressed with a full hand, 11 from four cards, 12 always)."""
+    return is_hers(game, owner) and len(game.players[owner].hand) >= _limit(game, owner) - FULL_ROOM

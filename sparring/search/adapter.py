@@ -125,7 +125,6 @@ RESOLUTION: dict[str, float] = {"turn_plans": 1.0, "normalize": 1.0, "card_hp": 
 # their deck defends). A bot of another hero facing the Raptors keeps the old evaluation: one life there cost it attacks and, if
 # anything, games (120 paired games of Liz Sherman, features.json)
 HERO_EVAL: dict[str, dict[str, float]] = {"doctor-strange": {"caution": 0.3},
-                                          "elektra": {"caution": 1.5},      # passive: the Hand hold the line, Elektra stays out of reach (Ivan 26/11/2026, ai_elektra)
                                           "raptors": {"team_life": 1.0, "reserve": 1.0, "hand_reserve": 0.45}}
 
 
@@ -563,7 +562,8 @@ class EngineState:
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
                 g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
-                g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) else None,    # a pack's last action is spent on a blow, not on a walk (`_generate_moves`)
+                g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
+                g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks))      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
 
     def _generate_moves(self) -> list:
@@ -586,8 +586,8 @@ class EngineState:
         if tracks.attack_only(g):                   # the action left is a free action to attack: nothing else may spend it
             return attacks
         moves = attacks + self._scheme_moves(p)
-        if attacks and g.actions_left <= 1 and self._pack_presses(p):
-            return moves        # the pack whose hand can pay for it never spends its last action walking when it has a blow to land (Iván: super aggressive); with an action to spare it may close up first (`_placements`)
+        if attacks and g.actions_left <= 1 and (self._pack_presses(p) or self._elektra_presses(p)):
+            return moves        # the pack whose hand can pay for it never spends its last action walking when it has a blow to land (Iván: super aggressive); with an action to spare it may close up first (`_placements`). Elektra the same (`ai_elektra.presses`)
         moves += [("maneuver", c.title if c else None) for c in self._boost_variants(p)]
         return moves
 
@@ -1044,6 +1044,8 @@ class EngineState:
         origin = {f.fid: f.pos for f in g.own(p)}
         scored = []
         seen = set()        # policies that end in the same sidekick squares are one placement: the first one stands
+        pressing = g.paid_actions >= 2 and self._elektra_presses(p)
+        armed: set[tuple[int, str]] = set()
 
         def score(d: int, policy: str) -> None:
             plan = sidekick_plan(g, p, extra, policy, hero_dest=d)
@@ -1054,6 +1056,8 @@ class EngineState:
             for fid, dest in plan:
                 g.fighters[fid].pos = dest
             scored.append((self._exposure(1 - p, True) - self._exposure(p, True), d, policy))
+            if pressing and self._blow_without(p, self.partial[0]):
+                armed.add((d, policy))
             for f in side:
                 f.pos = origin[f.fid]
 
@@ -1073,6 +1077,8 @@ class EngineState:
                 score(d, "guard")
         hero.pos = origin[hero.fid]
         keep = pick()[1]
+        if armed:       # Elektra with an action still to come walks to where a blow can be landed with it (`ai_elektra.presses`)
+            keep = set([(d, policy) for _, d, policy in pick()[0] if (d, policy) in armed][:PLACEMENT_KEEP])
         if self.weights.lookahead and p == self.observer and g.actions_left >= 2 and not tracks.attack_only(g):
             keep |= set(self._lookahead(p, hero, options, origin, policies)[:LOOKAHEAD_KEEP])
             hero.pos = origin[hero.fid]
@@ -1274,6 +1280,18 @@ class EngineState:
         owed = exhaustion_owed(max(0.0, length * rate - len(st.deck)))
         share = 1.0 if p == self.observer else w.race_rival
         return share * w.race * EXHAUST_DAMAGE * len(g.own(p)) * owed if owed else 0.0
+
+    def _elektra_presses(self, p: int) -> bool:
+        """The bot's Elektra lands the blow she has (`ai_elektra.presses`). As a rival she is modelled as any other hero."""
+        return p == self.observer and ai_elektra.presses(self.game, p)
+
+    def _blow_without(self, p: int, spent: str | None) -> bool:
+        """Whether a fighter of `p` can attack from where they all stand, with a card left once one `spent` (the boost of the walk) is gone."""
+        g = self.game
+        hand = g.players[p].hand
+        last_copy = spent is not None and sum(1 for c in hand if c.title == spent) == 1
+        return any(g.can_declare_attack(f, t) and any(title != spent or not last_copy for title in self._attack_titles(p, f, t))
+                   for f in g.own(p) for t in g.foes(p))
 
     def _pack_presses(self, p: int) -> bool:
         """Whether a hero with the pack bonus forces the blow on its last action and binds the walk to the rival's side (Iván: super
