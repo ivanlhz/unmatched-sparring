@@ -3784,8 +3784,9 @@ MAX_BOX_SLOTS = 7
 BOX_CARD_SHORT, BOX_CARD_LONG = 2.2, 3.3      # a card on the table: its width and its height, whichever way it is turned
 BOX_GAP = 0.3                                 # between the Box and her deck when it lies beside it
 BOX_PILE_GAP = 0.2                            # between her deck and the first Misery of the pile
-BOX_PILE_SPREAD = 0.25                        # the clear gap between two revealed Miseries lying side by side (Ivan 26/11/2026, live: the cascade laid them too close together)
-BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # the old cascade, kept as the fall-back when the side-by-side row fits nowhere: how far each new Misery lies from the one under it, along the card's own bottom edge
+BOX_PILE_SPREAD = 0.25                        # the clear gap between two whole revealed Miseries one below the other (Ivan 26/11/2026, live: the cascade laid them too close together)
+BOX_PILE_DOWN_STEPS = (3.0, 2.6, 2.2, 1.8, 1.4, 1.0)  # when whole cards (step CARD_L + SPREAD) do not fit going down toward her seat: the largest of these that does, each new Misery overlapping the last less than the old cascade
+BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # the old tight cascade: the last resort going down, and the steps of the side / above fall-backs: how far each new Misery lies from the one under it, along the card's own bottom edge
 BOX_PILE_MARGIN = 0.05                        # the reveal zone around the pile (the plan keeps this much clear around each card too)
 BOX_ZONE_MARGIN = 0.2                         # a Box zone is the deck's own footprint plus this
 BOX_ZONE_SIZE = 3.8                           # side of the square zone made when the Box is not on the table yet (its turn is not known): fits any way up
@@ -3859,7 +3860,7 @@ _BOX_FINDER = """local function findBox(guid)
 end
 """
 
-_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN, SPREAD = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@, @SPREAD@
+_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN, SPREAD, DOWN = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@, @SPREAD@, @DOWN@
 local function aabb(o)
   local b = o.getBounds()
   return {cx = b.center.x, cz = b.center.z, hx = b.size.x / 2, hz = b.size.z / 2}
@@ -3906,12 +3907,17 @@ local function pilePlan(P)
     if sa ~= sb then return sa > sb end
     return a[2] > b[2]
   end)
-  -- first a row of whole cards side by side (no overlap), starting just below the deck and running across her view; the cascades only when no row fits
-  local tries = {{"below", sides[1], true}, {"below", sides[2], true}, {"below"}, {"side", sides[1]}, {"side", sides[2]}, {"above"}}
+  -- always going down toward her seat, each new card lower than the last (and lying higher, so the top strip of every earlier one shows): whole cards
+  -- first, then the largest step that fits, then the old tight cascade; the sides and above only when nothing below fits
+  local tries = {{"below"}, {"side", sides[1]}, {"side", sides[2]}, {"above"}}
   local best = nil
   for i, try in ipairs(tries) do
     local steps, rx, rz = STEPS, P.dx, P.dz
-    if try[3] then steps, rx, rz = {CARD_S + SPREAD}, try[2][1], try[2][2] end
+    if try[1] == "below" then
+      steps = {CARD_L + SPREAD}
+      for _, v in ipairs(DOWN) do table.insert(steps, v) end
+      for _, v in ipairs(STEPS) do table.insert(steps, v) end
+    end
     for _, step in ipairs(steps) do
       local ox, oz = 0, 0
       if try[1] == "below" then
@@ -3949,7 +3955,7 @@ end
 """
 _PILE_LUA = (_PILE_LUA.replace("@S@", repr(BOX_CARD_SHORT)).replace("@L@", repr(BOX_CARD_LONG)).replace("@GAP@", repr(BOX_PILE_GAP))
              .replace("@TOL@", repr(BOX_OVERLAP_TOLERANCE)).replace("@SLOTS@", repr(MAX_BOX_SLOTS)).replace("@MARGIN@", repr(BOX_PILE_MARGIN))
-             .replace("@SPREAD@", repr(BOX_PILE_SPREAD))
+             .replace("@SPREAD@", repr(BOX_PILE_SPREAD)).replace("@DOWN@", "{" + ", ".join(repr(v) for v in BOX_PILE_DOWN_STEPS) + "}")
              .replace("@STEPS@", "{" + ", ".join(repr(v) for v in BOX_PILE_STEPS) + "}"))
 
 
