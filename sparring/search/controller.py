@@ -171,6 +171,7 @@ class IsmctsMedusa(Controller):
 
     def choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None = None) -> Card | None:
         before = self.last_report
+        self._overridden = False
         try:
             card = self._choose_defense(game, attacker, target, attack_card)
         except AssertionError:
@@ -189,7 +190,8 @@ class IsmctsMedusa(Controller):
         chosen = {"card": None if card is None else card.title, "attacker": attacker.fid, "target": target.fid,
                   "attack_known": None if attack_card is None else attack_card.title,
                   **({"double_attack_cards_possible": titles} if (titles := ai_double.possible_double_titles(game, attacker.owner)) else {}),
-                  **({"combat_ledger": self.last_report.ledger} if self.last_report is not before and self.last_report.ledger else {})}
+                  **({"combat_ledger": self.last_report.ledger} if self.last_report is not before and self.last_report.ledger else {}),
+                  **({"via": "snakeroot override (heuristic)"} if getattr(self, "_overridden", False) else {})}
         return self._search_journal(chosen, before)
 
     def _choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None) -> Card | None:
@@ -205,6 +207,7 @@ class IsmctsMedusa(Controller):
             self.heuristic._choose_defense(game, attacker, target, attack_card)
             if ai_elektra.prefer_snakeroot(self.heuristic._defense_scores, None if card is None else card.title,
                                           ai_elektra.hand_is_free(game, self.me)):
+                self._overridden = True
                 return by_title(game.players[self.me].hand, ai_elektra.SNAKEROOT)
         return card
 

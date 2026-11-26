@@ -229,6 +229,8 @@ def during_bonus(game, owner: int, card) -> int:
     for op in (fx.moments.get("during") or ()) if fx else ():
         amount = op.get("amount")
         if op.get("op") == "modify_value" and op.get("card") == "this" and isinstance(amount, dict) and "counter" in amount:
+            if amount["counter"] in game.players[owner].hero.counters:
+                continue            # a hero counter counted from the piles (Sinbad's voyage) is already in the value: `voyage_extra`
             total += game.fx.counter_value(owner, amount["counter"])
     return total
 

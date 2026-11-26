@@ -1944,10 +1944,13 @@ class MedusaAI(Controller):
             elif attack_card is not None:
                 during = during_bonus(game, attacker.owner, attack_card)
                 dist = [(1.0, (attack_card.value or 0) + game.attack_bonus(attacker, target) + during)]
-                self._attack_printed = {dist[0][1]: [dist[0][1] - during]}
+                kept = is_uncancelable(attack_card, game, attacker)      # an uncancelable card keeps its DURING bonus and its heal
+                heal = after_heal(game, attacker.owner, attack_card)
+                harm = tuple(attack_harm(attack_card)[:2]) + (attack_harm(attack_card)[2] + heal,)
+                self._attack_printed = {dist[0][1]: [dist[0][1] if kept else dist[0][1] - during]}
                 self._attack_cards = {dist[0][1]: [attack_card]}
-                self._attack_harm = {dist[0][1]: attack_harm(attack_card)}
-                self._attack_harm_fixed = {dist[0][1]: uncancelable_harm(game, attack_card, attacker)}
+                self._attack_harm = {dist[0][1]: harm}
+                self._attack_harm_fixed = {dist[0][1]: harm if kept else (0.0, 0.0, 0.0)}
             else:
                 dist = model.committed_attack_dist(attacker, target)
                 self._attack_cards = model.committed_cards_by_value(attacker, target)

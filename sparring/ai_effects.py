@@ -764,6 +764,8 @@ class EffectAI:
             return None
         op, card, owner, label = found
         cost, ops, other = op.get("cost") or [], op.get("ops") or [], op.get("else") or []
+        if cost and all(c.get("op") == "reveal" for c in cost) and any(o.get("op") == "set_value" for o in ops):
+            return [True]           # a card shown for a higher value (Intercept resurrected: reveal a Sai for a 5): showing it costs no card
         base = self._base(game, req)
         me = req.player
         yes = self._simulate(base, list(cost) + list(ops), card, owner, label, me)
