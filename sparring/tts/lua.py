@@ -3795,6 +3795,7 @@ BOX_PILE_SPREAD = 0.25                        # the clear gap between two whole 
 BOX_PILE_DOWN_STEPS = (3.0, 2.6, 2.2, 1.8, 1.4, 1.0)  # when whole cards (step CARD_L + SPREAD) do not fit going down toward her seat: the largest of these that does, each new Misery overlapping the last less than the old cascade
 BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # the old tight cascade: the last resort going down, and the steps of the side / above fall-backs: how far each new Misery lies from the one under it, along the card's own bottom edge
 BOX_PILE_MARGIN = 0.05                        # the reveal zone around the pile (the plan keeps this much clear around each card too)
+TREASURY_ZONE_NAME = "sparring:treasury"       # the name of Blackbeard's Treasury zone: Pandora's Box zone never adopts a zone that carries it
 BOX_ZONE_MARGIN = 0.2                         # a Box zone is the deck's own footprint plus this
 BOX_ZONE_SIZE = 3.8                           # side of the square zone made when the Box is not on the table yet (its turn is not known): fits any way up
 BOX_ZONE_Y, BOX_ZONE_HEIGHT = 4.1422, 5.1     # the discard zones' own height and centre: what lies on the table is inside it
@@ -4036,7 +4037,7 @@ for _, g in ipairs({_guid_list(candidates)}) do
 end
 if zone == nil then
   for _, c in ipairs(getObjects()) do
-    if isZone(c) and not AVOID[c.getGUID()] then
+    if isZone(c) and not AVOID[c.getGUID()] and c.getName() ~= {lua_str(TREASURY_ZONE_NAME)} then
       local cp, cs = c.getPosition(), c.getScale()
       if math.abs(cp.x - at.x) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cp.z - at.z) <= {_f(ZONE_MATCH_TOLERANCE)}
          and math.abs(cs.x - fx) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cs.z - fz) <= {_f(ZONE_MATCH_TOLERANCE)} then
@@ -4209,7 +4210,7 @@ for _, g in ipairs({_guid_list(candidates)}) do
 end
 if zone == nil then
   for _, c in ipairs(getObjects()) do
-    if isZone(c) and not AVOID[c.getGUID()] then
+    if isZone(c) and not AVOID[c.getGUID()] and c.getName() ~= {lua_str(TREASURY_ZONE_NAME)} then
       local cp, cs = c.getPosition(), c.getScale()
       if math.abs(cp.x - at.x) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cp.z - at.z) <= {_f(ZONE_MATCH_TOLERANCE)}
          and math.abs(cs.x - sx) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cs.z - sz) <= {_f(ZONE_MATCH_TOLERANCE)} then

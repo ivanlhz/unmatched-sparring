@@ -73,6 +73,9 @@ class StubCoinTable(FxTable):
             self.after_set()
         return out
 
+    def do_clear_setup(self, s):
+        return self._stub(s)
+
     def do_read_treasury(self, s):
         self.coin_scripts.append("read")
         return self._stub(s)
@@ -443,3 +446,70 @@ def test_a_resumed_game_lays_the_saved_count(coin_rig):
 def test_the_zone_key_is_one_of_the_zones_saved_with_the_session():
     from sparring import table_prep
     assert session_blackbeard.ZONE_KEY in table_prep.ZONE_KEYS and lua_blackbeard.COINS == 3
+
+
+# ---------------------------------------------------------------- a lay that did not happen is tried again
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_a_first_lay_refused_because_the_stack_is_held_is_tried_again_at_the_next_button(coin_rig):
+    session, table, game, fake, cfg = coin_rig
+    session.prepare_table(resume=False)
+    table.rt.execute(f"getObjectFromGUID('{STACK}').held_by_color = 'Red'")      # the human carries the whole stack when the game begins
+    session_blackbeard.track(session, announce=True)
+    click(session, table, Event.MANEUVER)
+    assert table.in_treasury() == 0 and "set 1" in table.coin_scripts, "the bot tried and the table refused"
+    table.rt.execute(f"getObjectFromGUID('{STACK}').held_by_color = nil")        # he puts it down
+    table.coin_scripts.clear()
+    msgs = click(session, table, Event.MANEUVER)
+    assert "set 1" in table.coin_scripts and table.in_treasury() == 1 and coins(game, 1) == (2, 1), msgs
+    assert not said(msgs, "Vale la mesa")
+
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_a_first_lay_that_failed_to_reach_the_table_is_tried_again_at_the_next_button(coin_rig):
+    session, table, game, fake, cfg = coin_rig
+    session.prepare_table(resume=False)
+    table.unreachable = True
+    session_blackbeard.track(session, announce=True)
+    click(session, table, Event.MANEUVER)
+    assert table.in_treasury() == 0
+    table.unreachable = False
+    click(session, table, Event.MANEUVER)
+    assert table.in_treasury() == 1 and coins(game, 1) == (2, 1)
+
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_the_table_is_not_read_while_the_bot_s_own_move_is_still_in_the_queue(coin_rig):
+    session, table, game, cfg = started(coin_rig)
+    game.fx.set_counter(1, "treasury", 2)
+    game.fx.set_counter(1, "doubloons", 1)
+    session_blackbeard.track(session)                       # the move is queued, not yet on the table (the button was aborted before its closing)
+    table.coin_scripts.clear()
+    session_blackbeard.sync(session)
+    assert "read" not in table.coin_scripts and coins(game, 1) == (1, 2), "the table still shows the old count: it must not win over the bot's own move"
+
+
+# ---------------------------------------------------------------- Clean table
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_clean_table_removes_the_treasury_zone_and_does_not_make_it_again_for_a_game_without_blackbeard(coin_rig):
+    from types import SimpleNamespace
+    from sparring import table_reset
+    session, table, game, fake, cfg = coin_rig
+    session.prepare_table(resume=False)
+    assert table.rt.eval("#getObjects()") and table.rt.globals().getObjectFromGUID(session.cfg.treasury_zone) is not None
+    zone_guid = session.cfg.treasury_zone
+    session.cfg.raw = RAW
+    gate = SimpleNamespace(session=session, client=session.client, cfg=session.cfg, say=lambda *a, **k: None, announce=lambda m: None,
+                           _forget_saved_game=lambda: None, _say_startup_notes=lambda: None, errors=(Exception,), refresh=lambda: None,
+                           asking=None, _panel_for=None, cleaned=False)
+    table_reset.Gate.on_clean(gate)
+    assert table.rt.globals().getObjectFromGUID(zone_guid) is None, "Clean table removes the zone"
+    assert not any(o.type == "Scripting" and o.name == lua_blackbeard.ZONE_NAME for o in table.rt.globals().getObjects().values()), \
+        "and the clean does not make it again"
+    assert "zone" not in table.coin_scripts[1:], table.coin_scripts
+
+
+def test_clean_does_not_count_the_bot_s_own_zone_among_the_objects_removed():
+    from sparring import player_setup
+    assert player_setup.cleared_summary({"cards": 1, "boards": 0, "bags": 0, "objects": 2, "zones": 1, "mixed": []}) == (3, [])

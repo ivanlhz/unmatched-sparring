@@ -17,10 +17,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .lua import (BOX_ZONE_HEIGHT, BOX_ZONE_MARGIN, BOX_ZONE_Y, PANEL_NAME, PING_LEAD, ZONE_LUA, _PINGER_LUA, _f, _guid, _guid_list, _i,
+from .lua import (BOX_ZONE_HEIGHT, BOX_ZONE_MARGIN, BOX_ZONE_Y, PANEL_NAME, PING_LEAD, TREASURY_ZONE_NAME, ZONE_LUA, _PINGER_LUA, _f, _guid, _guid_list, _i,
                   _registered, _seats_lua, lua_str)
 
-ZONE_NAME = "sparring:treasury"      # the zone carries this name: an earlier run's is found by it and Clean table removes it by it
+ZONE_NAME = TREASURY_ZONE_NAME      # the zone carries this name: an earlier run's is found by it and Clean table removes it by it
 COINS = 3                            # the doubloons of the game
 COIN_STEP = 0.95                     # between two doubloons the bot lays inside the zone: side by side, never on each other (they would merge)
 SLOT_NEAR = 0.6                      # a place with a doubloon this close (x, z) is taken

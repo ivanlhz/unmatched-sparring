@@ -65,7 +65,7 @@ def test_clean_destroys_every_hero_object_of_the_game_and_nothing_else(tts):  # 
     tts.execute("mkobj({guid = 'zone', type = 'Scripting', pos = Vector(0, 4, 0), name = 'Bigfoot'})")
     tts.execute(deck_object("medusa", "meddeck", -5))
     res = run(tts, clear_script())
-    assert res == {"cards": 2, "boards": 0, "bags": 1, "objects": 2, "mixed": []}
+    assert res == {"cards": 2, "boards": 0, "bags": 1, "objects": 2, "zones": 0, "mixed": []}
     left = {g: tts.eval(f"getObjectFromGUID('{g}') ~= nil") for g in ("deck1", "charcard", "bag1", "dc0472", "newguid", "roster",
                                                                       "shelf", "pad", "other", "zone", "meddeck")}
     assert left == {"deck1": False, "charcard": False, "bag1": False, "dc0472": False, "newguid": False, "roster": True,

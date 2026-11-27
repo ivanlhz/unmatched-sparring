@@ -205,8 +205,11 @@ def put_coins(session, player: int) -> None:
             res = None
         if not isinstance(res, dict):
             _once(session, "failed", "blackbeard.coins_failed", name=game.hero(player).name)
+            state["_coins_force"] = True        # nothing was laid: the next button tries again, whatever the engine's count does
             return
         if _treasury_on_table(session, player, res) is None:
+            if not state.get("_coins_laid"):
+                state["_coins_force"] = True    # the first lay was refused (a stack in a hand, a doubloon missing): the next button tries again
             return
         state["_coins_laid"] = True             # from now on the table is read at the start of every button
         if coins.zone is None:

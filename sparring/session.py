@@ -4473,7 +4473,7 @@ class Session:
         setattr(self.cfg, key, guid)
         self._snap_spec = None                              # the snapshot reads the zones by GUID
 
-    def prepare_table(self, resume: bool, saved_zones: dict[str, str] | None = None) -> None:
+    def prepare_table(self, resume: bool, saved_zones: dict[str, str] | None = None, treasury_zone: bool = True) -> None:
         """Makes the table usable before anything reads it: a discard zone the save lacks is created (a straight one) and
         one it has is straightened; on a fresh start, the objects of `remove_plan` that are on the table are destroyed (only
         those GUIDs; never on `resume`: the game is already laid out). One message to TTS, only if there is
@@ -4481,7 +4481,8 @@ class Session:
         What it did is said by the start / resume (`_startup_notes`). `saved_zones` = the `zones_live` of an earlier session
         file, for a fresh start (on resume they come from the loaded file). On resume a changed zone GUID is saved at once;
         a fresh start saves with the game's first step (a game not begun must not look resumable), and the position match
-        of the script adopts the zones an interrupted start left behind."""
+        of the script adopts the zones an interrupted start left behind. `treasury_zone=False` (Clean table) leaves Blackbeard's Treasury zone
+        unmade: the table is empty and the next game makes it if it has him."""
         c = self.cfg
         if saved_zones:
             self._saved_zones = self.read_saved_zones(saved_zones)
@@ -4489,7 +4490,7 @@ class Session:
         remove = [] if resume else [(g, name) for g, name in c.remove_plan if g not in protected]
         if not c.zone_spawns and not remove:
             session_pandora.prepare_zone(self, resume)
-            return session_blackbeard.prepare_zone(self, resume)
+            return session_blackbeard.prepare_zone(self, resume) if treasury_zone else None
         before = dict(self._saved_zones)
         zones = []
         for key, spawn in c.zone_spawns.items():
@@ -4524,7 +4525,8 @@ class Session:
         if resume and self._live_zones() != before:
             self._persist()                   # the loaded game is complete: only the zones changed
         session_pandora.prepare_zone(self, resume)
-        session_blackbeard.prepare_zone(self, resume)
+        if treasury_zone:
+            session_blackbeard.prepare_zone(self, resume)
 
     def _say_startup_notes(self) -> None:
         for text, kind in self._startup_notes:

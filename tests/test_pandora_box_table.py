@@ -279,6 +279,17 @@ def test_an_unsaved_zone_of_an_earlier_run_is_adopted_not_duplicated(rt):  # noq
     assert run(rt, make_zone()) == {"guid": "old", "status": "adopted", "box": True}
 
 
+def test_the_treasury_zone_of_blackbeard_is_never_adopted_as_the_box_zone_or_the_reveal_zone(rt):  # noqa: F811
+    make_deck(rt)
+    rt.execute("local z = mkobj({guid = 'chest', type = 'Scripting', name = 'sparring:treasury', cx = 24, cz = 2, hw = 1.75, hd = 1.2}); "
+               "z.pos = Vector(24, 4, 2); z.scale = Vector(3.5, 5, 2.4)")
+    out = run(rt, make_zone())
+    assert out["status"] == "created" and out["guid"] != "chest", "the same place and size, but it is Blackbeard's"
+    made = run(rt, lua.box_reveal_zone([], pile_at()))["guid"]
+    rt.execute(f"getObjectFromGUID('{made}').name = 'sparring:treasury'")
+    assert run(rt, lua.box_reveal_zone([], pile_at()))["guid"] != made, "nor a reveal zone"
+
+
 def test_the_box_is_found_inside_its_zone_whatever_its_guid_and_far_from_the_spot(rt):  # noqa: F811
     make_deck(rt, guid="regrouped")
     rt.execute("getObjectFromGUID('regrouped').pos = Vector(-8, 2.5, 14)")
