@@ -3,7 +3,8 @@
  "_notes": [
   "Pandora's deck is sheet 176 (CardIDs 17600-17629, the 30 playing cards; the character card is 359 on sheet 3) like Medusa's, Sun Wukong's and the rest: only deck.identity tells the decks apart (docs/card-identity.md).",
   "The two Kakodaemons are Custom_Token objects (7cd57e Thanatos, fed318 Olethros) with no life dial (1 life each); they START IN THE BAG: the HeroDef has start_on_board 0. Real TTS may report them as Tile: nothing that reads or moves a piece filters on obj.type. Her miniature is the Custom_Assetbundle 8603fa and her life dial the Custom_Model eeaab5 (MAX_VALUE 14), both nicknamed 'Pandora'.",
-  "The seven MISERIES are a Deck of sheet 177 (4581f8, 8x2 sheet; its CardIDs are 17700-17706 in the bag but TTS renumbers the DeckID (177 is Houdini's character card) and live they were 17800-17806) inside the inner bag: the importer reports it as unused because the engine never reads it. `extras` unpacks it for either side and `box` is how the table finds it: by IMAGE and by the place of each card in the sheet (CardID % 100, 0-6), never by absolute CardID or DeckID. The engine draws each Misery when it is revealed: for the bot the session gives the deck a Scripting zone of its own around where it lies at start-up (saved with the session, the deck is found only inside it, whatever its GUID), takes THAT card out of the deck and lays it face up in a cascade (below the bot's deck, below the human's Box), then puts them back and shuffles at the end of its turn; for the human the physical deck is the Box too: it gets the same zone (to the LEFT of her deck from her seat, Ivan 26/11/2026) plus a reveal zone around the pile, the panel's Reveal Misery button takes the top card into it (or the bot reads the card they turn up there) and the panel question with the names is the fallback (docs/heroes/pandora.md, table story)."
+  "The seven MISERIES are a Deck of sheet 177 (4581f8, 8x2 sheet; its CardIDs are 17700-17706 in the bag but TTS renumbers the DeckID (177 is Houdini's character card) and live they were 17800-17806) inside the inner bag: the importer reports it as unused because the engine never reads it. `extras` unpacks it for either side and `box` is how the table finds it: by IMAGE and by the place of each card in the sheet (CardID % 100, 0-6), never by absolute CardID or DeckID. The engine draws each Misery when it is revealed: for the bot the session gives the deck a Scripting zone of its own around where it lies at start-up (saved with the session, the deck is found only inside it, whatever its GUID), takes THAT card out of the deck and lays it face up in a cascade (below the bot's deck, below the human's Box), then puts them back and shuffles at the end of its turn; for the human the physical deck is the Box too: it gets the same zone (to the LEFT of her deck from her seat, Ivan 26/11/2026) plus a reveal zone around the pile, the panel's Reveal Misery button takes the top card into it (or the bot reads the card they turn up there) and the panel question with the names is the fallback (docs/heroes/pandora.md, table story).",
+  "token_slots: where Ivan laid her two Kakodaemons by hand (27/11/2026, read live): bot side Thanatos 7cd57e (2.46, 25.94) and Olethros fed318 (4.10, 26.20), clear of her Box (1.25, 21.20); the human side is the reflection from each side's own deck spot (human (-6.70, 17.55), bot (5.13, 17.71): x offsets flip, z offsets stay, yaw + 180). They are pieces, so the entries are keyed by fighter id. The generic bot miniature slot (4.9, 25.91) lies ~0.8 from Olethros: see docs/live-checklist.md."
  ],
  "bag": {
   "guid": "15414a",
@@ -39,6 +40,68 @@
   }
  },
  "tokens": {},
+ "token_slots": {
+  "kakodaemon1": {
+   "bot": [
+    {
+     "pos": [
+      2.46,
+      1.72,
+      25.94
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "human": [
+    {
+     "pos": [
+      -4.03,
+      1.72,
+      25.78
+     ],
+     "rot": [
+      0,
+      180,
+      0
+     ]
+    }
+   ]
+  },
+  "kakodaemon2": {
+   "bot": [
+    {
+     "pos": [
+      4.1,
+      1.72,
+      26.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "human": [
+    {
+     "pos": [
+      -5.67,
+      1.72,
+      26.04
+     ],
+     "rot": [
+      0,
+      180,
+      0
+     ]
+    }
+   ]
+  }
+ },
  "counter_dials": {},
  "ignored_tokens": [
   "4581f8"

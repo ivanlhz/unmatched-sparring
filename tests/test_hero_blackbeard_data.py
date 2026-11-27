@@ -233,7 +233,7 @@ def test_the_treasury_names_the_chest_and_the_doubloons_by_nickname_and_image_an
     from sparring import table_layout
     config = json.loads((HEROES_DIR.parent.parent / "config" / "table.json").read_text(encoding="utf-8"))
     table = load_hero_table("blackbeard")
-    assert set(table.token_slots) == {"treasury_tile", "doubloon_stack", "seadog1", "seadog2"} and (table.treasury.tile, table.treasury.coins) == ("treasury_tile", "doubloon_stack")
+    assert set(table.token_slots) == {"treasury_tile", "doubloon_stack", "seadog1", "seadog2", "blackbeard"} and (table.treasury.tile, table.treasury.coins) == ("treasury_tile", "doubloon_stack")
     assert (table.treasury.tile_name, table.treasury.coin_name) == ("Treasury", "Doubloon")
     assert all(len(key) == 40 and key == key.upper() for key in (table.treasury.tile_image, table.treasury.coin_image))
     for side in ("bot", "human"):

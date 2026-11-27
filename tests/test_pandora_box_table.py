@@ -114,10 +114,29 @@ def test_the_box_beside_the_deck_touches_no_hand_discard_zone_or_piece_of_her_la
     geo = cfg.seat_geo(side)
     hx, hz = box_layout.card_half(geo.up_yaw)
     box = (x, z, hx, hz)
-    keep = [(k[0], k[1], 0.5, 0.5) if (k[2], k[3]) == (box_layout.PIECE_HALF, box_layout.PIECE_HALF) else k for k in geo.keep]      # a miniature's base is half what the layout reserves for it
-    blocked = [*keep, *(box_layout._discard_rect(RAW, o) for o in ("bot", "human"))]
+    blocked = [*geo.keep, *(box_layout._discard_rect(RAW, o) for o in ("bot", "human"))]
     assert not any(box_layout._overlap(box, b) for b in blocked)
     assert abs(x) + hx <= RAW["hand_edge"] and abs(z) + hz <= RAW["remove_table_limits"][1]
+
+
+def test_her_kakodaemons_lie_where_ivan_laid_them_the_human_s_by_reflection_and_clear_of_her_box_on_both_sides():
+    """Iván 27/11/2026, read live on the bot side: Thanatos 7cd57e (2.46, 25.94), Olethros fed318 (4.10, 26.20); the human's are their reflection from
+    each side's own deck spot. The layout's old slot (2.18, 22.73) lay under the bot's Box (1.25, 21.20)."""
+    from sparring import table_layout
+    pandora = load_hero_table("pandora")
+    bot, human = RAW["bot_deck_spot"], RAW["human_deck_spot"]
+    for side, live in (("bot", {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)}), ("human", None)):
+        laid = {p.guids[0]: p.slot for p in table_layout.plan(RAW, side, pandora).placements if p.role == "pieces"}
+        for fid, (x, z) in (live or {k: (human[0] - (v[0] - bot[0]), human[1] + (v[1] - bot[1])) for k, v in
+                                 {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)}.items()}).items():
+            slot = laid[pandora.fighters[fid].pieces[0]]
+            assert (slot.pos[0], slot.pos[2]) == pytest.approx((x, z), abs=0.006), (side, fid)
+    for bot_hero, human_hero, side in (("pandora", "medusa", "bot"), ("medusa", "pandora", "human")):
+        cfg = real_config(bot_hero, human_hero)
+        x, _, z = box_row(play.unpack_plan(cfg))[3]
+        hx, hz = box_layout.card_half(cfg.seat_geo(side).up_yaw)
+        pieces = [k for k in cfg.seat_geo(side).keep if (k[2], k[3]) == (box_layout.PIECE_HALF, box_layout.PIECE_HALF)]
+        assert len(pieces) == 3 and not any(box_layout._overlap((x, z, hx, hz), k) for k in pieces), side
 
 
 @pytest.mark.parametrize("bot, human, key", [("pandora", "medusa", "bot_deck_spot"), ("medusa", "pandora", "human_deck_spot")])

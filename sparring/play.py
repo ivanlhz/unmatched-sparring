@@ -34,7 +34,7 @@ from .board import Board, catalog as board_catalog
 from .board_detect import BoardError, choose_board
 from .hero_detect import HeroDetectionError, deck_shifts, detect_heroes, detected_decks, read_table
 from .heroes import HeroDataError, load_hero
-from . import box_layout, decision_log, game_log, i18n, map_setup, persist, table_prep, table_reset, treasury_layout
+from . import box_layout, decision_log, game_log, i18n, map_setup, persist, table_layout, table_prep, table_reset, treasury_layout
 from .i18n import t
 from . import session_counters
 from .session import DEFAULT_ACTION_ANNOUNCE_HOLD, DEFAULT_BOT_PAUSE, DEFAULT_ONGOING_HOLD, DEFAULT_WILDFIRE_HOLD, TABLE_ERRORS, Msg, Session, SessionConfig, SessionError, deck_where, piece_guids
@@ -236,7 +236,12 @@ class PlayConfig:
 
     def seat_geo(self, side: str) -> box_layout.SeatGeo:
         """Which way `side`'s seat faces and what its layout lays around its deck (Pandora's Box and the pile of her revealed Miseries)."""
-        return box_layout.seat_geo(self.raw, side, len(load_hero(self.heroes[0 if side == "bot" else 1]).fighters()))
+        slug = self.heroes[0 if side == "bot" else 1]
+        try:
+            laid = table_layout.plan(self.raw, side, load_hero_table(slug)).placements
+            return box_layout.seat_geo(self.raw, side, [(p.slot.pos[0], p.slot.pos[2]) for p in laid if p.role == "pieces"])
+        except (HeroTableError, ValueError):
+            return box_layout.seat_geo(self.raw, side, len(load_hero(slug).fighters()))
 
     def session_config(self) -> SessionConfig:
         """The session configuration; it only exists if no TODO is left and everything validates."""

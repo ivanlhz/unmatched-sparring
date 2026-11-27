@@ -178,6 +178,9 @@ def _validate(t: HeroTable, hero: HeroDef, where: str) -> None:
         raise HeroTableError(f"{where}: the dial of counter {', '.join(missing)} is missing")
     if t.treasury is not None and not {t.treasury.tile, t.treasury.coins} <= set(t.tokens):
         raise HeroTableError(f"{where}: treasury names tokens that are not the hero's")
+    clash = sorted(set(t.token_slots) & set(t.tokens) & set(t.fighters))
+    if clash:
+        raise HeroTableError(f"{where}: token_slots {', '.join(clash)} name both a token and a fighter")
     guids = t.all_guids()
     if len(set(guids)) != len(guids):
         raise HeroTableError(f"{where}: repeated GUIDs")

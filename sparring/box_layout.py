@@ -58,8 +58,9 @@ def _slot(spec) -> tuple[float, float, float] | None:
         return None
 
 
-def seat_geo(raw: dict, side: str, pieces: int = 0) -> SeatGeo:
-    """The geometry of `side`'s seat. `pieces` is how many miniatures its hero lays on the layout's piece slots."""
+def seat_geo(raw: dict, side: str, pieces: int | list[tuple[float, float]] = 0) -> SeatGeo:
+    """The geometry of `side`'s seat. `pieces` is how many miniatures its hero lays on the layout's piece slots, or the (x, z) of the places its
+    pieces really get (a hero with measured places of its own: Blackbeard's Sea Dogs, Pandora's Kakodaemons)."""
     sign = _sign(raw, side)
     layout = (raw.get("layout") or {}).get(side) or {}
     deck = _slot(layout.get("deck") or {})
@@ -71,10 +72,9 @@ def seat_geo(raw: dict, side: str, pieces: int = 0) -> SeatGeo:
     dial = _slot(layout.get("dial") or {})
     if dial is not None:
         keep.append((dial[0], dial[1], DIAL_HALF, DIAL_HALF))
-    for spec in (layout.get("pieces") or [])[:pieces]:
-        piece = _slot(spec)
-        if piece is not None:
-            keep.append((piece[0], piece[1], PIECE_HALF, PIECE_HALF))
+    if isinstance(pieces, int):
+        pieces = [(p[0], p[1]) for p in (_slot(spec) for spec in (layout.get("pieces") or [])[:pieces]) if p is not None]
+    keep.extend((x, z, PIECE_HALF, PIECE_HALF) for x, z in pieces)
     return SeatGeo(sign, up, tuple(keep))
 
 

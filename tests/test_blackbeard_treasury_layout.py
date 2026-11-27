@@ -67,9 +67,11 @@ def test_the_chest_the_stack_and_the_zone_follow_those_places_and_the_chest_is_n
     assert spec.chest_slot.rot[1] == live["chest"][2] and spec.stack_slot.rot[1] == live["stack"][2]
     assert spec.stack_slot.pos == pytest.approx(spec.coin_spots[1]) and spec.coin_spots[1][::2] == pytest.approx(live["stack"][:2], abs=0.006)
     assert zone_rect(spec)[0] < live["chest"][0] < zone_rect(spec)[1] and zone_rect(spec)[2] < live["chest"][1] < zone_rect(spec)[3], "the zone is centred under the chest"
-    cfg = real_config(*(("pandora", "blackbeard") if side == "human" else ("blackbeard", "pandora")))
-    box = box_layout.box_place(RAW, "bot" if side == "human" else "human", cfg.seat_geo("bot" if side == "human" else "human"))
-    assert box is not None
+    for pandora_side, hero in (("human", "pandora"), ("bot", "pandora")):
+        box = box_layout.box_place(RAW, pandora_side, real_config("hellboy", "pandora").seat_geo(pandora_side))
+        chest_zone = (spec.spot[0], spec.spot[1], spec.size[0] / 2, spec.size[1] / 2)
+        assert not box_layout._overlap((box[0], box[1], *box_layout.card_half(box[2])), chest_zone), f"the chest is apart from Pandora's Box of the {pandora_side}"
+        assert (box[0], box[1]) != pytest.approx(spec.spot, abs=1.0)
 
 
 def test_pandora_s_box_lies_where_ivan_put_it_and_the_human_s_is_the_bot_s_reflection():
@@ -131,7 +133,7 @@ def test_prepare_lays_the_chest_and_the_stack_at_their_measured_places_and_leave
     tile, stack = placed[BLACKBEARD.tokens["treasury_tile"]], placed[BLACKBEARD.tokens["doubloon_stack"]]
     assert (tile.pos[0], tile.pos[2]) == pytest.approx(spec.spot) and plan.unplaced == []
     assert stack.pos == pytest.approx(spec.coin_spots[1]), "the whole stack starts on the middle place of the row"
-    assert set(BLACKBEARD.token_slots) == set(SLOT_OF.values()), "the measured places are in the data"
+    assert set(BLACKBEARD.token_slots) == {*SLOT_OF.values(), "blackbeard"}, "the measured places are in the data (and the bot miniature's)"
     live = HUMAN_LIVE if side == "human" else BOT_LIVE
     for name in ("caesar", "hands"):
         guid = BLACKBEARD.fighters[SLOT_OF[name]].pieces[0]
@@ -151,3 +153,59 @@ def test_without_a_measured_place_there_is_none_and_the_tokens_stay_where_they_w
     assert treasury_layout.spec(RAW, "human", bare) is None
     plan = table_layout.plan(RAW, "human", bare)
     assert set(plan.unplaced) >= {BLACKBEARD.tokens["treasury_tile"], BLACKBEARD.tokens["doubloon_stack"]}
+
+
+@pytest.mark.parametrize("bot, human, side", [("blackbeard", "hellboy", "bot"), ("hellboy", "blackbeard", "human")])
+def test_the_session_configuration_carries_the_place_of_whoever_plays_blackbeard(bot, human, side):
+    scfg = real_config(bot, human).session_config()
+    assert scfg.treasury == spec_of(side) and scfg.treasury.side == side
+    assert scfg.treasury.spot == pytest.approx((HUMAN_LIVE if side == "human" else BOT_LIVE)["chest"][:2], abs=0.006)
+    assert real_config("hellboy", "medusa").session_config().treasury is None
+
+
+def test_a_row_of_doubloons_that_overlaps_something_is_a_start_up_warning_and_the_real_table_has_none(tmp_path):
+    for pair in (("hellboy", "blackbeard"), ("blackbeard", "hellboy"), ("hellboy", "medusa")):
+        assert play.treasury_warnings(real_config(*pair)) == []
+        assert real_config(*pair).treasury() is None or not real_config(*pair).treasury().crowded
+    path = tmp_path / "table.json"
+    path.write_text(json.dumps({**RAW, "hand_edge": 0.0}), encoding="utf-8")
+    crowded = play.load_config(path, "hellboy", "blackbeard")
+    assert crowded.treasury().crowded is True
+    assert any("doblones de Blackbeard" in w for w in play.treasury_warnings(crowded))
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_blackbeard_s_own_pieces_and_tokens_do_not_overlap_each_other_with_a_miniature_taking_the_layout_s_whole_square(side):
+    """The miniature, Hands and Caesar (each PIECE_HALF 1.0), the chest's zone, the row of doubloons and the deck, dial and character card."""
+    spec = spec_of(side)
+    rects = {"zone": (spec.spot[0], spec.spot[1], spec.size[0] / 2, spec.size[1] / 2),
+             **{f"coin {i}": (p[0], p[2], treasury_layout.COIN_HALF, treasury_layout.COIN_HALF) for i, p in enumerate(spec.coin_spots)}}
+    for p in table_layout.plan(RAW, side, BLACKBEARD).placements:
+        if p.role == "pieces":
+            rects[f"piece {p.guids[0]}"] = (p.slot.pos[0], p.slot.pos[2], box_layout.PIECE_HALF, box_layout.PIECE_HALF)
+        elif p.role == "deck":
+            rects["deck"] = (p.slot.pos[0], p.slot.pos[2], *box_layout.card_half(p.slot.rot[1]))
+    names = list(rects)
+    assert sum(n.startswith("piece") for n in names) == 3
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            assert not box_layout._overlap(rects[a], rects[b]), (a, b)
+
+
+def test_the_bot_s_blackbeard_miniature_rests_at_the_reflection_of_the_human_s_and_no_other_hero_moves():
+    human_mini = RAW["layout"]["human"]["pieces"][0]["pos"]
+    slot, = table_layout.own_token_slots("bot", BLACKBEARD, "blackbeard")
+    assert (slot.pos[0], slot.pos[2]) == pytest.approx((RAW["bot_deck_spot"][0] - (human_mini[0] - RAW["human_deck_spot"][0]),
+                                                        RAW["bot_deck_spot"][1] + (human_mini[2] - RAW["human_deck_spot"][1])), abs=0.006)
+    assert (slot.pos[0], slot.pos[2]) == pytest.approx((2.0, 25.49), abs=0.006) and not table_layout.own_token_slots("human", BLACKBEARD, "blackbeard")
+    other = next(p.slot.pos for p in table_layout.plan(RAW, "bot", load_hero_table("hellboy")).placements if p.role == "pieces")
+    assert other == tuple(RAW["layout"]["bot"]["pieces"][0]["pos"]), "every other hero keeps the generic miniature slot"
+
+
+def test_a_token_slot_name_may_not_be_both_a_token_and_a_fighter():
+    import dataclasses
+    from sparring.tts.hero_table import HeroTableError, _validate
+    from sparring.heroes import load_hero
+    clash = dataclasses.replace(BLACKBEARD, tokens={**BLACKBEARD.tokens, "seadog1": "123456"}, token_slots={"seadog1": {}})
+    with pytest.raises(HeroTableError, match="both a token and a fighter"):
+        _validate(clash, load_hero("blackbeard"), "test")
