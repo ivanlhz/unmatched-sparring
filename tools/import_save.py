@@ -214,6 +214,8 @@ def extract_hero(objects: list[dict], hero: HeroDef, raw_hero: dict, report: Rep
         out["deck"] = {"guid": deck["GUID"], "card_ids": [lo, hi], "character_card_id": char_id}
         if hero.tts.get("flip_dial"):            # one hero with two sides (Elektra Resurrected): the other character card is hers too
             out["deck"]["extra_character_card_ids"] = [c for c in hero.tts.get("character_cards", ()) if c != char_id]
+        if extras:                               # a rules card riding in the deck (Blackbeard's 500): Prepare must take it out too
+            out["deck"]["extra_character_card_ids"] = out["deck"].get("extra_character_card_ids", []) + list(extras)
         out["deck"]["identity"] = [{"face": sheet.get("FaceURL", ""), "back": sheet.get("BackURL", "")}]
         claimed.add(deck["GUID"])
         report.derived.append("deck")
