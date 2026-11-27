@@ -1493,8 +1493,12 @@
  "choice.prompt.returns_top": "{title}: devuelves {top}, la carta de arriba de tu descarte, a tu mano?",
  "err.big_ears_basket": "{title} solo se juega como defensa si arriba de tu descarte hay una hacha (o una estrella, o solo esta la Cesta)",
  "choice.prompt.pile_top": "Has puesto dos cartas a la vez en tu descarte: cual esta arriba?",
- "lr.basket_missing": "No encuentro la Cesta de Little Red en la mesa ({side}): ponla en la zona de descarte, aparte de la pila. La partida sigue sin ella.",
- "lr.basket_keep": "Deja la Cesta de Little Red (la carta suelta) en la esquina de tu zona de descarte, aparte de las cartas de tu pila: apilada con ellas no se distingue de una carta al reiniciar.",
+ "lr.basket_missing": "No encuentro la Cesta de Little Red en su sitio, junto al mazo ({side}): ponla alli. Mientras tanto la pila se queda como antes y la partida sigue.",
+ "lr.basket_keep": "La Cesta de Little Red (la carta suelta) va en su sitio, junto a tu mazo. Cada carta que descartes la pones ENCIMA de la Cesta: esa es la de arriba de tu descarte y su simbolo es el que cuenta. La que estaba antes la paso yo a tu pila.",
+ "lr.basket_pile": "La carta que estaba en la Cesta ({title}) pasa a tu pila.",
+ "lr.basket_unfound": "No encuentro tu Cesta junto al mazo: sin ella no se que carta esta arriba de tu descarte. Si descartas varias a la vez te pregunto cual quedo arriba.",
+ "lr.basket_choose": "Hay varias cartas nuevas en tu descarte y ninguna sola sobre la Cesta: pon encima de la Cesta la que quieras arriba. Hasta entonces te pregunto cual es.",
+ "lr.basket_several": "Si descartas varias a la vez: encima de la Cesta la que quieras que sea la de arriba, y las demas en tu pila.",
  "hp.away": "{name} esta fuera del tablero, no derrotada: su vida y su Mano vuelven juntas al resucitar, asi que no la cambio de uno en uno.",
  "elektra.spread": "La resurreccion de Elektra pone cada luchador en una zona distinta, y estos comparten zona: {names}. Mueve uno de cada pareja si quieres cumplir la regla."
 }

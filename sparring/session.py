@@ -3696,7 +3696,7 @@ class Session:
                     failure = t("discard.moved_n", count=count, expected=expected)
             except TABLE_ERRORS as e:
                 failure = str(e)
-        self._land_in_discard(set(moved))
+        self._land_in_discard(set(moved), moved)
         for i in moved:
             self._transit[i] = 0
         self.hand_discarded.update(moved)
@@ -3710,7 +3710,7 @@ class Session:
             self.say(tn("discard.hand_done", count, reason=reason), ChatKind.SCHEME)
         return 0
 
-    def _land_in_discard(self, ids: set[int]) -> None:
+    def _land_in_discard(self, ids: set[int], order: list[int] | None = None) -> None:
         """Cards the table shows in the human's discard pile: out of the engine's hand (or deck, its hand is virtual)
         and onto its pile; the bot stops counting on the ones it had seen in the hand."""
         st = self.game.players[self.human]
@@ -3727,7 +3727,7 @@ class Session:
             st.discard.append(c)
             landed.append(c)
             self.game.card_left_hand(self.human, c)     # if the bot had seen it in your hand, it stops counting on it
-        session_little_red.landed(self, landed)         # Little Red: which of them is on top is not known (the basket asks when it matters)
+        session_little_red.landed(self, landed, order)   # Little Red: the Basket says which of them is on top (the bot's own moves know it)
 
     def _human_wildfire(self) -> bool:
         """Liz (Wildfire): every burning card the human discards from their hand returns to it, so a forced discard
@@ -4575,6 +4575,7 @@ class Session:
             spots.append(tuple(c.human_deck_spot))
         if c.bot_ongoing_spot:                    # the bot's ONGOING scheme is discarded from there when it leaves play
             spots.append((c.bot_ongoing_spot[0], c.bot_ongoing_spot[2]))
+        spots += [(x, z) for x, _, z in session_little_red.basket_spots(self).values()]       # the card on Little Red's Basket is in her pile
         return lua.Scope((c.bot_seat, c.human_seat), (c.bot_discard_zone, c.human_discard_zone), tuple(spots),
                          max(2.0, c.reveal_radius))
 
@@ -4594,7 +4595,9 @@ class Session:
                 tuple(pieces), tuple(dials), human_deck=c.human_deck_guid,
                 bot_ongoing_spot=(c.bot_ongoing_spot[0], c.bot_ongoing_spot[2]) if c.bot_ongoing_spot else None,
                 human_ongoing_spot=tuple(c.human_ongoing_spot) if c.human_ongoing_spot else None,
-                bot_skip_zones=self._skip_zones("bot"), human_skip_zones=self._skip_zones("human"))
+                bot_skip_zones=self._skip_zones("bot"), human_skip_zones=self._skip_zones("human"),
+                **{f"{side}_basket": (session_little_red.basket_guid(self), spot[0], spot[2])
+                   for side, spot in session_little_red.basket_spots(self).items()})
         return self._snap_spec
 
     @staticmethod
@@ -4613,6 +4616,11 @@ class Session:
             return False
         if not num(snap["human_count"], 0, 300) or not num(snap.get("human_deck_qty", -1), -1, 300):
             return False
+        for side in ("bot", "human"):             # Little Red's Basket and what lies on it (only present for the side that plays her)
+            box = snap.get(f"{side}_basket")
+            if box is not None and not (isinstance(box, dict) and isinstance(box.get("found"), bool)
+                                        and isinstance(box.get("rows", []), list) and cards(box.get("rows", []))):
+                return False
         if "seq" in snap and not (isinstance(snap["seq"], int) and not isinstance(snap["seq"], bool)
                                   and 0 <= snap["seq"] < 10 ** 12):
             return False
@@ -4806,9 +4814,11 @@ class Session:
     def _rd_bot_discard(self) -> list[dict]:
         c = self.cfg
         if c.batch:
-            return session_little_red.strip(self, self._view("cards")["bot_discard"])
-        return session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.bot_discard_zone, [c.bot_deck_guid], [c.bot_deck_spot],
-                                                                                    c.deck_exclude_radius, self._skip_zones("bot"))) or [])
+            rows = session_little_red.strip(self, self._view("cards")["bot_discard"])
+        else:
+            rows = session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.bot_discard_zone, [c.bot_deck_guid], [c.bot_deck_spot],
+                                                                                        c.deck_exclude_radius, self._skip_zones("bot"))) or [])
+        return session_little_red.with_basket(self, "bot", rows)
 
     def _rd_human_discard(self) -> list[dict]:
         return self._rd_human_discard_raw() or []
@@ -4817,11 +4827,13 @@ class Session:
         """The human's pile as the table answered it: None when there was no reply (an empty pile answers [])."""
         c = self.cfg
         if c.batch:
-            return session_little_red.strip(self, self._view("cards")["human_discard"])
-        skip = [c.human_deck_guid] if c.human_deck_guid else []
-        spots = [c.human_deck_spot] if c.human_deck_spot else []
-        return session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.human_discard_zone, skip, spots, c.deck_exclude_radius,
-                                                                                    self._skip_zones("human"))))
+            rows = session_little_red.strip(self, self._view("cards")["human_discard"])
+        else:
+            skip = [c.human_deck_guid] if c.human_deck_guid else []
+            spots = [c.human_deck_spot] if c.human_deck_spot else []
+            rows = session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.human_discard_zone, skip, spots, c.deck_exclude_radius,
+                                                                                        self._skip_zones("human"))))
+        return session_little_red.with_basket(self, "human", rows)
 
     def _rd_human_count(self, default: int) -> int:
         if self.cfg.batch:
@@ -5413,16 +5425,22 @@ class Session:
         new = [c.card_id for c in st.discard if c.card_id not in self.bot_discarded and c.card_id not in waiting]
         hand_now = self._table_hand_ids() if g.drawn[self.bot] else []
         discard_op, todo = None, []
+        # Little Red: the newest card of her pile lies ON her Basket (Ivan 2026-11-27); the one that lay there goes to its slot of the grid first
+        order = [c.card_id for c in st.discard]
+        physical = [i for i in order if i not in waiting]
+        basket = session_little_red.bot_plan(self, physical[-1] if physical else None)
         if new:
             self.bot_discarded.update(i for i in new if i in on_pile)
             todo = [i for i in new if i not in on_pile]
-            if todo:
-                order = [c.card_id for c in st.discard]
-                spots = [self._discard_slot(order.index(i)) for i in todo]
-                shown = next((i for i in todo if i in self.zoom_ids), None)
-                discard_op = self._w(lua.discard_cards(todo, spots, self.cfg.bot_discard_rot_y, identity=self._identity(),
-                                                  scope=self._scope(), id_range=self.cfg.bot_card_ids,
-                                                  zoom=self.zoom(), zoom_id=shown), "cards")
+        if basket is not None:
+            rows = {r["id"]: r["guid"] for r in self._rd_bot_discard() if isinstance(r, dict) and isinstance(r.get("guid"), str)}
+            session_little_red.bot_settle(self, basket, order, rows, on_pile, self._discard_slot)
+        if todo:
+            spots = [basket.lift_to if basket is not None and i == basket.top else self._discard_slot(order.index(i)) for i in todo]
+            shown = next((i for i in todo if i in self.zoom_ids), None)
+            discard_op = self._w(lua.discard_cards(todo, spots, self.cfg.bot_discard_rot_y, identity=self._identity(),
+                                                   scope=self._scope(), id_range=self.cfg.bot_card_ids,
+                                                   zoom=self.zoom(), zoom_id=shown), "cards")
         self.zoom_ids.clear()
 
         def check_discard() -> None:
@@ -6073,6 +6091,7 @@ class Session:
         in_play = self.game.fx.ongoing_card_id(self.human)     # your ONGOING scheme sits on the pile while in play
         on_pile = {c.card_id for c in st.discard}
         self._land_in_discard(ids - {in_play})
+        session_little_red.settle_human(self)           # Little Red: their top card on the Basket, the one that was there on the pile
         if self.pending_discard is not None and self.pending_discard["kind"] == "cards":
             # what the table read has just put on the pile while a count is owed: see `_rebase_discard_debt`. The cards
             # of the combat still open (the card played, a boost) go to the pile anyway: tidying them pays nothing.
