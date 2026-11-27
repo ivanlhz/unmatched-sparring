@@ -539,3 +539,20 @@ def test_clean_table_removes_the_treasury_zone_and_does_not_make_it_again_for_a_
 def test_clean_does_not_count_the_bot_s_own_zone_among_the_objects_removed():
     from sparring import player_setup
     assert player_setup.cleared_summary({"cards": 1, "boards": 0, "bags": 0, "objects": 2, "zones": 1, "mixed": []}) == (3, [])
+
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_a_hand_move_taken_in_the_same_button_as_a_payment_that_does_not_stick_does_not_give_the_payment_back(coin_rig):
+    session, table, game, cfg = started(coin_rig)
+    table.by_hand(into=True)                                   # the table now shows 2 in the Treasury, the engine 1
+    session_blackbeard.sync(session)                           # the start of the button: the table wins, 2 is the new baseline
+    assert coins(game, 1) == (1, 2)
+    game.fx.set_counter(1, "treasury", 3)                      # the same button: he pays his last doubloon
+    game.fx.set_counter(1, "doubloons", 0)
+    table.after_set = lambda: table.in_treasury() >= 3 and table.by_hand(into=False)      # the third one rolls off the chest
+    session_blackbeard.track(session)
+    session._commit()
+    assert table.in_treasury() == 2
+    table.after_set = None
+    msgs = click(session, table, Event.MANEUVER)               # the table (2) is the baseline: nobody moved anything by hand
+    assert coins(game, 1) == (0, 3) and table.in_treasury() == 3 and not said(msgs, "Vale la mesa")
