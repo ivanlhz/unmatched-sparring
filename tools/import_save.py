@@ -31,7 +31,7 @@ from sparring.heroes import DECK_SIZE, HeroDef, available_heroes, hero_path, loa
 from sparring.tts.hero_table import TTS_DIR, HeroTableError, parse_hero_table  # noqa: E402
 
 MAX_VALUE_RE = re.compile(r"MAX_VALUE\s*=\s*(\d+)")
-KEPT_FIELDS = ("_notes", "token_faces", "token_sources", "token_slots", "ignored_tokens", "extras", "box")
+KEPT_FIELDS = ("_notes", "token_faces", "token_sources", "token_slots", "ignored_tokens", "extras", "box", "treasury")
 
 
 class SaveImportError(Exception):
@@ -364,7 +364,7 @@ def merge(derived: dict, existing: dict | None, report: Report) -> dict:
     out["counter_dials"] = derived["counter_dials"]
     if existing.get("ignored_tokens"):            # objects of the bag the bot never uses (a loose rules card, Pandora's Miseries): hand-written
         out["ignored_tokens"] = list(existing["ignored_tokens"])
-    for key in ("extras", "box"):
+    for key in ("extras", "box", "treasury"):
         if existing.get(key):
             out[key] = existing[key]
     report.kept += [k for k in KEPT_FIELDS if k in out and k in existing]

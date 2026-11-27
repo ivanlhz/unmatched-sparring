@@ -29,13 +29,10 @@ def _player(session) -> int | None:
 
 def _spots(session, player: int):
     """(held spot, treasury spot) of Blackbeard's side, or None when the data has no resting places."""
-    table = load_hero_table("blackbeard")
-    side = "bot" if player == session.bot else "human"
-    held = table.token_slots.get("doubloon_stack", {}).get(side)
-    tile = table.token_slots.get("treasury_tile", {}).get(side)
-    if not held or not tile:
+    spec = session.cfg.treasury
+    if spec is None or spec.side != ("bot" if player == session.bot else "human"):
         return None
-    return held[0][0], tile[0][0], table.tokens["doubloon_stack"]
+    return spec.coin_spots[1], (spec.spot[0], spec.y, spec.spot[1]), load_hero_table("blackbeard").tokens["doubloon_stack"]
 
 
 def put_coins(session, player: int) -> None:
@@ -65,7 +62,7 @@ def put_coins(session, player: int) -> None:
             warn("blackbeard.coins_failed")
             return
         if int(res.get("total") or 0) < 3:
-            warn("blackbeard.coins_missing", found=int(res.get("total") or 0))
+            warn("blackbeard.coins_missing", found=int(res.get("total") or 0), held=stock(game, player, HELD), treasury=stock(game, player, TREASURY))
     session._post.append(check)
 
 

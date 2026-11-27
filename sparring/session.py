@@ -67,6 +67,7 @@ from .effects.ops_core import random_discard_alert
 from .effects.modifiers import boost_limit, grants_boost, has_boost_effect
 from .state import ANUNG, DETECTIVE, EXHAUST_DAMAGE, Fighter, Game, RuleError
 from .box_layout import SeatGeo
+from .treasury_layout import TreasurySpec
 from .table_prep import DISCARD_ZONE_KEYS, ZONE_KEYS, ZoneSpawn
 from .tts import lua, ui
 from .tts.hero_table import HeroTableError, load_hero_table
@@ -185,6 +186,8 @@ class SessionConfig:
     box_zone: str | None = None                                  # Scripting zone of that deck, made at start-up around where it lies (adopted and saved like the discard zones): the deck is found ONLY inside it
     human_box_zone: str | None = None                            # the human Pandora's Box zone
     human_reveal_zone: str | None = None                         # the zone around the pile where the Miseries they reveal lie: the bot lays them there and reads them
+    treasury: TreasurySpec | None = None                         # where Blackbeard's chest, its zone and his loose doubloons go, on the side that plays him (treasury_layout.py)
+    treasury_zone: str | None = None                             # Scripting zone under that chest, made at start-up (adopted and saved like the Box's): the doubloons inside it are the Treasury's
     bot_seat_geo: SeatGeo = SeatGeo(1, 90.0)                     # which way each seat faces and what lies around its deck: where Pandora's pile of revealed Miseries goes (box_layout.py)
     human_seat_geo: SeatGeo = SeatGeo(-1, 270.0)
     token_spot: tuple[float, float, float] | None = None         # where the bot lays its active ability tokens (Abe); default: beside its deck

@@ -101,6 +101,24 @@ def _crowd(rect: Rect, obstacles: list[Rect], limits: tuple[float, float]) -> fl
     return sum(_overlap(rect, o) for o in obstacles) + off * 10
 
 
+crowd = _crowd            # how much of a rectangle lies over the obstacles or off the table: 0 is a free place (Blackbeard's row of doubloons asks too)
+
+
+def hand_and_discard_rects(raw: dict) -> list[Rect]:
+    """The two strips the hand zones lie in (from `hand_edge` outward) and both discard zones."""
+    edge = float(raw.get("hand_edge", HAND_EDGE))
+    out: list[Rect] = [(edge + 40, 0.0, 40.0, 80.0), (-edge - 40, 0.0, 40.0, 80.0)]
+    for side in ("bot", "human"):
+        rect = _discard_rect(raw, side)
+        if rect is not None:
+            out.append(rect)
+    return out
+
+
+def table_limits(raw: dict) -> tuple[float, float]:
+    return tuple(float(v) for v in raw.get("remove_table_limits") or TABLE_LIMITS)       # type: ignore[return-value]
+
+
 def _away(deck: tuple[float, float], zone: Rect | None, fallback: float) -> tuple[float, float]:
     """The unit step along x or z that leads from the nearest point of `zone` to the deck (`fallback` x if the deck lies inside it)."""
     if zone is None:
@@ -130,13 +148,8 @@ def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] 
     left = geo.left
     sides = [left, *(v for v in (away, outward, (-outward[0], -outward[1]), (-away[0], -away[1])) if v != left)]
     hx, hz = card_half(geo.up_yaw)
-    edge = float(raw.get("hand_edge", HAND_EDGE))
-    obstacles: list[Rect] = [(edge + 40, 0.0, 40.0, 80.0), (-edge - 40, 0.0, 40.0, 80.0), *geo.keep]
-    for other in ("bot", "human"):
-        rect = _discard_rect(raw, other)
-        if rect is not None:
-            obstacles.append(rect)
-    limits = tuple(float(v) for v in raw.get("remove_table_limits") or TABLE_LIMITS)
+    obstacles: list[Rect] = [*hand_and_discard_rects(raw), *geo.keep]
+    limits = table_limits(raw)
     best: tuple[float, tuple[float, float]] | None = None
     for ux, uz in sides:
         reach = abs(ux) * (hx + hx) + abs(uz) * (hz + hz) + lua.BOX_GAP

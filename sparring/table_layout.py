@@ -170,15 +170,19 @@ def _extend_piece_row(have: dict, wanted: list) -> None:
     have["pieces"] = pieces + [Slot((x - (bx - ax) * k, y, z - (bz - az) * k), rot) for k in range(1, need + 1)]
 
 
-def plan(raw: dict, side: str, table: HeroTable) -> Plan:
-    """The placements of `table`'s hero on `side` (everything but the character card, which the gate lays when it takes it
-    out of the deck). A list role with fewer slots on `side` than objects borrows the other side's, mirrored."""
+def base_plan(raw: dict, side: str, table: HeroTable) -> Plan:
+    """The placements of `table`'s hero on `side` but for the two tokens of a Treasury (Blackbeard's chest and doubloons), whose places depend on
+    these (`treasury_layout.spec`): everything else but the character card, which the gate lays when it takes it out of the deck. A list role
+    with fewer slots on `side` than objects borrows the other side's, mirrored."""
     have = _borrowing(raw, side)
     _extend_sidekick_column(have, items(table))
     _extend_piece_row(have, items(table))
     out = Plan()
     used: dict[str, int] = {}
+    apart = () if table.treasury is None else (table.treasury.tile, table.treasury.coins)
     for item in items(table):
+        if item.kind == "token" and item.key.removeprefix("token:") in apart:
+            continue
         slot = have.get(item.role)
         own = own_token_slots(side, table, item.key.removeprefix("token:")) if item.kind == "token" else []
         if own:
@@ -191,4 +195,22 @@ def plan(raw: dict, side: str, table: HeroTable) -> Plan:
             out.unplaced.append(item.guids[0])
         else:
             out.placements.append(Placement(item.role, item.guids, slot))
+    return out
+
+
+def plan(raw: dict, side: str, table: HeroTable) -> Plan:
+    """The placements of `table`'s hero on `side` (`base_plan`), plus a Treasury's chest in the slot of Pandora's Box and its stack of doubloons
+    on the middle place of the row they rest in (`treasury_layout.spec`); with no place for them (no deck spot) they stay where they were unpacked."""
+    out = base_plan(raw, side, table)
+    if table.treasury is None:
+        return out
+    from . import treasury_layout                               # it reads `base_plan`: imported here, not at the top
+    spec = treasury_layout.spec(raw, side, table)
+    for name, at in ((table.treasury.tile, None if spec is None else (spec.spot[0], spec.y, spec.spot[1])),
+                     (table.treasury.coins, None if spec is None else spec.coin_spots[1])):
+        guid = table.tokens[name]
+        if at is None:
+            out.unplaced.append(guid)
+        else:
+            out.placements.append(Placement("tokens", (guid,), Slot(at, spec.rotation)))
     return out

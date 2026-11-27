@@ -98,7 +98,7 @@ def test_a_table_with_a_coin_missing_says_so_once_however_many_writes_follow(coi
     session_blackbeard.track(session, announce=True)
     all_msgs = press(session, table, True)                   # a second write: the payment for the action
     all_msgs += click(session, table, Event.MANEUVER)
-    warnings = [m for m in all_msgs if "solo hay 2 doblon" in m]
+    warnings = [m for m in all_msgs if "solo veo 2 doblon" in m]
     assert len(table.coin_writes) >= 2 and len(warnings) == 1, (table.coin_writes, all_msgs)
 
 

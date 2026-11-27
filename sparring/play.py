@@ -34,7 +34,7 @@ from .board import Board, catalog as board_catalog
 from .board_detect import BoardError, choose_board
 from .hero_detect import HeroDetectionError, deck_shifts, detect_heroes, detected_decks, read_table
 from .heroes import HeroDataError, load_hero
-from . import box_layout, decision_log, game_log, i18n, map_setup, persist, table_prep, table_reset
+from . import box_layout, decision_log, game_log, i18n, map_setup, persist, table_prep, table_reset, treasury_layout
 from .i18n import t
 from . import session_counters
 from .session import DEFAULT_ACTION_ANNOUNCE_HOLD, DEFAULT_BOT_PAUSE, DEFAULT_ONGOING_HOLD, DEFAULT_WILDFIRE_HOLD, TABLE_ERRORS, Msg, Session, SessionConfig, SessionError, deck_where, piece_guids
@@ -223,6 +223,17 @@ class PlayConfig:
         row = next((r for r in unpack_plan(self)[:: -1 if index else 1] if table.box.guid in r[1]), None)
         return None if row is None else (row[3][0], row[3][2])
 
+    def treasury(self) -> treasury_layout.TreasurySpec | None:
+        """Where the chest, its zone and the loose doubloons go for the side whose hero keeps a Treasury (Blackbeard); None with no such hero."""
+        for slug, side in zip(self.heroes, ("bot", "human")):
+            try:
+                found = treasury_layout.spec(self.raw, side, load_hero_table(slug))
+            except (HeroTableError, ValueError):
+                found = None
+            if found is not None:
+                return found
+        return None
+
     def seat_geo(self, side: str) -> box_layout.SeatGeo:
         """Which way `side`'s seat faces and what its layout lays around its deck (Pandora's Box and the pile of her revealed Miseries)."""
         return box_layout.seat_geo(self.raw, side, len(load_hero(self.heroes[0 if side == "bot" else 1]).fighters()))
@@ -273,7 +284,7 @@ class PlayConfig:
                 order_step=tuple(float(v) for v in r.get("order_step", SessionConfig.order_step)),
                 look_rot_y=float(r["look_rot_y"]) if r.get("look_rot_y") is not None else None,
                 token_spot=tuple(float(v) for v in r["token_spot"]) if r.get("token_spot") else None,
-                box_spot=self._box_spot(), human_box_spot=self._box_spot(1),
+                box_spot=self._box_spot(), human_box_spot=self._box_spot(1), treasury=self.treasury(),
                 bot_seat_geo=self.seat_geo("bot"), human_seat_geo=self.seat_geo("human"),
                 bot_ongoing_spot=tuple(float(v) for v in r["bot_ongoing_spot"]) if r.get("bot_ongoing_spot") else None,
                 human_ongoing_spot=tuple(float(v) for v in r["human_ongoing_spot"]) if r.get("human_ongoing_spot") else None,
@@ -949,6 +960,22 @@ def _look_row_warnings(cfg: PlayConfig, items: list[tuple[str, str, tuple[float,
     return out
 
 
+def treasury_warnings(cfg: PlayConfig) -> list[str]:
+    """Start-up warnings of Blackbeard's Treasury: the row of the doubloons he holds found no free side of the chest, or it overlaps the panel,
+    a combat or ONGOING box, a discard zone or a row of the bot's hand."""
+    spec = cfg.treasury()
+    if spec is None:
+        return []
+    a0, a1, b0, b1 = spec.coins_rect
+    where = dict(x0=a0, x1=a1, z0=b0, z1=b1)
+    out = [t("layout.coins_crowded", **where)] if spec.crowded else []
+    pos, scale = cfg.panel_position, cfg.panel_scale
+    others = [(t("layout.panel"), lua.panel_footprint(pos, scale, ui.PANEL_WIDTH, ui.panel_height(len(cfg.fighter_ids)))),
+              *((name, rect) for kind, name, rect in _floor_items(cfg) if kind != "label"),
+              *((t(what), look_row_rect(cfg, ROW_WARN_CARDS, key)) for key, (*_, what) in LOOK_ROWS.items())]
+    return out + [t("layout.coins_overlap", name=name, **where) for name, (x0, x1, z0, z1) in others if a0 < x1 and a1 > x0 and b0 < z1 and b1 > z0]
+
+
 def saved_zones(state_path: str | Path | None) -> dict[str, str]:
     """The discard zones the bot created in an earlier run (`zones_live` of its session file); empty if there is none or
     the file cannot be read. A fresh start reuses them if they are still on the table instead of creating more."""
@@ -1240,7 +1267,7 @@ def play(cfg: PlayConfig, client: TTSClient, first: str, seed: int, stop: thread
     except (TTSLuaError, OSError):
         pass                                     # table not reachable now: the zones are looked for again on first use
     # a missing deck zone or one that is not a Scripting zone (SessionError) stops the start-up, naming the key
-    for warning in floor_layout_warnings(cfg):
+    for warning in [*floor_layout_warnings(cfg), *treasury_warnings(cfg)]:
         echo(t("console.warn_line", text=warning))
     client.call_lua(lua.clear_markings(remove_panel=True))     # leftovers of a previous run that died without cleaning up
     client.call_lua(lua.create_panel(targets, cfg.panel_position, cfg.panel_rotation, cfg.panel_scale,

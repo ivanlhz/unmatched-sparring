@@ -227,12 +227,15 @@ def test_blackbeard_shares_no_guid_with_any_other_hero():
         assert not mine & set(load_hero_table(slug).all_guids()), slug
 
 
-def test_the_treasury_and_the_doubloon_stack_have_a_resting_place_on_each_side_and_nothing_is_left_unplaced():
-    """Blackbeard has no sidekick or counter dial, so the layout would only lend one borrowed token slot to two tokens: the data names both places."""
+def test_the_treasury_names_the_chest_and_the_doubloons_by_nickname_and_image_and_nothing_is_left_unplaced():
+    """The chest and the doubloons have no measured spot: both places come from the table's geometry (tests/test_blackbeard_treasury_layout.py). The
+    data says which tokens they are and how the table finds them when their GUID changes (a doubloon out of the stack, a stack re-formed)."""
     from sparring import table_layout
     config = json.loads((HEROES_DIR.parent.parent / "config" / "table.json").read_text(encoding="utf-8"))
     table = load_hero_table("blackbeard")
-    assert set(table.token_slots) == {"treasury_tile", "doubloon_stack"}
+    assert table.token_slots == {} and (table.treasury.tile, table.treasury.coins) == ("treasury_tile", "doubloon_stack")
+    assert (table.treasury.tile_name, table.treasury.coin_name) == ("Treasury", "Doubloon")
+    assert all(len(key) == 40 and key == key.upper() for key in (table.treasury.tile_image, table.treasury.coin_image))
     for side in ("bot", "human"):
         plan = table_layout.plan(config, side, table)
         assert plan.unplaced == [], side
