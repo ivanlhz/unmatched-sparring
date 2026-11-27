@@ -105,6 +105,11 @@ class Table:
         out = getattr(self, "do_" + tag)(s)
         return out if isinstance(out, dict) and "__error__" in out else json.dumps(out)
 
+    def do_set_doubloons(self, s):
+        """Blackbeard's doubloons: the table keeps whatever count it is asked for (the real scripts run in tests/test_blackbeard_coins_session.py)."""
+        want = int(re.search(r"local WANT = (\d+)", s).group(1))
+        return {"zone": False, "total": 3, "treasury": want, "held": 3 - want, "moved": 0, "in_hand": 0}
+
     def do_composite(self, s):
         """Runs each operation with its do_<label> (noted in `scripts`) and returns the resulting table."""
         results = []
