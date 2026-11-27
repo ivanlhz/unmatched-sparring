@@ -89,7 +89,7 @@ class BasketMixin:
         out = super().do_discard_cards(s)
         for i, xyz in re.findall(r"\[(\d+)\]=\{([^}]*)\}", s):
             x, y, z = (float(v) for v in xyz.split(","))
-            if abs(x - SLOT_X["bot"]) < 0.01 and abs(z - 20.2) < 0.01 and int(i) in out["moved"]:
+            if abs(x - SLOT_X["bot"]) < 0.01 and abs(z - 20.8) < 0.01 and int(i) in out["moved"]:
                 self._later(lambda i=int(i): self._to_basket("bot", i))
         return out
 
@@ -106,11 +106,12 @@ class BasketMixin:
         head = re.search(r"local KEEP, EVICT, DUMP = (nil|\d+), \{(.*)\}, (nil|\"\w+\")", s)
         keep = None if head.group(1) == "nil" else int(head.group(1))
         evict = {int(i) for i in re.findall(r"\[(\d+)\]=\{", head.group(2))}
+        allow = {int(i) for i in re.findall(r"\[(\d+)\]=true", re.search(r"local ALLOW = \{(.*)\}", s).group(1))}
         moved, left = [], []
         for i in list(self._on(side)):
             if i == keep:
                 continue
-            if i in evict or head.group(3) != "nil":
+            if i in evict or (head.group(3) != "nil" and i in allow):
                 self._on(side).remove(i)
                 self._pile(side).append(i)
                 moved.append(i)
@@ -559,7 +560,7 @@ def test_a_restart_puts_the_basket_back_on_its_own_spot_before_the_decks_are_gat
     sent = [s.split("\n")[0] for s in table.scripts]
     assert "-- sparring:basket_aside" in sent and sent.index("-- sparring:basket_aside") < sent.index("-- sparring:reset_plan") < sent.index("-- sparring:reset_deck")
     aside, = table.asides
-    assert '"51f3b8"' in aside and "Vector(-6.7, 2.0, 20.3)" in aside     # her own slot on the human's side, next to their deck
+    assert '"51f3b8"' in aside and "Vector(-6.7, 2.0, 20.65)" in aside     # her own slot on the human's side, next to their deck
     assert f'"{cfg.session_config().human_discard_zone}"' in aside        # the cards that lie on it are put in their discard zone, where the restart gathers them
 
 

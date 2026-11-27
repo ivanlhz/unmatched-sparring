@@ -3696,7 +3696,7 @@ class Session:
                     failure = t("discard.moved_n", count=count, expected=expected)
             except TABLE_ERRORS as e:
                 failure = str(e)
-        self._land_in_discard(set(moved), moved)
+        self._land_in_discard(set(moved))
         for i in moved:
             self._transit[i] = 0
         self.hand_discarded.update(moved)
@@ -3710,7 +3710,7 @@ class Session:
             self.say(tn("discard.hand_done", count, reason=reason), ChatKind.SCHEME)
         return 0
 
-    def _land_in_discard(self, ids: set[int], order: list[int] | None = None) -> None:
+    def _land_in_discard(self, ids: set[int]) -> None:
         """Cards the table shows in the human's discard pile: out of the engine's hand (or deck, its hand is virtual)
         and onto its pile; the bot stops counting on the ones it had seen in the hand."""
         st = self.game.players[self.human]
@@ -3727,7 +3727,7 @@ class Session:
             st.discard.append(c)
             landed.append(c)
             self.game.card_left_hand(self.human, c)     # if the bot had seen it in your hand, it stops counting on it
-        session_little_red.landed(self, landed, order)   # Little Red: the Basket says which of them is on top (the bot's own moves know it)
+        session_little_red.landed(self, landed)         # Little Red: the Basket says which of them is on top (or the human is asked)
 
     def _human_wildfire(self) -> bool:
         """Liz (Wildfire): every burning card the human discards from their hand returns to it, so a forced discard

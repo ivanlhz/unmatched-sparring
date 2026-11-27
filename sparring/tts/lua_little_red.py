@@ -34,20 +34,23 @@ def basket_read(guid: str, spot: tuple[float, float, float]) -> str:
 @_registered
 def basket_settle(guid: str, spot: tuple[float, float, float], rot: tuple[float, float, float], top: int | None,
                   evict: dict[int, tuple[float, float, float]], *, identity, id_range: tuple[int, int],
-                  evict_rot_y: float, lift: tuple[str, int] | None = None, dump_zone: str | None = None) -> str:
+                  evict_rot_y: float, lift: tuple[str, int] | None = None, dump_zone: str | None = None,
+                  dump_ids: tuple[int, ...] = ()) -> str:
     """Puts the Basket in order: the cards of the side that lie on it (`id_range` and the image of `identity`) and are not `top` go to the pile, each to
-    the spot `evict` gives for its CardID (or, when `dump_zone` is given, to the centre of that zone: the human's pile has no grid), and `lift` =
+    the spot `evict` gives for its CardID (or, when `dump_zone` is given and the CardID is in `dump_ids`, to the centre of that zone: the human's pile has no grid), and `lift` =
     (GUID, CardID) is the top card when it lies elsewhere: it is taken from where it is (loose, or an entry of any Deck) and laid on the Basket,
-    raised by `LIFT` so that it falls onto it. A card of the Basket that nobody said where to put is left. Instant (`setPosition`/`takeObject`). Returns
+    raised by `LIFT` so that it falls onto it. A card of the Basket that nobody said where to put (not in `evict`, not in `dump_ids`: for instance one the engine has not landed yet) is left. Instant (`setPosition`/`takeObject`). Returns
     `{found, moved, left, lifted}`: `found` is false when the Basket is not on its slot (nothing moves then)."""
     rows = ", ".join(f"[{_i(c)}]={{{_f(p[0])}, {_f(p[1])}, {_f(p[2])}}}" for c, p in sorted(evict.items()))
     keep = _i(top) if top is not None else "nil"
     lift_guid, lift_id = (lua_str(lift[0]), _i(lift[1])) if lift is not None else ("nil", "nil")
     dump = _guid(dump_zone) if dump_zone else "nil"
+    allow = ", ".join(f"[{_i(c)}]=true" for c in sorted(dump_ids))
     return f"""-- sparring:basket_settle
 {_ours_lua(identity, id_range)}{_LOOSE_LUA}{BASKET_ROWS_LUA}local G = {_guid(guid)}
 local SPOT, ROT = {_vec(spot)}, {_vec(rot)}
 local KEEP, EVICT, DUMP = {keep}, {{{rows}}}, {dump}
+local ALLOW = {{{allow}}}
 local found, moved, left, lifted = false, {{}}, {{}}, false
 local items = {{}}
 for _, o in ipairs(getObjects()) do
@@ -71,7 +74,7 @@ if not found then return JSON.encode({{found = false, moved = moved, left = left
 local function pileSpot(id)
   local at = EVICT[id]
   if at ~= nil then return Vector(at[1], at[2], at[3]) end
-  if DUMP ~= nil then
+  if DUMP ~= nil and ALLOW[id] then
     local z = getObjectFromGUID(DUMP)
     if z ~= nil then
       local c = z.getPosition()

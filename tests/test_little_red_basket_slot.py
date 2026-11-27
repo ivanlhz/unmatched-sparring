@@ -18,7 +18,7 @@ from test_d3_table_effects import human_hand, said, twin_session
 from test_little_red_human import BOT_HAND, TRAINING, attack, bot_attacks, bot_red, no_defense, rig, with_rig  # noqa: F401  (rig is a fixture)
 
 LR_BOT = dict(bot="little-red-riding-hood", human="hellboy")
-BOT_SLOT = (5.13, 2.0 + 0.5, 20.2)                 # where the bot lays a card that must rest on its Basket: the slot, raised
+BOT_SLOT = (5.13, 2.0 + 0.5, 20.8)                 # where the bot lays a card that must rest on its Basket: the slot, raised
 
 
 def spy_chat(session):
@@ -137,7 +137,7 @@ def test_a_restart_frees_the_basket_first_and_the_card_on_it_is_gathered_with_th
     click(session, table, Event.RESTART)
     sent = [s.split("\n")[0] for s in table.scripts]
     assert sent.index("-- sparring:basket_aside") < sent.index("-- sparring:reset_plan") < sent.index("-- sparring:reset_deck")
-    assert "Vector(5.13, 2.0, 20.2)" in table.asides[0] and f'"{cfg.session_config().bot_discard_zone}"' in table.asides[0]
+    assert "Vector(5.13, 2.0, 20.8)" in table.asides[0] and f'"{cfg.session_config().bot_discard_zone}"' in table.asides[0]
     assert table.bot_basket == [] and table.bot_discard == [] and session.game is not game
 
 
@@ -236,6 +236,8 @@ def test_several_discards_with_none_on_the_basket_the_chat_asks_for_one_and_the_
     path, skin = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")
     session.sync_human()
     session.sync_human()
+    session._flush()
+    assert table._on("human") == [], "the bot lifted nothing while the human is still choosing"
     assert any("ninguna sola sobre la Cesta" in m for m in lines), lines
     assert sorted(game.fx.pile_unsure[1]) == sorted([path, skin])
 
@@ -278,16 +280,55 @@ def test_when_the_top_card_leaves_the_pile_the_one_under_it_is_lifted_onto_the_b
 
 
 @with_rig(TRAINING)
-def test_the_order_of_the_cards_the_bot_moves_itself_is_known_and_the_last_one_is_lifted_onto_the_basket(lr_human):
+def test_a_whole_hand_the_bot_moved_itself_with_different_symbols_is_asked_like_any_discard_of_several(lr_human):
+    """Crown of Flame: the order the table listed them in is nobody's choice, so the human says which is on top by putting it on the Basket."""
     session, table, game, fake, cfg = lr_human
     human_hand(table, game, "Once Upon a Time", "Never Leave the Path", "The Wolf's Skin", "Into the Woods")
-    a, b, c = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin", "Into the Woods")
-    session._land_in_discard({a, b, c}, [c, a, b])                                    # a hand discard the bot did: its own order, so nothing to ask
-    assert [x.card_id for x in game.players[1].discard][-1] == b and game.fx.pile_unsure[1] == []
+    lines = spy_chat(session)
+    a, b = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")                 # a wolf and an axe
+    session._land_in_discard({a, b})
+    assert sorted(game.fx.pile_unsure[1]) == sorted([a, b]) and any("ninguna sola sobre la Cesta" in m for m in lines), lines
     session.sync_human()
     session.sync_human()
     session._flush()
-    assert table._on("human") == [b] and sorted(table.human_discard) == sorted([a, c])
+    assert table._on("human") == [] and sorted(table.human_discard) == sorted([a, b])      # nothing was lifted: the human is still choosing
+
+
+@pytest.mark.parametrize("chosen", ["Never Leave the Path", "The Wolf's Skin"])
+@with_rig(TRAINING)
+def test_the_human_places_the_card_they_want_after_the_chat_asked_and_the_bot_does_not_undo_it(lr_human, chosen):
+    """Whichever of the two the engine had guessed as top, the card the human puts on the Basket is the top (the reviewer's probe)."""
+    session, table, game, fake, cfg = lr_human
+    human_hand(table, game, "Once Upon a Time", "Never Leave the Path", "The Wolf's Skin")
+    path, skin = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")
+    session.sync_human()
+    session.sync_human()
+    session._flush()
+    assert table._on("human") == [] and sorted(game.fx.pile_unsure[1]) == sorted([path, skin])
+    want, other = (path, skin) if chosen == "Never Leave the Path" else (skin, path)
+    table.human_discard.remove(want)
+    table._on("human").append(want)
+    session.sync_human()
+    session.sync_human()
+    session._flush()
+    assert table._on("human") == [want] and table.human_discard == [other]
+    assert game.players[1].discard[-1].card_id == want and game.fx.pile_unsure[1] == []
+
+
+@with_rig(TRAINING)
+def test_two_of_the_unsure_cards_placed_together_on_the_basket_keep_the_question_and_nothing_moves(lr_human):
+    session, table, game, fake, cfg = lr_human
+    human_hand(table, game, "Once Upon a Time", "Never Leave the Path", "The Wolf's Skin")
+    path, skin = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")
+    session.sync_human()
+    session.sync_human()
+    for c in (path, skin):
+        table.human_discard.remove(c)
+        table._on("human").append(c)
+    session.sync_human()
+    session.sync_human()
+    session._flush()
+    assert sorted(table._on("human")) == sorted([path, skin]) and sorted(game.fx.pile_unsure[1]) == sorted([path, skin])
 
 
 @with_rig(TRAINING)

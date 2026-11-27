@@ -76,7 +76,10 @@ def basket_spots(session) -> dict[str, tuple[float, float, float]]:
 
 
 def read(session, side: str) -> tuple[bool, list[dict]]:
-    """(the Basket is on its slot, the cards of her side that lie on it) as the table shows them; (False, []) for a side that does not play her."""
+    """(the Basket is on its slot, the cards of her side that lie on it) as the table shows them; (False, []) for a side that does not play her.
+
+    In batch mode this is free (the click's snapshot carries it). Without `batch` each call is one more RPC (a step of Little Red costs 2-3 of them,
+    also when nothing changed): left as is, because the non-batch path is the slow legacy mode and caching a read across writes would risk a stale Basket."""
     spot = slot(session, side)
     if spot is None:
         return False, []
@@ -162,9 +165,19 @@ def settle_human(session) -> None:
     found, on = read(session, "human")
     if not found:
         return
-    top = st.discard[-1].card_id if st.discard else None
     by_id = {c.card_id: c for c in st.full_set}
     known = {c.card_id for c in st.discard}
+    unsure = session.game.fx.pile_unsure[session.human]
+    if unsure:
+        # Several cards landed together and the table has not said which is on top: "the card on the Basket IS the top". One of them alone on the
+        # Basket says it (it goes last, the question is gone); none or two of them: keep asking and move nothing, the human is still placing it.
+        alone = [c for c in st.discard if c.card_id in unsure and any(r["id"] == c.card_id for r in on)]
+        if len(alone) != 1:
+            return
+        st.discard.remove(alone[0])
+        st.discard.append(alone[0])
+        session.game.fx.pile_unsure[session.human] = []
+    top = st.discard[-1].card_id if st.discard else None
     on_ids = {r["id"] for r in on if r["id"] in known}            # a card the engine has not landed yet is the next top, not the old one
     rows = {r["id"]: r["guid"] for r in session._rd_human_discard() if isinstance(r, dict) and isinstance(r.get("guid"), str)}
     if top is not None and top not in rows:
@@ -176,7 +189,7 @@ def settle_human(session) -> None:
     spot = slot(session, "human")
     session._w(lua_little_red.basket_settle(
         basket_guid(session), tuple(spot[0]), tuple(spot[1]), top, {}, identity=session._identity("human"), id_range=session.cfg.human_card_ids,
-        evict_rot_y=spot[1][1], lift=lift, dump_zone=session.cfg.human_discard_zone), "cards")
+        evict_rot_y=spot[1][1], lift=lift, dump_zone=session.cfg.human_discard_zone, dump_ids=tuple(evict)), "cards")
     for i in evict:
         session.say(t("lr.basket_pile", title=by_id[i].title), ChatKind.YOUR_TURN)
 
@@ -192,21 +205,16 @@ def aside(session) -> None:
             session.say(t("lr.basket_missing", side=_side_name(side)), ChatKind.WARNING)
 
 
-def landed(session, cards: list, order: list | None = None) -> None:
-    """Cards that came onto the human's pile in the same step. `order` is their order when the bot moved them itself (the last one is the top).
-    Otherwise the Basket says it: the card of them that lies on it is the top, and the engine's order puts it last. With none on it, or two,
-    or with no Basket to read, the table does not say which is on top: when two of them show different symbols the next line that reads the
-    basket asks (`plugins_little_red.ambiguous_top`)."""
+def landed(session, cards: list) -> None:
+    """Cards that came onto the human's pile in the same step (a hand-limit discard, or the whole hand that the bot moved itself: nobody knows the
+    order the table put them in, so that is no different). The Basket says it: the card of them that lies on it is the top, and the engine's order
+    puts it last. With none on it, or two, or with no Basket to read, the table does not say which is on top: when they show different symbols
+    the chat asks the human to put the one they want on the Basket and the next line that reads the basket asks too
+    (`plugins_little_red.ambiguous_top`); `settle_human` waits for the answer."""
     g = session.game
     if g.players[session.human].hero.slug != SLUG or not cards:
         return
     pile = g.players[session.human].discard
-    if order:
-        top = next((c for c in cards if c.card_id == order[-1]), None)
-        if top is not None:
-            pile.remove(top)
-            pile.append(top)
-        return
     if len(cards) < 2:
         return
     found, on = read(session, "human")
@@ -217,10 +225,12 @@ def landed(session, cards: list, order: list | None = None) -> None:
             pile.remove(mine[0])
             pile.append(mine[0])
             return
+    differ = len({symbol_of(c) for c in cards}) >= 2
+    if found and differ:
         session.say(t("lr.basket_choose"), ChatKind.YOUR_TURN)
-    else:
+    elif not found:
         _say_once(session, "human_unfound", t("lr.basket_unfound"))
-    if len({symbol_of(c) for c in cards}) >= 2:
+    if differ:
         g.fx.pile_unsure[session.human] = [c.card_id for c in cards]
 
 

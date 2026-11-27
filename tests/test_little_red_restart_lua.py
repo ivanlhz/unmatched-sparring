@@ -8,7 +8,7 @@ from sparring.tts import lua
 from test_review9 import BOT_ID, SCOPE, rt, run  # noqa: F401  (rt is a fixture)
 
 BASKET = "51f3b8"
-SPOT = (5.13, 2.0, 20.2)
+SPOT = (5.13, 2.0, 20.8)
 
 
 def table_with_the_basket_in_the_pile(rt):

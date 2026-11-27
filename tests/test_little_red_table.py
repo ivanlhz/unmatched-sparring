@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from sparring import box_layout, table_layout
+from sparring.tts import lua
 from sparring.tts.hero_table import load_hero_table
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,12 +74,12 @@ def test_the_basket_overlaps_nothing_of_her_layout_and_stays_on_the_table_and_of
     assert box_layout._crowd(rect, [(RAW["hand_edge"] + 40, 0.0, 40.0, 80.0), (-RAW["hand_edge"] - 40, 0.0, 40.0, 80.0)], box_layout.TABLE_LIMITS) == 0.0
 
 
-def test_the_basket_is_not_in_the_draw_decks_search_radius():
+def test_the_basket_is_beyond_the_draw_decks_search_radius():
     """The deck is found (and its last loose card) within `deck_radius` of its spot: the Basket's slot is beyond it, so a card on the Basket is never taken for the deck."""
     for side in ("bot", "human"):
         slot, = table_layout.own_token_slots(side, LITTLE_RED, "basket")
         kx, kz = RAW[f"{side}_deck_spot"]
-        assert math.hypot(slot.pos[0] - kx, slot.pos[2] - kz) > 2.3
+        assert math.hypot(slot.pos[0] - kx, slot.pos[2] - kz) > lua.DECK_RADIUS
 
 
 def test_every_object_of_her_bag_has_a_place_on_both_sides():
@@ -94,7 +95,7 @@ def test_every_object_of_her_bag_has_a_place_on_both_sides():
 from sparring.tts import lua_little_red                              # noqa: E402
 from test_effects_bridge import rt, run, table_py                    # noqa: E402,F401  (rt is a fixture)
 
-SPOT = (5.13, 2.0, 20.2)
+SPOT = (5.13, 2.0, 20.8)
 ROT = (0, 90, 0)
 HERS = (("https://img.test/lr/face", "https://img.test/lr/back"),)
 RANGE = (17700, 17729)
@@ -123,8 +124,8 @@ def merged(rt, *cids, x=SPOT[0], z=SPOT[2]):
     rt.execute(f"mkobj({{guid = 'merged1', type = 'Deck', pos = Vector({x}, 2.0, {z}), is_face_down = false, cards = {{{', '.join(cards)}}}}})")
 
 
-def settle(rt, top, evict=None, lift=None, dump_zone=None):
-    return run(rt, lua_little_red.basket_settle(BASKET, SPOT, ROT, top, evict or {}, identity=HERS, id_range=RANGE, evict_rot_y=90.0, lift=lift, dump_zone=dump_zone))
+def settle(rt, top, evict=None, lift=None, dump_zone=None, dump_ids=()):
+    return run(rt, lua_little_red.basket_settle(BASKET, SPOT, ROT, top, evict or {}, identity=HERS, id_range=RANGE, evict_rot_y=90.0, lift=lift, dump_zone=dump_zone, dump_ids=dump_ids))
 
 
 def read(rt):
@@ -231,9 +232,18 @@ def test_a_card_nobody_said_where_to_put_is_left_and_a_foreign_card_is_never_tou
 def test_without_a_grid_the_old_card_goes_to_the_centre_of_the_zone_given(rt):
     rt.execute("mkobj({guid = 'b7a0b8', type = 'Scripting', pos = Vector(-15.0, 1, 0.5), scale = Vector(10, 1, 30)})")
     merged(rt, 17705)
-    assert settle(rt, None, dump_zone="b7a0b8")["moved"] == [17705]
+    assert settle(rt, None, dump_zone="b7a0b8", dump_ids=(17705,))["moved"] == [17705]
     x, y, z, _ = where(rt, "c17705")
     assert (round(x, 2), round(z, 2)) == (-15.0, 0.5) and y > 2.0
+
+
+def test_a_card_the_engine_has_not_landed_yet_stays_on_the_basket_even_with_a_zone_to_dump_in(rt):
+    rt.execute("mkobj({guid = 'b7a0b8', type = 'Scripting', pos = Vector(-15.0, 1, 0.5), scale = Vector(10, 1, 30)})")
+    merged(rt, 17705, 17706)                                           # 17705 is the old top, 17706 was just put there and is not landed
+    got = settle(rt, 17705, dump_zone="b7a0b8", dump_ids=())
+    assert got["moved"] == [] and got["left"] == [17706]
+    got = settle(rt, 17705, dump_zone="b7a0b8", dump_ids=(17706,))
+    assert got["moved"] == [17706]
 
 
 def test_nothing_moves_when_the_basket_is_not_on_its_slot(rt):
