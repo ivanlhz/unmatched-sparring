@@ -583,6 +583,7 @@ class Session:
         gadget_token.track(self)
         session_rosie.track(self, announce=True)
         session_archers.track(self, announce=True)
+        session_blackbeard.forget(self)           # a restart: the game's own count is laid, whatever the last one left on the chest
         session_blackbeard.track(self, announce=True)
         session_little_red.start(self)
 
@@ -1133,6 +1134,7 @@ class Session:
         self._take_snapshot(payload.pop("snapshot", None))
         self.messages = []
         self._destiny_tried = False
+        session_blackbeard.sync(self)             # the doubloons in the Treasury zone: the table wins before the engine counts on them
         with self._timed(t("timing.button", name=event.value)):
             return self._handle(event, payload)
 
@@ -4445,7 +4447,8 @@ class Session:
                 self._adopt_deck(side, now)
 
     def _live_zones(self) -> dict[str, str]:
-        """Zones whose GUID is no longer the configured one (the bot created them, TTS gave them another), Pandora's Box zone included."""
+        """Zones whose GUID is no longer the configured one (the bot created them, TTS gave them another), Pandora's Box zones and Blackbeard's
+        Treasury zone included."""
         return {key: getattr(self.cfg, key) for key in ZONE_KEYS if key in self._zone_origin}
 
     @property
@@ -4485,7 +4488,8 @@ class Session:
         protected = {*self.guids_in_use(), *self.guids_in_use(configured=True), *self._saved_zones.values()}
         remove = [] if resume else [(g, name) for g, name in c.remove_plan if g not in protected]
         if not c.zone_spawns and not remove:
-            return session_pandora.prepare_zone(self, resume)
+            session_pandora.prepare_zone(self, resume)
+            return session_blackbeard.prepare_zone(self, resume)
         before = dict(self._saved_zones)
         zones = []
         for key, spawn in c.zone_spawns.items():
@@ -4520,6 +4524,7 @@ class Session:
         if resume and self._live_zones() != before:
             self._persist()                   # the loaded game is complete: only the zones changed
         session_pandora.prepare_zone(self, resume)
+        session_blackbeard.prepare_zone(self, resume)
 
     def _say_startup_notes(self) -> None:
         for text, kind in self._startup_notes:

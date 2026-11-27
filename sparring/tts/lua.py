@@ -1916,7 +1916,7 @@ MAX_CLEAR_MAPS = 64
 
 @_registered
 def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_keys: list[str],
-                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = ()) -> str:
+                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = (), zones: tuple[str, ...] = ()) -> str:
     """Destroys what a previous game left of its heroes and its map, and nothing else ("Clean table" of the pre-game gate).
 
     `heroes` = (CardID range, identity, CardID of the character card[, CardIDs of the hero's other character cards: Elektra
@@ -1933,8 +1933,10 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
       - a Deck whose GUID is in `extras` (a hero's deck the bot never reads, Pandora's Miseries), whatever its cards: their
         CardIDs may collide with another hero's character card (Houdini's 17700 is the first Misery's);
       - a Card or Deck of the Misery images of `boxes` (identities, CardID % 100 below `MAX_BOX_SLOTS`: TTS renumbers the DeckID, so no
-        absolute CardID), whatever its GUID: the loose Miseries a game left on the table.
-    Answers `{cards, boards, bags, objects, mixed}` (counts; `mixed` = GUIDs of piles left alone)."""
+        absolute CardID), whatever its GUID: the loose Miseries a game left on the table;
+      - a Scripting zone whose NAME is one of `zones` (Blackbeard's Treasury zone, `lua_blackbeard.ZONE_NAME`: the bot made it and named
+        it; no other zone is ever touched).
+    Answers `{cards, boards, bags, objects, zones, mixed}` (counts; `mixed` = GUIDs of piles left alone)."""
     if not isinstance(heroes, (list, tuple)) or not 1 <= len(heroes) <= MAX_CLEAR_HEROES:
         raise ValueError(f"between 1 and {MAX_CLEAR_HEROES} heroes expected")
     if not isinstance(guids, (list, tuple)) or len(guids) > MAX_CLEAR_GUIDS or not isinstance(names, (list, tuple)) \
@@ -1947,6 +1949,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
     mine = "{" + ", ".join(f"[{_guid(g)}] = true" for g in guids) + "}"
     extra = "{" + ", ".join(f"[{_guid(g)}] = true" for g in extras) + "}"
     miseries = "{" + ", ".join(_identity(identity) for identity in boxes) + "}"
+    named_zones = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in zones) + "}"
     wanted = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in names) + "}"
     keys = "{" + ", ".join(lua_str(k.upper()) for k in map_keys) + "}"
     return f"""-- sparring:clear_setup
@@ -1954,6 +1957,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
 local MINE, NAMES, MAPS = {mine}, {wanted}, {keys}
 local EXTRA = {extra}
 local MISERIES = {miseries}
+local ZONES = {named_zones}
 local LIMIT_X, LIMIT_Z = {_f(limits[0])}, {_f(limits[1])}
 local function heroCard(c, fallback)
   local id = c.CardID
@@ -1992,12 +1996,15 @@ local function misery(c, fallback)
   end
   return true
 end
-local out = {{cards = 0, boards = 0, bags = 0, objects = 0, mixed = {{}}}}
+local out = {{cards = 0, boards = 0, bags = 0, objects = 0, zones = 0, mixed = {{}}}}
 local doomed = {{}}
 for _, o in ipairs(getObjects()) do
   local ty, p = o.type, o.getPosition()
   local inside = math.abs(p.x) <= LIMIT_X and math.abs(p.z) <= LIMIT_Z
-  if ty == "Deck" or ty == "Card" then
+  if ty == "Scripting" then
+    local ok, name = pcall(function() return o.getName() end)
+    if ok and ZONES[name] then table.insert(doomed, {{o, "zones"}}) end
+  elseif ty == "Deck" or ty == "Card" then
     local data = o.getData()
     local cards = (ty == "Card") and {{data}} or (data.ContainedObjects or {{}})
     local hero, other = 0, 0

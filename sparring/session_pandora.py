@@ -92,7 +92,8 @@ def _human_discard(session) -> list[tuple[float, float]]:
 def _zones_to_avoid(session, own: str | None) -> list[str]:
     """Every zone a Box zone must not be taken for when it looks for one already there: discards, decks and the other Box zones (not `own`)."""
     c = session.cfg
-    zones = (c.bot_discard_zone, c.human_discard_zone, c.bot_deck_zone, c.human_deck_zone, c.box_zone, c.human_box_zone, c.human_reveal_zone)
+    zones = (c.bot_discard_zone, c.human_discard_zone, c.bot_deck_zone, c.human_deck_zone, c.box_zone, c.human_box_zone, c.human_reveal_zone,
+             c.treasury_zone)
     return list(dict.fromkeys(g for g in zones if g and g != own))
 
 

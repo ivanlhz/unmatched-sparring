@@ -112,7 +112,7 @@ def coins_snapshot(game) -> dict:
 
 def coin_lines(game, before: dict) -> list[str]:
     """What the doubloons did since `before` (a `coins_snapshot`): who holds how many now. Said by the chat, so the table player knows who holds how
-    many (the bot moves the tokens itself: `session_blackbeard`; nothing reads them back)."""
+    many (the bot moves the tokens itself and the live table is read back, where it wins: `session_blackbeard`)."""
     parts = []
     for key, (held0, _) in (before or {}).items():
         held, treasury = coins_snapshot(game).get(key, (held0, 0))
