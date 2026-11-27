@@ -132,8 +132,9 @@ def _away(deck: tuple[float, float], zone: Rect | None, fallback: float) -> tupl
 
 
 def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] | None:
-    """(x, z, yaw) where the unpack lays `side`'s Misery deck, face down: to the LEFT of her own deck as she sees it from her seat (Ivan
-    26/11/2026), in the yaw of her deck.
+    """(x, z, yaw) where the unpack lays `side`'s Misery deck, face down. Iván laid the table by hand on 27/11/2026 and `{side}_box_place` of
+    config/table.json holds his numbers (the bot's measured, the human's their reflection from its own deck spot: x offset flips, z stays, yaw + 180);
+    without them: to the LEFT of her own deck as she sees it from her seat (Ivan 26/11/2026), in the yaw of her deck.
 
     Free means no hand zone, no discard zone, nothing of her layout and the table's edge in the way. If the left is not free it falls back to
     the other sides as before (first the side away from her discard zone, then the two others along the discard, then the discard's own) and
@@ -141,6 +142,9 @@ def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] 
     deck = raw.get(f"{side}_deck_spot")
     if not deck:
         return None
+    laid = raw.get(f"{side}_box_place")
+    if isinstance(laid, (list, tuple)) and len(laid) == 3:
+        return float(laid[0]), float(laid[1]), float(laid[2])                 # measured on the table by hand (Ivan 27/11/2026): it wins over the search below
     dx, dz = float(deck[0]), float(deck[1])
     discard = _discard_rect(raw, side)
     away = _away((dx, dz), discard, -float(geo.sign))

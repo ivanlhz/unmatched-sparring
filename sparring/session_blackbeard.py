@@ -1,7 +1,7 @@
 """Blackbeard's doubloons at the live table (docs/heroes/blackbeard.md, Table): the bot moves them and the table is read back.
 
-Iván (27/11/2026): the chest (the Treasury tile) lies in the slot of Pandora's Box of whoever plays Blackbeard and the bot makes a Scripting zone
-under it (`prepare_zone`, like the Box's: made where the chest lies at start-up, its GUID saved with the session and found again on a resume).
+Iván (27/11/2026): the chest (the Treasury tile) lies where Iván laid it by hand (`token_slots`, treasury_layout.py) on the side of whoever plays Blackbeard and the
+bot makes a Scripting zone under it (`prepare_zone`, like the Box's: made where the chest lies at start-up, its GUID saved with the session and found again on a resume).
 The doubloons inside that zone are the Treasury's; Blackbeard holds three minus those.
 
   * The bot moves the doubloons whoever plays him (`track` -> `put_coins`): every time the engine's two counters change (his payment for an

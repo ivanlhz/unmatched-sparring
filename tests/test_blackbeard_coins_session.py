@@ -173,7 +173,7 @@ def test_start_up_makes_the_treasury_zone_under_the_human_s_chest_and_the_sessio
     guid = session.cfg.treasury_zone
     zone = table.rt.globals().getObjectFromGUID(guid)
     assert zone.type == "Scripting" and (zone.pos.x, zone.pos.z) == pytest.approx(session.cfg.treasury.spot)
-    assert session.cfg.treasury.spot == pytest.approx((-6.7, 20.05)), "where Pandora's Box lies for the human"
+    assert session.cfg.treasury.spot == pytest.approx((-6.7, 20.78)), "where Iván laid the chest by hand (human side)"
     assert session.to_dict()["zones_live"] == {"treasury_zone": guid}
     assert any(guid in text and t("blackbeard.zone_at_tile") in text for text, _ in session._startup_notes)
 
@@ -183,7 +183,7 @@ def test_the_bot_s_blackbeard_gets_the_same_zone_under_its_own_chest(coin_rig):
     session, table, game, fake, cfg = coin_rig
     session.prepare_table(resume=False)
     zone = table.rt.globals().getObjectFromGUID(session.cfg.treasury_zone)
-    assert (zone.pos.x, zone.pos.z) == pytest.approx((1.53, 17.71)) and session.cfg.treasury.side == "bot"
+    assert (zone.pos.x, zone.pos.z) == pytest.approx((5.13, 20.94)) and session.cfg.treasury.side == "bot"
 
 
 @with_coins("hellboy", "blackbeard", *HELLBOY_HAND)

@@ -2,8 +2,8 @@
  "slug": "blackbeard",
  "_notes": [
   "Read from the tournament savegame: infinite bag af6cfa > bag 541533. Blackbeard's deck is sheet 2 (CardIDs 200-229, 8x4), a sheet of its own; the deck object holds 32 cards: the 30 playing cards, the loose rules card 500 (sheet 5, one image: `tts.extra_card_ids` in the overlay makes tools/import_save.py skip it); Prepare takes it out with the character card and lays it under it (deck.extra_character_card_ids: with the 500 inside, the deck was foreign and Prepare found 0 of the 30 cards, live 2026-11-26) and the character card 362 (sheet 3, index 62). The bag also holds a loose CardCustom d0e886 (CardID 17600 of a one-image sheet 176): the same rules card, not a playing card; nothing uses it.",
-  "The Sea Dogs are the Custom_Tokens nicknamed Hands (e815fe) and Caesar (265d90): 1 life, no dial. The Treasury is a Custom_Token (442da0, nickname Treasury: the chest) and the doubloons a Custom_Token_Stack (a3b09d, nickname Doubloon, Number 3: three coins in one stack, Stackable). The doubloons are READ FROM THE TABLE (Ivan 27/11/2026): the bot makes a Scripting zone under the chest (lua_blackbeard.treasury_zone, named sparring:treasury, saved with the session as zones_live.treasury_zone), the doubloons whose centre lies inside it are the Treasury's and Blackbeard holds 3 minus those; the bot moves them in and out whoever plays him (session_blackbeard, lua_blackbeard.set_doubloons) and reads them back (lua_blackbeard.read_treasury): the table wins over the engine's counters (docs/heroes/blackbeard.md, Table).",
-  "treasury: which tokens are the chest (tile) and the doubloons (coins) and how the table tells them whatever their GUID: a doubloon taken out of the stack gets a new one, and so does a stack re-formed by dropping one on another, so they are found by nickname (tile_name, coin_name) or by the 40-hex key of their image (tile_image, coin_image). There are no token_slots: the chest lies in the slot of Pandora's Box of its side and the doubloons Blackbeard holds in a row beside it, both computed from config/table.json (sparring/treasury_layout.py). verify_live: not yet seen on a real table.",
+  "The Sea Dogs are the Custom_Tokens nicknamed Hands (e815fe) and Caesar (265d90): 1 life, no dial. The Treasury is a Custom_Token (442da0, nickname Treasury: the chest) and the doubloons a Custom_Token_Stack (a3b09d, nickname Doubloon, Number 3: three coins in one stack, Stackable). The doubloons are READ FROM THE TABLE (Ivan 27/11/2026): the bot makes a Scripting zone under the chest (centred on it) (lua_blackbeard.treasury_zone, named sparring:treasury, saved with the session as zones_live.treasury_zone), the doubloons whose centre lies inside it are the Treasury's and Blackbeard holds 3 minus those; the bot moves them in and out whoever plays him (session_blackbeard, lua_blackbeard.set_doubloons) and reads them back (lua_blackbeard.read_treasury): the table wins over the engine's counters (docs/heroes/blackbeard.md, Table).",
+  "treasury: which tokens are the chest (tile) and the doubloons (coins) and how the table tells them whatever their GUID: a doubloon taken out of the stack gets a new one, and so does a stack re-formed by dropping one on another, so they are found by nickname (tile_name, coin_name) or by the 40-hex key of their image (tile_image, coin_image). token_slots (hand-laid by Ivan on the table 27/11/2026, \"this is how everything must be initially for Blackbeard\"): the HUMAN side is what he laid (chest 442da0 at (-6.70, 20.78) ry 270; the whole doubloon stack a3b09d at (-4.36, 20.10) ry 90, outside the Treasury zone; Sea Dog Caesar 265d90 (-5.76, 24.07) ry 180; Sea Dog Hands e815fe (-5.50, 26.69) ry 0); the BOT side is its reflection measured from each side's own deck spot (human (-6.70, 17.55), bot (5.13, 17.71): x offsets flip, z offsets stay, yaw + 180): chest (5.13, 20.94) ry 90, stack (2.79, 20.26) ry 270, Caesar (4.19, 24.23) ry 0, Hands (3.93, 26.85) ry 180. The Sea Dogs are pieces, so their entries are keyed by fighter id (seadog1 = Hands, seadog2 = Caesar). The chest is NOT at Pandora's Box slot any more (she has her own measured place, config/table.json bot_box_place / human_box_place). The three doubloons he holds rest on a row along z centred on the stack's place, COIN_STEP 0.95 apart (sparring/treasury_layout.py). verify_live: the bot's reflection has not been seen on a real table; the miniature's resting slot of the bot layout (4.9, 25.91) is ~1.35 from the bot's Hands.",
   "The tokens are called treasury_tile and doubloon_stack, not treasury and doubloon: the engine's counters are `treasury` and `doubloons`, and the session gives an ability counter that shares its name with a token a copy of that token per point (session_translators `_counter_bot`, Abe's Intuition tokens), which would clone the Treasury tile."
  ],
  "bag": {
@@ -45,6 +45,128 @@
  "tokens": {
   "treasury_tile": "442da0",
   "doubloon_stack": "a3b09d"
+ },
+ "token_slots": {
+  "treasury_tile": {
+   "human": [
+    {
+     "pos": [
+      -6.7,
+      1.76,
+      20.78
+     ],
+     "rot": [
+      0,
+      270,
+      0
+     ]
+    }
+   ],
+   "bot": [
+    {
+     "pos": [
+      5.13,
+      1.76,
+      20.94
+     ],
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    }
+   ]
+  },
+  "doubloon_stack": {
+   "human": [
+    {
+     "pos": [
+      -4.36,
+      1.7,
+      20.1
+     ],
+     "rot": [
+      0,
+      90,
+      0
+     ]
+    }
+   ],
+   "bot": [
+    {
+     "pos": [
+      2.79,
+      1.7,
+      20.26
+     ],
+     "rot": [
+      0,
+      270,
+      0
+     ]
+    }
+   ]
+  },
+  "seadog2": {
+   "human": [
+    {
+     "pos": [
+      -5.76,
+      1.72,
+      24.07
+     ],
+     "rot": [
+      0,
+      180,
+      0
+     ]
+    }
+   ],
+   "bot": [
+    {
+     "pos": [
+      4.19,
+      1.72,
+      24.23
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "seadog1": {
+   "human": [
+    {
+     "pos": [
+      -5.5,
+      1.72,
+      26.69
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "bot": [
+    {
+     "pos": [
+      3.93,
+      1.72,
+      26.85
+     ],
+     "rot": [
+      0,
+      180,
+      0
+     ]
+    }
+   ]
+  }
  },
  "counter_dials": {},
  "ignored_tokens": [

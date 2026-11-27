@@ -1,6 +1,6 @@
-"""Where Blackbeard's chest (the Treasury tile) and his loose doubloons lie (sparring/treasury_layout.py), with the REAL config/table.json:
-the chest takes the slot of Pandora's Box of its side (Ivan 27/11/2026: "at the same position we had Pandora's Box deck"), the doubloons he
-holds rest in a row of their own beside it, outside the Treasury zone and clear of everything else laid on the table."""
+"""Where Blackbeard's chest (the Treasury tile), his doubloons and his Sea Dogs lie (sparring/treasury_layout.py), with the REAL config/table.json
+and data/tts/blackbeard.json: Iván laid them out by hand on 27/11/2026 (human side) and the bot's side is their reflection; the doubloons he holds
+rest in a row outside the Treasury zone and clear of everything else laid on the table. Pandora's Box has its own measured place."""
 from __future__ import annotations
 
 import json
@@ -43,33 +43,56 @@ def zone_rect(spec):
     return rect(spec.spot[0], spec.spot[1], spec.size[0] / 2, spec.size[1] / 2)
 
 
-@pytest.mark.parametrize("side, pandora_pair", [("human", ("hellboy", "pandora")), ("bot", ("pandora", "hellboy"))])
-def test_the_chest_lies_exactly_where_pandora_s_box_lies_on_that_side(side, pandora_pair):
+HUMAN_LIVE = {"chest": (-6.70, 20.78, 270.0), "stack": (-4.36, 20.10, 90.0), "caesar": (-5.76, 24.07, 180.0), "hands": (-5.50, 26.69, 0.0)}
+BOT_LIVE = {"chest": (5.13, 20.94, 90.0), "stack": (2.79, 20.26, 270.0), "caesar": (4.19, 24.23, 0.0), "hands": (3.93, 26.85, 180.0)}
+SLOT_OF = {"chest": "treasury_tile", "stack": "doubloon_stack", "caesar": "seadog2", "hands": "seadog1"}
+
+
+@pytest.mark.parametrize("side, live", [("human", HUMAN_LIVE), ("bot", BOT_LIVE)])
+def test_every_piece_of_his_table_lies_where_ivan_laid_it_by_hand_and_the_bot_side_is_its_reflection(side, live):
+    """Human side: the numbers read live from the table Ivan laid out (27/11/2026). Bot side: the reflection from each side's own deck spot."""
+    for name, (x, z, yaw) in live.items():
+        slot, = table_layout.own_token_slots(side, BLACKBEARD, SLOT_OF[name])
+        assert (slot.pos[0], slot.pos[2], slot.rot[1]) == pytest.approx((x, z, yaw), abs=0.006), name
+    human, bot = RAW["human_deck_spot"], RAW["bot_deck_spot"]
+    for name, (x, z, yaw) in HUMAN_LIVE.items():
+        mx, mz, myaw = BOT_LIVE[name]
+        assert (mx, mz) == pytest.approx((bot[0] - (x - human[0]), bot[1] + (z - human[1])), abs=0.006) and myaw == (yaw + 180) % 360, name
+
+
+@pytest.mark.parametrize("side, live", [("human", HUMAN_LIVE), ("bot", BOT_LIVE)])
+def test_the_chest_the_stack_and_the_zone_follow_those_places_and_the_chest_is_no_longer_at_the_box(side, live):
     spec = spec_of(side)
-    cfg = real_config(*pandora_pair)
-    box = box_layout.box_place(RAW, side, cfg.seat_geo(side))
-    box_row = next(r for r in play.unpack_plan(cfg) if load_hero_table("pandora").box.guid in r[1])
-    assert spec.spot == pytest.approx((box[0], box[1])) and spec.spot == pytest.approx((box_row[3][0], box_row[3][2]))
+    assert spec.spot == pytest.approx(live["chest"][:2], abs=0.006) and spec.yaw == live["chest"][2]
+    assert spec.chest_slot.rot[1] == live["chest"][2] and spec.stack_slot.rot[1] == live["stack"][2]
+    assert spec.stack_slot.pos == pytest.approx(spec.coin_spots[1]) and spec.coin_spots[1][::2] == pytest.approx(live["stack"][:2], abs=0.006)
+    assert zone_rect(spec)[0] < live["chest"][0] < zone_rect(spec)[1] and zone_rect(spec)[2] < live["chest"][1] < zone_rect(spec)[3], "the zone is centred under the chest"
+    cfg = real_config(*(("pandora", "blackbeard") if side == "human" else ("blackbeard", "pandora")))
+    box = box_layout.box_place(RAW, "bot" if side == "human" else "human", cfg.seat_geo("bot" if side == "human" else "human"))
+    assert box is not None
 
 
-def test_the_human_s_chest_is_to_the_left_of_their_deck_from_their_seat_and_the_bot_s_beside_its_deck():
-    assert spec_of("human").spot == pytest.approx((-6.7, 20.05)), "White sits at -x and looks toward +x: the left is +z"
-    assert spec_of("bot").spot == pytest.approx((1.53, 17.71)), "the bot's left holds its character card and dial: the side away from its discard, as the Box"
+def test_pandora_s_box_lies_where_ivan_put_it_and_the_human_s_is_the_bot_s_reflection():
+    bot, human = RAW["bot_deck_spot"], RAW["human_deck_spot"]
+    assert box_layout.box_place(RAW, "bot", real_config("pandora", "hellboy").seat_geo("bot")) == pytest.approx((1.25, 21.2, 90.0))
+    x, z, yaw = box_layout.box_place(RAW, "human", real_config("hellboy", "pandora").seat_geo("human"))
+    assert (x, z, yaw) == pytest.approx((human[0] + (bot[0] - 1.25), human[1] + (21.2 - bot[1]), 270.0), abs=0.006)
+    assert (x, z) == pytest.approx((-2.82, 21.04), abs=0.006)
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_the_zone_is_the_footprint_the_box_s_zone_has_in_that_slot(side):
+def test_the_zone_is_the_footprint_of_a_card_lying_as_the_chest_does(side):
     spec = spec_of(side)
     hx, hz = box_layout.card_half(spec.yaw)
     assert spec.size == pytest.approx((2 * hx + lua.BOX_ZONE_MARGIN, 2 * hz + lua.BOX_ZONE_MARGIN))
-    assert spec.side == side and spec.yaw == (90.0 if side == "bot" else 270.0)
+    assert spec.side == side
 
 
 @pytest.mark.parametrize("side", SIDES)
 def test_the_three_doubloons_he_holds_rest_in_a_row_outside_the_zone(side):
     spec = spec_of(side)
     assert len(spec.coin_spots) == 3 and len({(p[0], p[2]) for p in spec.coin_spots}) == 3
-    assert apart(coins_rect(spec), zone_rect(spec), gap=0.3), "a coin he holds must never be counted as the Treasury's"
+    assert apart(coins_rect(spec), zone_rect(spec), gap=0.1), "a coin he holds must never be counted as the Treasury's (by its centre)"
     steps = [max(abs(a[0] - b[0]), abs(a[2] - b[2])) for a, b in zip(spec.coin_spots, spec.coin_spots[1:])]
     assert all(s >= 2 * treasury_layout.COIN_HALF for s in steps), "side by side, never on top of each other (stackable tokens merge)"
 
@@ -101,14 +124,19 @@ def test_the_row_of_doubloons_is_clear_of_everything_laid_on_the_table(side, riv
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_prepare_lays_the_chest_in_the_box_s_slot_and_the_stack_on_the_row_and_leaves_nothing_unplaced(side):
+def test_prepare_lays_the_chest_and_the_stack_at_their_measured_places_and_leaves_nothing_unplaced(side):
     spec = spec_of(side)
     plan = table_layout.plan(RAW, side, BLACKBEARD)
     placed = {p.guids[0]: p.slot for p in plan.placements}
     tile, stack = placed[BLACKBEARD.tokens["treasury_tile"]], placed[BLACKBEARD.tokens["doubloon_stack"]]
     assert (tile.pos[0], tile.pos[2]) == pytest.approx(spec.spot) and plan.unplaced == []
     assert stack.pos == pytest.approx(spec.coin_spots[1]), "the whole stack starts on the middle place of the row"
-    assert set(BLACKBEARD.token_slots) == set(), "no measured spot is left in the data: both places come from the table's geometry"
+    assert set(BLACKBEARD.token_slots) == set(SLOT_OF.values()), "the measured places are in the data"
+    live = HUMAN_LIVE if side == "human" else BOT_LIVE
+    for name in ("caesar", "hands"):
+        guid = BLACKBEARD.fighters[SLOT_OF[name]].pieces[0]
+        got = next(p.slot for p in plan.placements if p.guids[0] == guid)
+        assert (got.pos[0], got.pos[2], got.rot[1]) == pytest.approx(live[name], abs=0.006), name
 
 
 def test_another_hero_s_plan_is_what_it_was():
@@ -117,24 +145,9 @@ def test_another_hero_s_plan_is_what_it_was():
         assert table.treasury is None and treasury_layout.spec(RAW, "bot", table) is None
 
 
-def test_without_a_deck_spot_there_is_no_place_and_the_tokens_stay_where_they_were_unpacked():
-    raw = {k: v for k, v in RAW.items() if k != "human_deck_spot"}
-    assert treasury_layout.spec(raw, "human", BLACKBEARD) is None
-    plan = table_layout.plan(raw, "human", BLACKBEARD)
+def test_without_a_measured_place_there_is_none_and_the_tokens_stay_where_they_were_unpacked():
+    import dataclasses
+    bare = dataclasses.replace(BLACKBEARD, token_slots={})
+    assert treasury_layout.spec(RAW, "human", bare) is None
+    plan = table_layout.plan(RAW, "human", bare)
     assert set(plan.unplaced) >= {BLACKBEARD.tokens["treasury_tile"], BLACKBEARD.tokens["doubloon_stack"]}
-
-
-@pytest.mark.parametrize("bot, human, side", [("blackbeard", "hellboy", "bot"), ("hellboy", "blackbeard", "human")])
-def test_the_session_configuration_carries_the_place_of_whoever_plays_blackbeard(bot, human, side):
-    scfg = real_config(bot, human).session_config()
-    assert scfg.treasury == spec_of(side) and scfg.treasury.side == side
-    assert real_config("hellboy", "medusa").session_config().treasury is None
-
-
-def test_a_row_of_doubloons_that_fits_nowhere_is_a_start_up_warning(tmp_path):
-    for pair in (("hellboy", "blackbeard"), ("blackbeard", "hellboy"), ("hellboy", "medusa")):
-        assert play.treasury_warnings(real_config(*pair)) == []
-    path = tmp_path / "table.json"
-    path.write_text(json.dumps({**RAW, "hand_edge": 0.0}), encoding="utf-8")
-    crowded = play.load_config(path, "hellboy", "blackbeard")
-    assert any("doblones de Blackbeard" in w for w in play.treasury_warnings(crowded))

@@ -1,10 +1,11 @@
 """Where Blackbeard's chest and his doubloons lie on the table (docs/heroes/blackbeard.md, Table).
 
-Iván (27/11/2026): the Treasury tile (the chest) goes "at the same position we had Pandora's Box deck", so its place IS `box_layout.box_place`
-of its side: the left of the deck seen from the seat for the human, the Box's fall-back beside the deck for the bot. The Treasury is a Scripting
-zone made under the chest (`lua_blackbeard.treasury_zone`), with the footprint the Box's zone has in that slot; the doubloons inside it are the
-Treasury's and every other doubloon is Blackbeard's. The ones he holds rest in a row of three places of their own, `COIN_GAP` outside the zone, on
-the first side of the chest that is free of what is laid on the table (`spec`). Nothing here is measured: it all follows config/table.json."""
+Iván (27/11/2026) laid the table by hand and said "this is how everything must be initially for Blackbeard": the chest, the stack of doubloons and
+the two Sea Dogs have MEASURED places, `token_slots` of data/tts/blackbeard.json (the human's are his; the bot's are their reflection from the bot's own
+deck spot: x offsets flip, z offsets stay, yaw + 180). The chest no longer shares Pandora's Box slot. The Treasury is a Scripting zone made under
+the chest (`lua_blackbeard.treasury_zone`), with the footprint of a card lying as the chest does; the doubloons inside it are the Treasury's and every
+other doubloon is Blackbeard's. The ones he holds rest in a row of three places along z, centred on the stack's own place (the stack lies on the middle
+one), outside the zone."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -15,8 +16,6 @@ from .tts.hero_table import HeroTable
 
 COIN_HALF = 0.45         # half the side a doubloon takes on the table (a Custom_Token at scale 0.35), with some air
 COIN_STEP = 0.95         # between two doubloons of a row: side by side, never touching (stackable tokens laid on each other merge into a stack)
-COIN_GAP = 0.4           # between the Treasury zone and the row of the doubloons Blackbeard holds
-TABLE_Y = 1.7            # the height things rest at when the layout has no dial slot to read it from
 OBJECT_HALF = 1.3        # half the side of anything else the layout lays (a dial is the largest)
 
 
@@ -24,15 +23,14 @@ OBJECT_HALF = 1.3        # half the side of anything else the layout lays (a dia
 class TreasurySpec:
     side: str                                              # "bot" or "human": who plays Blackbeard
     spot: tuple[float, float]                              # (x, z) of the chest and of the centre of the Treasury zone
-    yaw: float                                             # the yaw cards lie at upright for that seat (the chest lies turned half a turn from it, like the hero's other tokens)
+    yaw: float                                             # the yaw the chest lies at
     size: tuple[float, float]                              # (x, z) sides of the zone
     y: float                                               # the height things rest at on that half
     coin_spots: tuple[tuple[float, float, float], ...]     # the three places of the doubloons Blackbeard holds
-    crowded: bool = False                                  # no side of the chest was free for that row: it lies where it overlaps least
+    crowded: bool = False                                  # the row of doubloons overlaps something laid on the table or lies off it
 
-    @property
-    def rotation(self) -> tuple[float, float, float]:
-        return 0.0, (self.yaw + 180.0) % 360, 0.0
+    chest_slot: table_layout.Slot | None = None            # where Prepare lays the chest
+    stack_slot: table_layout.Slot | None = None            # and the whole stack of doubloons (the middle place of the row)
 
     @property
     def rect(self) -> tuple[float, float, float, float]:
@@ -71,29 +69,19 @@ def _laid(raw: dict, side: str, table: HeroTable) -> list[box_layout.Rect]:
 
 
 def spec(raw: dict, side: str, table: HeroTable) -> TreasurySpec | None:
-    """Where `side`'s chest, its zone and the row of loose doubloons go; None for a hero with no Treasury or a table whose deck spot is not known."""
+    """Where `side`'s chest, its zone and the row of loose doubloons go, from the measured `token_slots` of the hero's data; None for a hero with no
+    Treasury or with no measured place for it on that side."""
     if table.treasury is None:
         return None
-    geo = box_layout.seat_geo(raw, side, len(table.fighters))
-    place = box_layout.box_place(raw, side, geo)
-    if place is None:
+    chest = table_layout.own_token_slots(side, table, table.treasury.tile)
+    stack = table_layout.own_token_slots(side, table, table.treasury.coins)
+    if not chest or not stack:
         return None
-    x, z, yaw = place
+    (x, y, z), (_, yaw, _) = chest[0].pos, chest[0].rot
     hx, hz = (v + lua.BOX_ZONE_MARGIN / 2 for v in box_layout.card_half(yaw))
-    dial = table_layout.slots(raw, side).get("dial")
-    y = dial.pos[1] if isinstance(dial, table_layout.Slot) else TABLE_Y
+    (sx, sy, sz) = stack[0].pos
+    coin_spots = tuple((sx, sy, sz + COIN_STEP * k) for k in (-1, 0, 1))
+    row = (sx, sz, COIN_HALF, COIN_HALF + COIN_STEP)
     obstacles = [*box_layout.hand_and_discard_rects(raw), (x, z, hx, hz), *_laid(raw, side, table)]
-    limits = box_layout.table_limits(raw)
-    left = geo.left
-    best = None
-    for ux, uz in (left, (-left[0], -left[1]), (-geo.down[0], -geo.down[1]), geo.down):
-        reach = abs(ux) * hx + abs(uz) * hz + COIN_GAP + COIN_HALF
-        cx, cz = x + ux * reach, z + uz * reach
-        px, pz = abs(uz), abs(ux)                                 # the row runs across the way out of the chest
-        row = (cx, cz, COIN_HALF + px * COIN_STEP, COIN_HALF + pz * COIN_STEP)
-        area = box_layout.crowd(row, obstacles, limits)
-        if best is None or area < best[0]:
-            best = (area, tuple((cx + px * COIN_STEP * k, y, cz + pz * COIN_STEP * k) for k in (-1, 0, 1)))
-        if area == 0:
-            break
-    return TreasurySpec(side, (x, z), yaw, (2 * hx, 2 * hz), y, best[1], best[0] > 0)
+    crowded = box_layout.crowd(row, obstacles, box_layout.table_limits(raw)) > 0
+    return TreasurySpec(side, (x, z), yaw, (2 * hx, 2 * hz), y, coin_spots, crowded, chest[0], stack[0])
