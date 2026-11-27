@@ -20,7 +20,7 @@ from __future__ import annotations
 import functools
 from dataclasses import dataclass
 
-from .effects.plugins_little_red import symbol_of
+from .effects.plugins_little_red import ambiguous_top, symbol_of
 from .i18n import t
 from .tts import lua_little_red
 from .tts.hero_table import load_hero_table
@@ -167,7 +167,7 @@ def settle_human(session) -> None:
         return
     by_id = {c.card_id: c for c in st.full_set}
     known = {c.card_id for c in st.discard}
-    unsure = session.game.fx.pile_unsure[session.human]
+    unsure = {c.card_id for c in ambiguous_top(session.game, session.human)}      # a marker that went stale (a newer card landed, same symbols) is dropped here
     if unsure:
         # Several cards landed together and the table has not said which is on top: "the card on the Basket IS the top". One of them alone on the
         # Basket says it (it goes last, the question is gone); none or two of them: keep asking and move nothing, the human is still placing it.

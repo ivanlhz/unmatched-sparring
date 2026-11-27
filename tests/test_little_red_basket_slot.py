@@ -353,3 +353,39 @@ def test_without_a_basket_on_its_slot_the_old_question_stays_and_the_chat_says_w
     assert sorted(game.fx.pile_unsure[1]) == sorted([path, skin])
     assert len([m for m in lines if "No encuentro tu Cesta" in m]) == 1, lines
     assert not table.settles
+
+
+def sync_flush(session):
+    session.sync_human()
+    session.sync_human()
+    session._flush()
+
+
+@with_rig(TRAINING)
+def test_a_stale_question_does_not_freeze_the_basket_when_a_newer_card_is_put_on_it(lr_human):
+    """The unsure pair was asked about, the human ignored it and discarded another card ON the Basket: that card is the top and the old one goes down."""
+    session, table, game, fake, cfg = lr_human
+    human_hand(table, game, "Once Upon a Time", "Never Leave the Path", "The Wolf's Skin", "Into the Woods")
+    old = on_basket(table, game, "Into the Woods")
+    sync_flush(session)
+    assert table._on("human") == [old]
+    path, skin = on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")
+    sync_flush(session)
+    assert sorted(game.fx.pile_unsure[1]) == sorted([path, skin]) and table._on("human") == [old]       # asking: nothing moved
+    new = on_basket(table, game, "Once Upon a Time")
+    sync_flush(session)
+    assert table._on("human") == [new] and old in table.human_discard
+    assert game.players[1].discard[-1].card_id == new and game.fx.pile_unsure[1] == []
+
+
+@with_rig(TRAINING)
+def test_a_stale_question_does_not_stop_a_later_single_card_left_in_the_pile_from_being_lifted(lr_human):
+    session, table, game, fake, cfg = lr_human
+    human_hand(table, game, "Once Upon a Time", "Never Leave the Path", "The Wolf's Skin", "Into the Woods")
+    old = on_basket(table, game, "Into the Woods")
+    sync_flush(session)
+    on_pile(table, game, "Never Leave the Path", "The Wolf's Skin")
+    sync_flush(session)
+    new, = on_pile(table, game, "Once Upon a Time")
+    sync_flush(session)
+    assert table._on("human") == [new] and old in table.human_discard and game.fx.pile_unsure[1] == []
