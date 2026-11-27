@@ -156,9 +156,13 @@ def _ping(session, res: dict) -> None:
 
 
 def sync(session) -> None:
-    """Start of a button: the Treasury is read off the table and THE TABLE WINS. A count that differs from the engine's (the human moved a
-    doubloon by hand) sets both counters, keeping the three, and is said with both numbers and pinged. Nothing is read before the bot laid the
-    doubloons for this game (and the table answered), nor while a question about doubloons is open (the answer decides: the doubloons are laid again after it)."""
+    """Start of a button: the Treasury is read off the table. The BASELINE is the last reading that matched the engine. A count that differs from
+    the engine's AND from the baseline means someone moved a doubloon by hand: THE TABLE WINS, both counters are set (keeping the three) and it is
+    said with both numbers and pinged. A count that is still the baseline while the engine's moved on means the bot's own move did not stick (a
+    coin rolled off, a stack in a hand): the engine wins and the next `track` lays the doubloons again, no doubloon is given back.
+    Nothing is read before the bot laid the doubloons for this game (and the table answered), nor while a question about doubloons is open: the
+    panel's answer decides (a ransom, Queen Anne's amount, his action) and the doubloons are laid again after it; reading then would charge twice.
+    This is the one explicit exception to "the table wins"."""
     player = _player(session)
     coins = _coins(session, player)
     state = session.__dict__
@@ -172,8 +176,16 @@ def sync(session) -> None:
         return
     on_table = _treasury_on_table(session, player, res)
     engine = stock(session.game, player, TREASURY)
-    if on_table is None or on_table == engine:
+    if on_table is None:
         return
+    if on_table == engine:
+        state["_coins_base"] = on_table
+        return
+    base = state.get("_coins_base")
+    if base is None or on_table == base:
+        state["_coins_force"] = True            # the bot's last move did not stick: the engine wins, the doubloons are laid again
+        return
+    state["_coins_base"] = on_table
     session.game.fx.set_counter(player, TREASURY, on_table)
     session.game.fx.set_counter(player, HELD, lua_blackbeard.COINS - on_table)
     state["_coins_written"] = (lua_blackbeard.COINS - on_table, on_table)          # the table already shows it: nothing to move
@@ -183,7 +195,7 @@ def sync(session) -> None:
 
 def put_coins(session, player: int) -> None:
     """Lays the doubloons as the engine has them and, at the closing of the button, reads the zone back: a count that is not the engine's is
-    said with both numbers and pinged (the next button's `sync` takes the table's if it still differs)."""
+    kept quiet the first time (the next button's `sync` lays again) and said with both numbers and pinged if that retry differs too."""
     game, c = session.game, session.cfg
     coins, spec = _coins(session, player), _spec(session, player)
     if coins is None:
@@ -204,7 +216,9 @@ def put_coins(session, player: int) -> None:
         except ERRORS:
             res = None
         if not isinstance(res, dict):
-            _once(session, "failed", "blackbeard.coins_failed", name=game.hero(player).name)
+            if state.get("_coins_retry"):
+                _once(session, "failed", "blackbeard.coins_failed", name=game.hero(player).name)
+            state["_coins_retry"] = True        # the first failure is silent: the next button lays again, and says so only if that fails too
             state["_coins_force"] = True        # nothing was laid: the next button tries again, whatever the engine's count does
             return
         if _treasury_on_table(session, player, res) is None:
@@ -216,9 +230,16 @@ def put_coins(session, player: int) -> None:
             return
         back = _read(session, coins)
         on_table = None if back is None else _treasury_on_table(session, player, back)
-        if on_table is None or on_table == wanted or stock(game, player, TREASURY) != wanted:
+        if on_table is None or stock(game, player, TREASURY) != wanted:
             return
-        session.say(t("blackbeard.readback_differs", table=on_table, engine=wanted, **_counts(session, player)), ChatKind.WARNING)
+        if on_table == wanted:
+            state["_coins_base"] = on_table
+            state.pop("_coins_retry", None)
+            return
+        if not state.get("_coins_retry"):
+            state["_coins_retry"] = True        # the first mismatch is silent: the next button lays again (`sync`) and says so only if that fails too
+            return
+        _once(session, ("readback", wanted, on_table), "blackbeard.readback_differs", table=on_table, engine=wanted, **_counts(session, player))
         _ping(session, back)
     session._post.append(check)
 
@@ -242,5 +263,5 @@ def track(session, announce: bool = False) -> None:
 
 def forget(session) -> None:
     """A restart or a table adoption: the next look lays the doubloons again, and nothing is read off the table until it has."""
-    for key in ("_coins_written", "_coins_warned", "_coins_laid", "_coins_force", "_coins_pending"):
+    for key in ("_coins_written", "_coins_warned", "_coins_laid", "_coins_force", "_coins_pending", "_coins_base", "_coins_retry"):
         session.__dict__.pop(key, None)

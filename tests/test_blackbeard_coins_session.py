@@ -376,20 +376,46 @@ def test_a_table_that_does_not_answer_the_read_changes_nothing(coin_rig):
     assert coins(game, 1) == (2, 1)
 
 
+ROLL_OFF = "for _, o in ipairs(getObjects()) do if o.image == COIN_URL and o.spawning then o.pos = Vector(0, 1.8, 0) end end"
+
+
 @with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
-def test_a_doubloon_that_does_not_end_where_the_bot_put_it_is_said_with_both_counts_and_the_table_wins_at_the_next_step(coin_rig):
+def test_a_doubloon_that_does_not_end_where_the_bot_put_it_is_laid_again_at_the_next_button_and_never_given_back(coin_rig):
     session, table, game, fake, cfg = coin_rig
     session.prepare_table(resume=False)
     session_blackbeard.track(session, announce=True)
     session._commit()
     table.point_pings.clear()
-    table.after_set = lambda: table.rt.execute("for _, o in ipairs(getObjects()) do if o.image == COIN_URL and o.spawning then o.pos = Vector(0, 1.8, 0) end end")
+    table.after_set = lambda: table.rt.execute(ROLL_OFF)
     msgs = press(session, table, True)                         # he pays 1: the bot's doubloon rolls off the chest
     assert coins(game, 1) == (1, 2) and table.in_treasury() == 1
-    assert said(msgs, "TESORO: he movido los doblones pero en el cofre hay 1 y deberia haber 2.") and table.point_pings == [1]
+    assert not said(msgs, "TESORO") and table.point_pings == [], "a first mismatch is not said: the bot tries again first"
     table.after_set = None
-    msgs = click(session, table, Event.MANEUVER)               # nobody put it right: what lies on the table is the truth
-    assert coins(game, 1) == (2, 1) and said(msgs, "Vale la mesa: Blackbeard tiene 2 y el Tesoro 1.")
+    msgs = click(session, table, Event.MANEUVER)               # the engine wins: the doubloon is laid again, not given back
+    assert coins(game, 1) == (1, 2) and table.in_treasury() == 2 and not said(msgs, "Vale la mesa")
+    assert table.coin_scripts[-1].startswith("read") and "set 2" in table.coin_scripts
+
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_when_the_second_lay_also_fails_it_is_said_with_both_counts_and_pinged_and_the_engine_still_wins(coin_rig):
+    session, table, game, fake, cfg = coin_rig
+    session.prepare_table(resume=False)
+    session_blackbeard.track(session, announce=True)
+    session._commit()
+    table.point_pings.clear()
+    table.after_set = lambda: table.in_treasury() >= 2 and table.by_hand(into=False)      # every lay ends with one coin out of the chest again
+    press(session, table, True)
+    msgs = click(session, table, Event.MANEUVER)
+    assert said(msgs, "TESORO: he movido los doblones pero en el cofre hay 1 y deberia haber 2.") and table.point_pings == [1]
+    assert coins(game, 1) == (1, 2)
+
+
+@with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
+def test_a_doubloon_the_human_moves_after_the_bot_s_verified_lay_wins_over_the_baseline(coin_rig):
+    session, table, game, cfg = started(coin_rig)
+    table.by_hand(into=True)                                   # the table moved away from what it showed (1) and from the engine
+    msgs = click(session, table, Event.MANEUVER)
+    assert coins(game, 1) == (1, 2) and said(msgs, "Vale la mesa: Blackbeard tiene 1 y el Tesoro 2.")
 
 
 @with_coins("hellboy", "blackbeard", *HELLBOY_HAND)
