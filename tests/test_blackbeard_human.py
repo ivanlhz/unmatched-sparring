@@ -132,7 +132,7 @@ def test_paying_the_ransom_moves_two_doubloons_to_blackbeard_and_the_damage_is_i
     hp = game.fighters[victim].hp
     msgs = press(session, table, True)
     assert game.fighters[victim].hp == hp and coins(game, 0) == (3, 0) and session.effect_run is None
-    assert said(msgs, "Blackbeard recibe 2 doblones del Tesoro (tiene 3, el Tesoro 0)"), msgs
+    assert said(msgs, "paga 2 doblones del Tesoro para que no se aplique: el dano de 3 a") and said(msgs, "(Blackbeard tiene 3, el Tesoro 0)"), msgs
 
 
 @with_rig("blackbeard", "hellboy", *BOT_HAND)
@@ -165,7 +165,7 @@ def test_queen_annes_revenge_asks_the_human_how_many_doubloons_to_pay(rig, monke
     assert said(msgs, "QUEEN ANNE'S REVENGE") and said(msgs, "tiene 3"), msgs
     msgs = press(session, table, 2)
     assert coins(game, 0) == (2, 1) and session.effect_run is None
-    assert said(msgs, "Blackbeard recibe 2 doblones del Tesoro"), msgs
+    assert said(msgs, "paga 2 doblones del Tesoro a Queen Anne's Revenge"), msgs
     assert game.fighters["hellboy"].hp == 18 - (7 - 4)          # 7 less two doubloons of 2, and no defense
 
 
@@ -197,7 +197,7 @@ def test_avast_ye_paying_keeps_the_card_and_the_hand_untouched(rig, monkeypatch)
     hand = len(table.human_hand)
     msgs = press(session, table, True)
     assert coins(game, 0) == (3, 0) and len(table.human_hand) == hand and not game.players[1].discard
-    assert said(msgs, "Blackbeard recibe 1 doblon del Tesoro (tiene 3, el Tesoro 0)"), msgs
+    assert said(msgs, "paga 1 doblon del Tesoro para que no se aplique: el descarte de una carta al azar (Blackbeard tiene 3, el Tesoro 0)"), msgs
 
 
 @with_rig("blackbeard", "hellboy", *BOT_HAND)
@@ -277,7 +277,7 @@ def test_the_bot_ransoms_the_humans_brace_and_the_chat_says_it_in_doubloons_not_
     human_attack(session, table, game, "blackbeard", "hellboy", "A Brace of Primed Pistols")
     msgs = click(session, table, Event.REVEAL)
     assert coins(game, 1) == (3, 0) and game.fighters["lobster"].hp == 6 and game.fighters["hellboy"].hp == 18 - 2, msgs
-    assert said(msgs, "Blackbeard recibe 2 doblones del Tesoro (tiene 3, el Tesoro 0)"), msgs
+    assert said(msgs, "Hellboy paga 2 doblones del Tesoro para que no se aplique: el dano de 3 a") and said(msgs, "(Blackbeard tiene 3, el Tesoro 0)"), msgs
     assert not said(msgs, "paga 0 cartas") and not said(msgs, "0 carta"), msgs
 
 
@@ -348,10 +348,13 @@ def test_the_humans_avast_ye_the_bot_may_pay_the_doubloon_to_keep_its_card(rig, 
     monkeypatch.setattr(ai_blackbeard, "ransom_pays", lambda ai, g, req: True)
     human_hand(table, game, "Avast Ye!", "Give No Quarter")
     bot_hand = len(game.players[0].hand)
+    titles = [c.title for c in game.players[0].hand]
     human_attack(session, table, game, "blackbeard", "hellboy", "Avast Ye!")
     msgs = click(session, table, Event.REVEAL)
     assert len(game.players[0].hand) == bot_hand and coins(game, 1) == (3, 0), msgs
-    assert said(msgs, "Blackbeard recibe 1 doblon del Tesoro (tiene 3, el Tesoro 0)"), msgs
+    assert said(msgs, "paga 1 doblon del Tesoro para que no se aplique: el descarte de una carta al azar (Blackbeard tiene 3, el Tesoro 0)"), msgs
+    line = next(m for m in msgs if "para que no se aplique" in m)
+    assert not any(title in line for title in titles), line                  # the card the bot keeps is not shown
 
 
 def humans_fearsome(rig, monkeypatch, bot_pays):
@@ -377,7 +380,7 @@ def test_the_humans_fearsome_and_calculating_discards_the_chosen_card_unless_the
 def test_the_humans_fearsome_and_calculating_the_bot_may_pay_a_doubloon_to_keep_the_chosen_card(rig, monkeypatch):
     session, table, game, msgs = humans_fearsome(rig, monkeypatch, True)
     assert game.players[0].discard == [] and len(game.players[0].hand) == 5 and coins(game, 1) == (3, 0)
-    assert said(msgs, "Blackbeard recibe 1 doblon del Tesoro (tiene 3, el Tesoro 0)"), msgs
+    assert said(msgs, "paga 1 doblon del Tesoro para que no se aplique: el descarte de") and said(msgs, "(Blackbeard tiene 3, el Tesoro 0)"), msgs
 
 
 @with_rig("hellboy", "blackbeard", *HELLBOY_HAND)
@@ -389,7 +392,7 @@ def test_the_humans_queen_annes_revenge_the_bot_pays_what_its_policy_says_and_th
     human_attack(session, table, game, "blackbeard", "hellboy", "Queen Anne's Revenge")
     msgs = click(session, table, Event.REVEAL)
     assert coins(game, 1) == (2, 1) and game.fighters["hellboy"].hp == 18 - (7 - 4), msgs
-    assert said(msgs, "Blackbeard recibe 2 doblones del Tesoro (tiene 2, el Tesoro 1)"), msgs
+    assert said(msgs, "paga 2 doblones del Tesoro a Queen Anne's Revenge: su valor baja (Blackbeard tiene 2, el Tesoro 1)"), msgs
 
 
 @with_rig("hellboy", "blackbeard", *HELLBOY_HAND)
@@ -400,3 +403,31 @@ def test_the_humans_plunder_steals_a_doubloon_and_says_so(rig, monkeypatch):
     msgs = human_scheme(session, table, game, "Plunder")
     assert coins(game, 1) == (3, 0), msgs
     assert said(msgs, "Blackbeard recibe 1 doblon del Tesoro (tiene 3, el Tesoro 0)"), msgs
+
+
+@with_rig("blackbeard", "hellboy", "Scourge of the Seven Seas", *BOT_HAND)
+def test_the_bots_scourge_says_which_line_each_coin_the_human_paid_cancelled(rig, monkeypatch):
+    from sparring.ai_medusa import Act
+    from test_d3_table_effects import bot_turn
+    session, table, game, fake, cfg = bot_blackbeard(rig, monkeypatch, held=0, treasury=3)
+    game.fighters["blackbeard"].hp = 6
+    game.defeat(game.fighters["seadog1"])
+    table.positions.pop(cfg.nicknames["seadog1"], None)
+    card = next(c for c in game.players[0].hand if c.title == "Scourge of the Seven Seas")
+    bot_turn(session, table, [Act("scheme", fid="blackbeard", card=card)])
+    for pay in (True, False, True):                          # the heal and the action are paid, the Sea Dog is not
+        msgs = press(session, table, pay)
+    assert coins(game, 0) == (2, 1) and session.effect_run is None, msgs
+    assert said(msgs, "Scourge of the Seven Seas: Hellboy paga 1 doblon del Tesoro para que no se aplique: la curacion de Blackbeard (2 PV) (Blackbeard tiene 1, el Tesoro 2)"), msgs
+    assert said(msgs, "Hellboy paga 1 doblon del Tesoro para que no se aplique: la accion extra de Blackbeard (Blackbeard tiene 2, el Tesoro 1)"), msgs
+    assert not said(msgs, "el Sea Dog que vuelve"), msgs
+
+
+@with_rig("blackbeard", "hellboy", *BOT_HAND)
+def test_the_bots_give_no_quarter_says_after_the_payment_which_line_the_coin_cancelled(rig, monkeypatch):
+    """The card first said "no effect" (nothing to apply before the question); once the human pays, the line is rewritten and must be told again."""
+    session, table, game, fake, cfg = bot_blackbeard(rig, monkeypatch, held=1, treasury=2)
+    msgs = bot_attacks(session, table, game, "Give No Quarter", "blackbeard", "hellboy", None)
+    assert said(msgs, "Give No Quarter: sin efecto"), msgs
+    msgs = press(session, table, True)
+    assert said(msgs, "Give No Quarter: Hellboy paga 1 doblon del Tesoro para que no se aplique: la accion extra de Blackbeard (Blackbeard tiene 2, el Tesoro 1)"), msgs

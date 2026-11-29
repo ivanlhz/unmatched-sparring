@@ -274,7 +274,7 @@ def test_a_ransom_the_human_pays_at_the_panel_takes_the_doubloons_out_of_the_bot
     assert table.in_treasury() == 2
     msgs = press(session, table, True)                        # the human pays the 2 doubloons of the ransom
     assert coins(game, 0) == (3, 0) and table.in_treasury() == 0 and table.coin_scripts[-1] == "read"
-    assert said(msgs, "Blackbeard recibe 2 doblones del Tesoro (tiene 3, el Tesoro 0)")
+    assert said(msgs, "paga 2 doblones del Tesoro para que no se aplique: el dano de 3 a") and said(msgs, "(Blackbeard tiene 3, el Tesoro 0)")
 
 
 # ---------------------------------------------------------------- the table wins

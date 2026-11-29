@@ -1360,6 +1360,19 @@
         "Verified live by Ivan"
       ],
       "note": "Rule and live case: docs/heroes/pandora.md, section AI. Live test pending."
+      },
+      {
+      "id": "F-BLACKBEARD-SCOURGE-RANSOM",
+      "title": "The bot says which ransom line each coin cancels and chooses among a card's lines with the Treasury in mind (Ivan 29/11/2026)",
+      "status": "in-progress",
+      "criteria": [
+        "Whenever a ransom is paid (any card: Scourge of the Seven Seas, A Brace of Primed Pistols, Avast Ye!, Give No Quarter, Fearsome and Calculating, Parley; Queen Anne's Revenge's payment too), by the bot or by the human, the chat says which effect the coin cancelled: 'Pandora paga 1 doblon del Tesoro para que no se aplique: <line> (Blackbeard tiene 3, el Tesoro 0)' (plugins_blackbeard.note_ransom / ransom_lines; i18n narr.ransom.*). It is told when the card finishes, also when the human's answers suspended it: the bot's scheme (session._effect_done) and the bot's attack effect, including a line rewritten after the stop (Give No Quarter: 'sin efecto' then the payment; session._untold_applied). The heal named is what it would really heal (12/13: 1); the card the bot keeps against Avast Ye! is never named; 'el dano de N a X'",
+        "Joint choice: the interpreter tells the opponent the ransom lines of the same card still to resolve (extra['later'], later_ransoms: top frame only, a line that cannot be described yet is 'other'), and ai_blackbeard.ransom_pays pays for a line only when fewer later lines cost strictly more than the Treasury can buy and the line clears COIN + PAY_MARGIN; with k coins the k dearest lines are cancelled whatever their order, with 0 coins nobody is asked. The search's simulations answer ransoms through the same rule (SearchController.choose_effect), no longer with the generic yes",
+        "Ivan's order 29/11/2026, heal > action > Sea Dog: SEA_DOG_BACK 1.3 (below ACTION_BONUS 1.4, above the 1.25 a coin costs). Live position (12/13 HP, both Sea Dogs defeated): heal 1.0, action 1.4, Sea Dog 1.3; Treasury 1 cancels the action, 2 or 3 the action and the Sea Dog, the capped heal is never paid; a real heal of 2 (2.0) is the dearest",
+        "Tests: tests/test_blackbeard_ransom_choice.py (narration of every kind of ransom, the joint choice with the Treasury at 0 to 3 and the dearest line first, middle and last, the live position, the capped heal, the unreachable line, the search's answer) and tests/test_blackbeard_human.py (the human paying the bot's Scourge and Give No Quarter, the bot's hidden card); tests/test_blackbeard_*.py and tests/test_pandora_ai.py green",
+        "Verified live by Ivan"
+      ],
+      "note": "Rules and the live case: docs/heroes/blackbeard.md (Ransom, AI). Avast Ye!'s two lines belong to two moments (IMMEDIATELY and AFTER COMBAT), so they are not chosen jointly. Live test pending."
     }
   ]
 }

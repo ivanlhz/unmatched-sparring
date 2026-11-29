@@ -167,6 +167,8 @@ def ransom_what(game, req: ChoiceRequest) -> str:
         return t("choice.ransom.discard", titles=card_titles(game, effect["cards"], req.player))
     if what == "random_discard":
         return t("choice.ransom.random", which=effect.get("which", ""))
+    if what == "heal":
+        return t("choice.ransom.heal", amount=effect["amount"])
     return t(f"choice.ransom.{what}") if has(f"choice.ransom.{what}") else t("choice.ransom.generic")
 
 

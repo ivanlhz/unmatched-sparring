@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from ..i18n import plural, t
 from . import table
+from .model import EffectError
 from .ops_core import OPS, _card_title, _random_positions_text, plugin
 from .select import amount, counter_value, hand_size
 
@@ -61,7 +62,8 @@ def describe_effect(game, run, ops: list[dict]) -> dict:
             from .ops_core import _cancellable_moments
             return {"what": "cancel", "moments": _cancellable_moments(game, run)}
         if kind == "heal":
-            return {"what": "heal", "amount": amount(game, run, o["amount"])}
+            hero = game.hero(run.ctx.owner)
+            return {"what": "heal", "amount": min(amount(game, run, o["amount"]), max(0, hero.max_hp - hero.hp))}      # what it would really heal
         if kind == "gain_action":
             return {"what": "action"}
         if kind == "if":
@@ -69,12 +71,74 @@ def describe_effect(game, run, ops: list[dict]) -> dict:
     return {"what": "other"}
 
 
+def later_ransoms(game, run) -> list[dict]:
+    """The ransom lines of the same list that are still to resolve after the `optional` being run (Scourge of the Seven Seas: three lines, one
+    Treasury): [{"ransom": n, "effect": ...}, ...], so the opponent chooses among them with the Treasury in mind (`ai_blackbeard.ransom_pays`).
+    Only the list the running `optional` is in (the top frame) is read: no card nests ransoms. A line is described before its turn, so one that
+    needs something an earlier line binds (`$chosen`) cannot be and is named "other" (priced 0) instead of stopping the card."""
+    frames = getattr(run, "frames", None)
+    if not frames:
+        return []
+    top = frames[-1]
+    out = []
+    for o in run._ops_at(top.path)[top.idx + 1:]:
+        n = treasury_cost(o.get("cost") or []) if o.get("op") == "optional" else 0
+        if n:
+            try:
+                effect = describe_effect(game, run, o.get("else") or [])
+            except (EffectError, KeyError, IndexError):
+                effect = {"what": "other"}
+            out.append({"ransom": n, "effect": effect})
+    return out
+
+
 def ransom_context(game, run, spec: dict) -> dict:
-    """The extra of a RANSOM question (an `optional` whose cost takes doubloons from the Treasury): `ransom` is its price."""
+    """The extra of a RANSOM question (an `optional` whose cost takes doubloons from the Treasury): `ransom` is its price, `later` the ransom
+    lines of the same card still to come."""
     n = treasury_cost(spec.get("cost") or [])
     if not n:
         return {}
-    return {"ransom": n, "effect": describe_effect(game, run, spec.get("else") or []), "treasury": stock(game, run.ctx.owner, TREASURY)}
+    return {"ransom": n, "effect": describe_effect(game, run, spec.get("else") or []), "treasury": stock(game, run.ctx.owner, TREASURY),
+            "later": later_ransoms(game, run)}
+
+
+def note_ransom(game, run, payer: int, n: int, effect: dict | None) -> None:
+    """A ransom is about to be paid by `payer` (call it BEFORE `pay_ransom`): the narration says which line the coin cancels (`effect`; None for
+    Queen Anne's Revenge, which cancels nothing) and where the doubloons stand afterwards."""
+    owner = run.ctx.owner
+    run.flags.setdefault("ransoms", []).append({"payer": payer, "n": n, "effect": effect, "held": stock(game, owner, HELD) + n,
+                                                "treasury": stock(game, owner, TREASURY) - n})
+
+
+def ransom_lines(game, run) -> list[str]:
+    """What each ransom paid in this run cancelled, said plainly: 'Pandora paga 1 doblon del Tesoro para que no se aplique: la curacion de Blackbeard
+    (Blackbeard tiene 3, el Tesoro 0)'."""
+    out = []
+    for r in run.flags.get("ransoms", ()):
+        key = "narr.ransom.queens" if r["effect"] is None else "narr.ransom.paid"
+        out.append(t(key, who=game.hero(r["payer"]).name, n=plural(r["n"], "noun.doubloon"), line=_line_name(game, r["effect"], r["payer"]),
+                     boss=game.hero(run.ctx.owner).name, held=r["held"], treasury=r["treasury"]))
+    return out
+
+
+def _line_name(game, effect: dict | None, payer: int) -> str:
+    """The ransom line a coin cancels, as a noun phrase."""
+    if effect is None:
+        return ""
+    what = effect["what"]
+    if what == "random_discard" and payer == game.bot_player:      # the card the bot keeps is hidden from the human
+        return t("narr.ransom.line.random_discard")
+    if what == "damage":
+        names = {fid: f.name for fid, f in game.fighters.items()}
+        return t("narr.ransom.line.damage", amount=effect["amount"], who=", ".join(names.get(f, f) for f in effect["fighters"]))
+    if what in ("discard", "random_discard") and effect.get("cards"):
+        cards = game.cards_by_id(payer)
+        return t("narr.ransom.line.discard", titles=", ".join(cards[i].title if i in cards else str(i) for i in effect["cards"]))
+    if what == "summon":
+        return t("narr.ransom.line.summon" if effect.get("defeated") else "narr.ransom.line.reposition")
+    if what == "heal":
+        return t("narr.ransom.line.heal", amount=effect["amount"])
+    return t(f"narr.ransom.line.{what}" if what in ("action", "cancel", "random_discard", "discard") else "narr.ransom.line.else")
 
 
 def choice_context(game, run, spec: dict) -> dict:
@@ -110,16 +174,18 @@ def coins_snapshot(game) -> dict:
     return out
 
 
-def coin_lines(game, before: dict) -> list[str]:
+def coin_lines(game, before: dict, said: int = 0) -> list[str]:
     """What the doubloons did since `before` (a `coins_snapshot`): who holds how many now. Said by the chat, so the table player knows who holds how
-    many (the bot moves the tokens itself and the live table is read back, where it wins: `session_blackbeard`)."""
+    many (the bot moves the tokens itself and the live table is read back, where it wins: `session_blackbeard`). `said`: the doubloons that came
+    to Blackbeard in ransoms the line already names (`ransom_lines`)."""
     parts = []
     for key, (held0, _) in (before or {}).items():
         held, treasury = coins_snapshot(game).get(key, (held0, 0))
-        if held > held0:
-            parts.append(t("narr.coins.in", n=plural(held - held0, "noun.doubloon"), held=held, treasury=treasury))
-        elif held < held0:
-            parts.append(t("narr.coins.out", n=plural(held0 - held, "noun.doubloon"), held=held, treasury=treasury))
+        moved = held - said - held0
+        if moved > 0:
+            parts.append(t("narr.coins.in", n=plural(moved, "noun.doubloon"), held=held, treasury=treasury))
+        elif moved < 0:
+            parts.append(t("narr.coins.out", n=plural(-moved, "noun.doubloon"), held=held, treasury=treasury))
     return parts
 
 
@@ -142,6 +208,7 @@ def _random_discard(run, game, spec):
     pays = can_pay_it and run.ask(game, "optional", victim, [True, False], 1, 1, "pay the ransom?", **extra)[0]
     if pays:
         game.fx.random_notice = None
+        note_ransom(game, run, victim, n, extra["effect"])
         pay_ransom(run, game, n)
         return
     if not physical:
@@ -169,5 +236,6 @@ def _queens_revenge(run, game, spec):
                    **combat)[0] if held else 0
     if not paid:
         return
+    note_ransom(game, run, victim, paid, None)
     pay_ransom(run, game, paid)
     OPS["modify_value"](run, game, {"op": "modify_value", "card": "this", "amount": -QUEENS_STEP * paid})

@@ -31,7 +31,7 @@ from .ai_medusa import GAZE, MedusaAI, play_signature
 from .cards import Card, can_be_boost
 from .controller import Controller
 from .combat_flow import CombatFlow, PendingChoice, Phase, legacy_chooser
-from .effects import events, narrate, ongoing
+from .effects import events, narrate, ongoing, plugins_blackbeard
 from .effects import table as fx_table
 from .effects.choose import ControllerChooser
 from .effects.run import EffectRun
@@ -1345,6 +1345,15 @@ class Session:
         self.say(t("sess.choice_hint", prompt=choices.prompt_text(self.game, req), options=choices.options_text(self.game, req),
                    hint=choices.card_text_hint(self.game, req)), ChatKind.YOUR_TURN)
 
+    @staticmethod
+    def _untold_applied(res, told: dict | None) -> list[str]:
+        """The bot's card lines the chat has not said yet: those added since the stop at the human's choice, and those REWRITTEN since (a moment
+        that said "no effect" and then, after the human's answer, did something: Give No Quarter's ransom paid), which the count alone misses."""
+        if not told:
+            return list(res.applied)
+        said = told.get("applied_lines", res.applied[:told["applied"]])
+        return res.applied[told["applied"]:] + [e for e in res.applied[:told["applied"]] if e not in said]
+
     def _effect_finished(self) -> None:
         self.choice_ui = choices.ChoiceUI()
         self.say(t("sess.effect_done"), ChatKind.NEUTRAL)
@@ -1491,6 +1500,9 @@ class Session:
             card = next(c for c in self.game.players[player].full_set if c.card_id == scheme["card_id"])
             ongoing.finish_scheme(self.game, player, card)
             if player == self.bot:
+                paid = plugins_blackbeard.ransom_lines(self.game, run)       # the ransoms the human paid at the panel: which line each coin cancelled
+                if paid:
+                    self.say(t("combat.applied", text=f"{card.title}: " + "; ".join(paid)), ChatKind.WARNING)
                 self._mark_dirty()                # the card reaches the discard pile
             else:
                 human_effects.finish(self, run)
@@ -3058,7 +3070,7 @@ class Session:
                 self._announce_fall(f)
             c["alive_before"][fid] = f.alive
         c["told"] = {"ids": [card.card_id for card in bot.discard[c["bot_seen"]:]] + [card.card_id for card, _ in pending],
-                     "applied": len(res.applied), "notes": len(res.bot_notes)}
+                     "applied": len(res.applied), "applied_lines": list(res.applied), "notes": len(res.bot_notes)}
         if p.kind == "bot_attacks" or self._bot_answer_moves(c, reasons):
             self._announce_before(first)
         return self._write_dials(defer=True)
@@ -3111,7 +3123,7 @@ class Session:
         released = p.bot_card.card_id if p.second is not None and p.kind == "bot_attacks" and p.bot_card is not None else None   # held since the first combat: it leaves now
         self._say_discards(self._held_discard_item(released) if released is not None else "",
                            self._discard_list(c["bot_seen"], reasons, t("cause.effect"), told=set(told["ids"] if told else ()) | keeps | {released}))
-        for e in res.applied[told["applied"] if told else 0:]:
+        for e in self._untold_applied(res, told):
             self.say(t("combat.applied", text=e), ChatKind.WARNING)
         for e in res.bot_notes[told["notes"] if told else 0:]:
             self.say(e, ChatKind.WARNING)
