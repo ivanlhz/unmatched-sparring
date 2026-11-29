@@ -1507,8 +1507,12 @@
  "choice.prompt.returns_top": "{title}: do you return {top}, the top card of your discard pile, to your hand?",
  "err.big_ears_basket": "{title} can only be played as a defense while the top of your discard pile shows an axe (or a star, or only the Basket lies there)",
  "choice.prompt.pile_top": "You laid two cards on your pile at once: which one is on top?",
- "lr.basket_missing": "I cannot find Little Red's Basket on the table ({side}): put it in the discard zone, apart from the pile. The game goes on without it.",
- "lr.basket_keep": "Keep Little Red's Basket (the loose card) in the corner of your discard zone, apart from the cards of your pile: stacked with them it cannot be told from a card on a restart.",
+ "lr.basket_missing": "I cannot find Little Red's Basket on its spot next to the deck ({side}): put it there. Meanwhile the pile stays as before and the game goes on.",
+ "lr.basket_keep": "Little Red's Basket (the loose card) goes on its spot next to your deck. Put each card you discard ON TOP of the Basket: it is the top of your discard pile and its symbol is the one that counts. I move the card that was there before to your pile.",
+ "lr.basket_pile": "The card that was on the Basket ({title}) goes to your pile.",
+ "lr.basket_unfound": "I cannot find your Basket next to the deck: without it I do not know which card is on top of your discard. If you discard several at once I ask you which one ended on top.",
+ "lr.basket_choose": "There are several new cards in your discard and none alone on the Basket: put the one you want on top on the Basket. Until then I ask you which it is.",
+ "lr.basket_several": "If you discard several at once: put the one you want on top on the Basket and the rest on your pile.",
  "hp.away": "{name} is away from the board, not defeated: her health and her Hand come back together at her Resurrect, so I do not change them by one.",
  "elektra.spread": "Elektra's Resurrect puts each fighter in a zone of its own, and these share one: {names}. Move one of each pair if you want to follow the rule."
 }

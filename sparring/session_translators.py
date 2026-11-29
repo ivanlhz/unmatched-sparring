@@ -25,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+from . import session_little_red
 from .i18n import plural, t
 from .spaces import describe
 from .tts import effects_bridge, lua
@@ -146,6 +147,8 @@ def _discard_human(session, intent: dict, ctx: Ctx) -> list[Check]:
         d["hand"] = True                          # the draws the effect owes come after this discard
         session.pending_discard = d
         session.say(t("tr.discard_count", n=intent["n"], reason=intent["reason"], hint=session._wildfire_hint()), ChatKind.YOUR_TURN)
+        if intent["n"] >= 2 and session_little_red.plays(session, "human"):
+            session.say(t("lr.basket_several"), ChatKind.YOUR_TURN)        # which one is on top: the one they put on the Basket
     return []
 
 

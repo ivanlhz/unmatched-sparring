@@ -247,6 +247,38 @@ return JSON.encode(cardIds(objs))
 """)
 
 
+BASKET_NEAR = 1.3                    # how far from its resting spot a card still lies on Little Red's Basket
+BASKET_ROWS_LUA = """local function basketRows(guid, x, z, r)
+  local found, rows = false, {}
+  for _, o in ipairs(getObjects()) do
+    if (o.type == "Card" or o.type == "Deck") and not o.held_by_color then
+      local p = o.getPosition()
+      if (p.x - x) ^ 2 + (p.z - z) ^ 2 <= r ^ 2 then
+        if o.type == "Card" then
+          if o.getGUID() == guid then found = true
+          elseif o.getName() ~= "SparringZoom" then table.insert(rows, {id = o.getData().CardID, guid = o.getGUID()}) end
+        else
+          for _, c in ipairs(o.getData().ContainedObjects or {}) do
+            if c.GUID == guid then found = true else table.insert(rows, {id = c.CardID, guid = c.GUID}) end
+          end
+        end
+      end
+    end
+  end
+  return {found = found, rows = rows}
+end
+"""      # Little Red's Basket and what lies on it, loose or merged into a Deck: {found = the Basket itself is there, rows = the other cards}
+
+
+def _basket_snapshot_lua(spec) -> str:
+    """The lines of the snapshot that read the Basket of each side that plays Little Red (nothing for anybody else, so every other script is unchanged)."""
+    out = ""
+    for side, basket in (("bot", spec.bot_basket), ("human", spec.human_basket)):
+        if basket is not None:
+            out += f"snap.{side}_basket = basketRows({_guid(basket[0])}, {_f(basket[1])}, {_f(basket[2])}, {_f(BASKET_NEAR)})\n"
+    return out
+
+
 ZONE_LUA = """local function isZone(z)
   return z ~= nil and z.type == "Scripting"
 end
@@ -2589,6 +2621,8 @@ class SnapSpec:
     human_ongoing_spot: tuple[float, float] | None = None
     bot_skip_zones: tuple[str, ...] = ()      # deck zones: whatever lies inside is the draw deck, never discard
     human_skip_zones: tuple[str, ...] = ()
+    bot_basket: tuple[str, float, float] | None = None      # Little Red's Basket (GUID, x, z) of the side that plays her: the cards lying on it are read too
+    human_basket: tuple[str, float, float] | None = None
 
 
 def _pairs(spots) -> str:
@@ -2616,7 +2650,7 @@ def snapshot_lua(spec: SnapSpec, seq_expr: str | None = None) -> str:
         raise ValueError("sequence expression not allowed")
     stamp = f"snap.seq = {seq_expr}\n" if seq_expr else ""
     return f"""local function sparringSnapshot()
-{_card_ids_helper()}{ZONE_LUA}{_board_prelude(spec.board, spec.board_guid)}local function zoneCards(guid, skip, spots, r2, deckZones)
+{_card_ids_helper()}{ZONE_LUA}{BASKET_ROWS_LUA if spec.bot_basket or spec.human_basket else ""}{_board_prelude(spec.board, spec.board_guid)}local function zoneCards(guid, skip, spots, r2, deckZones)
   local z = getObjectFromGUID(guid)
   local objs = {{}}
   if z == nil then return {{}} end
@@ -2661,7 +2695,7 @@ snap.face_bot = cardsAt({_f(spec.bot_card_spot[0])}, {_f(spec.bot_card_spot[1])}
 snap.face_human = cardsAt({_f(spec.human_card_spot[0])}, {_f(spec.human_card_spot[1])}, {_f(spec.reveal_radius)}, false)
 snap.ongoing_bot = {_ongoing_lua(spec.bot_ongoing_spot, spec.reveal_radius)}
 snap.ongoing_human = {_ongoing_lua(spec.human_ongoing_spot, spec.reveal_radius)}
-local world = {{}}
+{_basket_snapshot_lua(spec)}local world = {{}}
 for id, _ in pairs(snaps) do world[id] = spaceWorld(id) end
 snap.pieces = {{}}
 for _, g in ipairs({_guid_list(spec.pieces)}) do
