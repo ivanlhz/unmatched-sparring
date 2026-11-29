@@ -4,8 +4,8 @@
   "Pandora's deck is sheet 176 (CardIDs 17600-17629, the 30 playing cards; the character card is 359 on sheet 3) like Medusa's, Sun Wukong's and the rest: only deck.identity tells the decks apart (docs/card-identity.md).",
   "The two Kakodaemons are Custom_Token objects (7cd57e Thanatos, fed318 Olethros) with no life dial (1 life each); they START IN THE BAG: the HeroDef has start_on_board 0. Real TTS may report them as Tile: nothing that reads or moves a piece filters on obj.type. Her miniature is the Custom_Assetbundle 8603fa and her life dial the Custom_Model eeaab5 (MAX_VALUE 14), both nicknamed 'Pandora'.",
   "The seven MISERIES are a Deck of sheet 177 (4581f8, 8x2 sheet; its CardIDs are 17700-17706 in the bag but TTS renumbers the DeckID (177 is Houdini's character card) and live they were 17800-17806) inside the inner bag: the importer reports it as unused because the engine never reads it. `extras` unpacks it for either side and `box` is how the table finds it: by IMAGE and by the place of each card in the sheet (CardID % 100, 0-6), never by absolute CardID or DeckID. The engine draws each Misery when it is revealed: for the bot the session gives the deck a Scripting zone of its own around where it lies at start-up (saved with the session, the deck is found only inside it, whatever its GUID), takes THAT card out of the deck and lays it face up in a cascade (below the bot's deck, below the human's Box), then puts them back and shuffles at the end of its turn; for the human the physical deck is the Box too: it gets the same zone (to the LEFT of her deck from her seat, Ivan 26/11/2026) plus a reveal zone around the pile, the panel's Reveal Misery button takes the top card into it (or the bot reads the card they turn up there) and the panel question with the names is the fallback (docs/heroes/pandora.md, table story).",
-  "token_slots: where Ivan laid her two Kakodaemons by hand (27/11/2026, read live): bot side Thanatos 7cd57e (2.46, 25.94) and Olethros fed318 (4.10, 26.20), clear of her Box (1.25, 21.20); the human side is the reflection from each side's own deck spot (human (-6.70, 17.55), bot (5.13, 17.71): x offsets flip, z offsets stay, yaw + 180). They are pieces, so the entries are keyed by fighter id. The generic bot miniature slot (4.9, 25.91) lies ~0.8 from Olethros: see docs/live-checklist.md.",
-  "token_slots.pandora: Ivan laid her miniature by hand on 29/11/2026 (read live, bot side: 8603fa at (5.30, 1.59, 20.88), yaw 0, beside her deck (5.13, 17.71) and clear of the Kakodaemons) to keep her off them: from the generic bot miniature slot (4.90, 25.91) she was dropped 0.85 from Olethros at Prepare and toppled onto her side. Only the bot side is set. The reflection for the human side from each side's own deck spot (x offset flips, z offset stays, yaw + 180) is (-6.87, 1.59, 20.72), which lies 0.6 from where the pile of her revealed Miseries goes below the human's Box (-6.32, 21.04): it is NOT used; the human keeps the generic slot (-3.57, 25.33, 0.64 from Thanatos) until Ivan chooses a place. verify_live pending."
+  "token_slots: where Ivan laid her pieces by hand, keyed by fighter id, one entry per side. BOT side (27/11/2026, read live): Thanatos 7cd57e (2.46, 25.94) and Olethros fed318 (4.10, 26.20), clear of her Box (1.25, 21.20); her miniature (29/11/2026): see the last note. HUMAN side (laid by Ivan on 29/11/2026, read live, bot stopped): miniature 8603fa (-3.617, 1.591, 26.335) rot 0, Thanatos 7cd57e (-1.88, 1.72, 24.79) yaw 275.5, Olethros fed318 (-2.60, 1.72, 23.32) yaw 268.5; stored rounded to 2 decimals and the yaws to the nearest whole degree (276, 269: not snapped to 270). The human side is NO LONGER a reflection of the bot's (it was, 27/11 to 29/11: (-4.03, 25.78) and (-5.67, 26.04) yaw 180). They are pieces, so the entries are keyed by fighter id.",
+  "token_slots.pandora: Ivan laid her miniature by hand on 29/11/2026 on both sides (read live). BOT: 8603fa at (5.30, 1.59, 20.88) yaw 0, beside her deck (5.13, 17.71) and clear of the Kakodaemons: from the generic bot slot (4.90, 25.91) she was dropped 0.85 from Olethros at Prepare and toppled onto her side. HUMAN: (-3.62, 1.59, 26.34) yaw 0 (read (-3.617, 1.591, 26.335)): a hand-laid place, not the reflection (-6.87, 20.72), which lay 0.6 from where the pile goes below the human's Box. verify_live pending."
  ],
  "bag": {
   "guid": "15414a",
@@ -56,6 +56,20 @@
       0
      ]
     }
+   ],
+   "human": [
+    {
+     "pos": [
+      -3.62,
+      1.59,
+      26.34
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ]
+    }
    ]
   },
   "kakodaemon1": {
@@ -76,13 +90,13 @@
    "human": [
     {
      "pos": [
-      -4.03,
+      -1.88,
       1.72,
-      25.78
+      24.79
      ],
      "rot": [
       0,
-      180,
+      276,
       0
      ]
     }
@@ -106,13 +120,13 @@
    "human": [
     {
      "pos": [
-      -5.67,
+      -2.6,
       1.72,
-      26.04
+      23.32
      ],
      "rot": [
       0,
-      180,
+      269,
       0
      ]
     }

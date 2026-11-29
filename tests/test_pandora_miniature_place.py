@@ -1,6 +1,7 @@
 """Pandora's bot miniature rests where Ivan laid it by hand (29/11/2026, read live: 8603fa at (5.302, 1.591, 20.876), rot 0): from the generic bot
-slot (4.9, 25.91) she was dropped 0.85 from Olethros and toppled. The human side keeps the generic slot until Ivan chooses a place: the
-reflection of the bot's place, (-6.87, 20.72), lies on the pile column below the human's Box. Every other hero keeps the generic slots."""
+slot (4.9, 25.91) she was dropped 0.85 from Olethros and toppled. The human side is laid by hand too (29/11/2026, read live: 8603fa at
+(-3.617, 1.591, 26.335), Thanatos (-1.88, 24.79) yaw 275.5, Olethros (-2.60, 23.32) yaw 268.5), not a reflection of the bot's: the reflection
+(-6.87, 20.72) lay on the pile column below the human's Box. Every other hero keeps the generic slots."""
 from __future__ import annotations
 
 import json
@@ -34,8 +35,26 @@ def test_her_places_keep_clear_of_everything_of_hers_on_the_bot_side():
     assert min(near.values()) > 2 * box_layout.PIECE_HALF, near
 
 
-def test_the_humans_pandora_keeps_the_generic_slot_until_ivan_chooses_one():
-    assert placed("pandora", "human")[MINIATURE].pos == (-3.57, 1.59, 25.33)
+def test_the_humans_pandora_and_her_kakodaemons_lie_where_ivan_laid_them():
+    got = placed("pandora", "human")
+    assert got[MINIATURE].pos == (-3.62, 1.59, 26.34) and got[MINIATURE].rot == (0.0, 0.0, 0.0)
+    assert (got["7cd57e"].pos, got["7cd57e"].rot) == ((-1.88, 1.72, 24.79), (0.0, 276.0, 0.0))
+    assert (got["fed318"].pos, got["fed318"].rot) == ((-2.6, 1.72, 23.32), (0.0, 269.0, 0.0))
+
+
+def test_the_human_side_places_keep_clear_of_the_box_the_deck_the_dial_and_each_other():
+    got = placed("pandora", "human")
+    spots = {"miniature": got[MINIATURE].pos, "Thanatos": got["7cd57e"].pos, "Olethros": got["fed318"].pos}
+    box_x, box_z = RAW["human_box_place"][:2]
+    hx, hz = box_layout.card_half(RAW["human_box_place"][2])
+    for name, p in spots.items():
+        assert not box_layout._overlap((p[0], p[2], box_layout.PIECE_HALF, box_layout.PIECE_HALF), (box_x, box_z, hx, hz)), name
+        for other, (x, _, z) in {"deck": RAW["layout"]["human"]["deck"]["pos"], "dial": RAW["layout"]["human"]["dial"]["pos"],
+                                 "character card": RAW["layout"]["human"]["character_card"]["pos"]}.items():
+            assert math.hypot(p[0] - x, p[2] - z) > 2 * box_layout.PIECE_HALF, (name, other)
+    between = {(a, b): math.hypot(spots[a][0] - spots[b][0], spots[a][2] - spots[b][2]) for a, b in (("miniature", "Thanatos"), ("miniature", "Olethros"))}
+    assert min(between.values()) > 2 * box_layout.PIECE_HALF, between
+    assert math.hypot(spots["Thanatos"][0] - spots["Olethros"][0], spots["Thanatos"][2] - spots["Olethros"][2]) > 1.5, "the two tokens as Ivan laid them (1.64 apart)"
 
 
 @pytest.mark.parametrize("slug, guid", [("medusa", "04b2c9"), ("hellboy", "f9789a"), ("blackbeard", "8841d2")])

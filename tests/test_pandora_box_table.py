@@ -119,16 +119,17 @@ def test_the_box_beside_the_deck_touches_no_hand_discard_zone_or_piece_of_her_la
     assert abs(x) + hx <= RAW["hand_edge"] and abs(z) + hz <= RAW["remove_table_limits"][1]
 
 
-def test_her_kakodaemons_lie_where_ivan_laid_them_the_human_s_by_reflection_and_clear_of_her_box_on_both_sides():
-    """Iván 27/11/2026, read live on the bot side: Thanatos 7cd57e (2.46, 25.94), Olethros fed318 (4.10, 26.20); the human's are their reflection from
-    each side's own deck spot. The layout's old slot (2.18, 22.73) lay under the bot's Box (1.25, 21.20)."""
+def test_her_kakodaemons_lie_where_ivan_laid_them_on_each_side_and_clear_of_her_box():
+    """Iván, read live: the bot's on 27/11/2026, Thanatos 7cd57e (2.46, 25.94), Olethros fed318 (4.10, 26.20); the human's on 29/11/2026, Thanatos (-1.88, 24.79),
+    Olethros (-2.60, 23.32) (no longer the reflection of the bot's, which was (-4.03, 25.78) and (-5.67, 26.04)). The layout's old slot (2.18, 22.73) lay under the
+    bot's Box (1.25, 21.20)."""
     from sparring import table_layout
     pandora = load_hero_table("pandora")
-    bot, human = RAW["bot_deck_spot"], RAW["human_deck_spot"]
-    for side, live in (("bot", {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)}), ("human", None)):
+    laid_by_hand = {"bot": {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)},
+                    "human": {"kakodaemon1": (-1.88, 24.79), "kakodaemon2": (-2.60, 23.32)}}
+    for side, live in laid_by_hand.items():
         laid = {p.guids[0]: p.slot for p in table_layout.plan(RAW, side, pandora).placements if p.role == "pieces"}
-        for fid, (x, z) in (live or {k: (human[0] - (v[0] - bot[0]), human[1] + (v[1] - bot[1])) for k, v in
-                                 {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)}.items()}).items():
+        for fid, (x, z) in live.items():
             slot = laid[pandora.fighters[fid].pieces[0]]
             assert (slot.pos[0], slot.pos[2]) == pytest.approx((x, z), abs=0.006), (side, fid)
     for bot_hero, human_hero, side in (("pandora", "medusa", "bot"), ("medusa", "pandora", "human")):
