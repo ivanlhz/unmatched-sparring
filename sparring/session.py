@@ -2985,7 +2985,8 @@ class Session:
 
     def _stands(self, fid: str) -> bool:
         """The miniature of `fid` must stand on its base: the table data gives it a life dial and no `faces` (a piece whose Z rotation IS its
-        life, Yennenga's Archers, or a token, Pandora's Kakodaemons, is never turned by the bot)."""
+        life, Yennenga's Archers, or a token without a dial, Pandora's Kakodaemons, is never turned by the bot; a sidekick token WITH a dial
+        and no faces, Jackalope, Patroclus, Wong, is laid face up like a miniature)."""
         f = self.game.fighters.get(fid)
         try:
             spec = None if f is None else load_hero_table(self.game.hero_def(f.owner).slug).fighters.get(fid)
