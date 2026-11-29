@@ -271,7 +271,7 @@ def _move_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
     if len(guids) > 1:                            # a miniature with states: the GUID the table shows now
         info = session._table_pieces().get(f.fid) or {}
         guid = info["guid"] if info.get("found") else guid
-    op = session._w(effects_bridge.move_human_piece(session.game.board, guid, f.pos), DOMAIN)
+    op = session._w(effects_bridge.move_human_piece(session.game.board, guid, f.pos, upright=session._stands(f.fid)), DOMAIN)
 
     def check() -> None:
         moved = bool(result_of(op).get("moved"))

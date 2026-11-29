@@ -373,10 +373,19 @@ def start_face_ops(client, session) -> list[tuple[str, str]]:
     return ops
 
 
-def _lifted(slot: table_layout.Slot) -> tuple[tuple, tuple]:
+def _lifted(slot: table_layout.Slot, lift: float = table_layout.SETTLE_LIFT) -> tuple[tuple, tuple]:
     """(position, rotation) of a slot, a little above the height it rests at, so that nothing is dropped through the table."""
     x, y, z = slot.pos
-    return (x, y + table_layout.SETTLE_LIFT, z), slot.rot
+    return (x, y + lift, z), slot.rot
+
+
+def _landing_lifts(placements) -> list[float]:
+    """The lift of each placement: a miniature laid within `PIECE_CLEARANCE` of another object's slot lands from `PIECE_NEAR_LIFT` only: dropped
+    from the usual height its base ends on the edge of the neighbour (Pandora's miniature beside a Kakodaemon token) and it topples."""
+    spots = [p.slot.pos for p in placements]
+    return [table_layout.PIECE_NEAR_LIFT if p.role == "pieces" and any(
+        q is not p.slot.pos and (q[0] - p.slot.pos[0]) ** 2 + (q[2] - p.slot.pos[2]) ** 2 < table_layout.PIECE_CLEARANCE ** 2 for q in spots)
+        else table_layout.SETTLE_LIFT for p in placements]
 
 
 def take_character_cards(client, session, raw: dict) -> None:
@@ -399,7 +408,7 @@ def layout_ops(session, raw: dict) -> tuple[list[tuple[str, str]], list[str]]:
     items, unplaced = [], []
     for side, _, _, _, _, owner in _deck_sides(session):
         found = table_layout.plan(raw, side, load_hero_table(session.game.hero_def(owner).slug))
-        items += [(p.guids, *_lifted(p.slot)) for p in found.placements]
+        items += [(p.guids, *_lifted(p.slot, lift)) for p, lift in zip(found.placements, _landing_lifts(found.placements))]
         unplaced += found.unplaced
     ops = [("layout", lua.arrange_objects(items))] if items else []
     split = [(guid, TOKEN_NICKNAMES[name], *_lifted(slot)) for side, _, _, _, _, owner in _deck_sides(session)

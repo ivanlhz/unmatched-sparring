@@ -1734,7 +1734,7 @@ class Session:
             for slot, f in enumerate(sorted(fresh.own(owner, alive_only=False), key=lambda f: f.fid)):
                 info = pieces.get(f.fid) or {}
                 guid = info["guid"] if info.get("found") else self._guids(f.fid)[0]
-                self._w(lua.place_piece(guid, *fallen_slot(spot, mine, slot)), "pieces")
+                self._w(lua.place_piece(guid, *fallen_slot(spot, mine, slot), upright=self._stands(f.fid)), "pieces")
         want = {guid: fresh.fighters[fid].max_hp for fid, guid in self._live_dials().items()}
         want = {g: int(v) for g, v in want.items()}
         if c.destiny_dial:
@@ -2982,6 +2982,16 @@ class Session:
                 and not self._no_dial_token(f):
             return []
         return [o for o in self.game.own(f.owner, alive_only=False) if o.fid != f.fid and o.name == f.name and not o.hero]
+
+    def _stands(self, fid: str) -> bool:
+        """The miniature of `fid` must stand on its base: the table data gives it a life dial and no `faces` (a piece whose Z rotation IS its
+        life, Yennenga's Archers, or a token, Pandora's Kakodaemons, is never turned by the bot)."""
+        f = self.game.fighters.get(fid)
+        try:
+            spec = None if f is None else load_hero_table(self.game.hero_def(f.owner).slug).fighters.get(fid)
+        except HeroTableError:
+            return False
+        return spec is not None and spec.faces is None and spec.dial is not None
 
     def _no_dial_token(self, f: Fighter) -> bool:
         """The table data gives `f` no life dial (its life is the face of the piece): the token is the same as its namesakes'."""
@@ -5620,7 +5630,7 @@ class Session:
             if defer:
                 info = (pieces if pieces is not None else self._table_pieces()).get(fid) or {}
                 guids = [info["guid"]] if info.get("found") else self._guids(fid)
-                op = self._w(lua.place_piece(guids[0], *at), "pieces")
+                op = self._w(lua.place_piece(guids[0], *at, upright=self._stands(fid)), "pieces")
 
                 def check() -> None:
                     try:
@@ -5634,7 +5644,7 @@ class Session:
                 return check
             for guid in self._guids(fid):
                 try:
-                    res = self._w(lua.place_piece(guid, *at), "pieces").result or {}
+                    res = self._w(lua.place_piece(guid, *at, upright=self._stands(fid)), "pieces").result or {}
                 except TABLE_ERRORS:
                     break
                 if res.get("moved") and self._off_board(fid):
@@ -5792,12 +5802,12 @@ class Session:
         if self.cfg.batch:
             info = (pieces if pieces is not None else self._table_pieces()).get(fid) or {}
             order = [info["guid"]] if info.get("found") else guids
-        first = self._w(lua.move_piece(self.game.board, order[0], space), "pieces")
+        first = self._w(lua.move_piece(self.game.board, order[0], space, upright=self._stands(fid)), "pieces")
 
         def moved() -> bool:
             if (first.result or {}).get("moved"):
                 return True
-            return any((self._w(lua.move_piece(self.game.board, g, space), "pieces").result or {}).get("moved")
+            return any((self._w(lua.move_piece(self.game.board, g, space, upright=self._stands(fid)), "pieces").result or {}).get("moved")
                        for g in order[1:])
         return moved
 

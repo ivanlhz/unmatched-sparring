@@ -1435,23 +1435,26 @@ end
 """
 
 
-_STAND_UP_LUA = """local function standUp(o)
-  if o.type == "Custom_Assetbundle" or o.type == "Custom_Model" then          -- a miniature (or dial) never rests on its side; a token's Z is its face
-    local r = o.getRotation()
-    if math.abs(r.x) > 1 or math.abs(r.z) > 1 then o.setRotation({x = 0, y = r.y, z = 0}) end
-  end
+_STAND_UP_LUA = """local function tilted(a)
+  a = a % 360
+  return a > 1 and a < 359
+end
+local function standUp(o)          -- only asked for the pieces the table data says stand (never by `o.type`: live it is the category, "Figurine", not the save's name)
+  local r = o.getRotation()
+  if tilted(r.x) or tilted(r.z) then o.setRotation({x = 0, y = r.y, z = 0}) end
 end
 """
 
 
 @_registered
-def place_piece(guid: str, x: float, y: float, z: float) -> str:
+def place_piece(guid: str, x: float, y: float, z: float, upright: bool = False) -> str:
     """Takes the piece with that GUID to some world coordinates (e.g. off the board, to the fallen zone);
-    `moved = false` if the GUID does not exist. By GUID only; coordinates are validated as numbers."""
+    `moved = false` if the GUID does not exist. By GUID only; coordinates are validated as numbers. `upright` (a hero miniature the table data
+    gives no `faces`: its Z is no information) stands it on its base first (X and Z to 0, the yaw kept)."""
     return f"""-- sparring:place_piece
 {_STAND_UP_LUA}local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
-standUp(obj)
+{"standUp(obj)" if upright else ""}
 obj.setPositionSmooth(Vector({_f(x)}, {_f(y)}, {_f(z)}), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """
@@ -2216,14 +2219,14 @@ return JSON.encode({{dialog = shown}})
 
 
 @_registered
-def move_piece(board: Board, guid: str, space: int, board_guid: str | None = None) -> str:
-    """Takes the piece with that GUID to a space; `moved = false` if the GUID does not exist."""
+def move_piece(board: Board, guid: str, space: int, board_guid: str | None = None, upright: bool = False) -> str:
+    """Takes the piece with that GUID to a space; `moved = false` if the GUID does not exist. `upright`: as in `place_piece`."""
     if space not in board.spaces:
         raise ValueError(f"unknown space {space}")
     return "-- sparring:move_piece\n" + _board_prelude(board, board_guid) + _STAND_UP_LUA + f"""local target = spaceWorld({_i(space)})
 local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
-standUp(obj)
+{"standUp(obj)" if upright else ""}
 obj.setPositionSmooth(Vector(target.x, target.y + {_f(LIFT)}, target.z), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """

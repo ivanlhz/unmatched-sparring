@@ -63,6 +63,6 @@ def reveal_hand_ops(card_ids: list[int], spots: list[tuple[float, float, float]]
             lua.ping_points(ping_seats, list(spots)[:lua.MAX_PING_GROUPS])]
 
 
-def move_human_piece(board: Board, guid: str, space: int, board_guid: str | None = None) -> str:
+def move_human_piece(board: Board, guid: str, space: int, board_guid: str | None = None, upright: bool = False) -> str:
     """The bot moves a piece of the human by an effect: same movement as any other piece."""
-    return lua.move_piece(board, guid, space, board_guid)
+    return lua.move_piece(board, guid, space, board_guid, upright)
