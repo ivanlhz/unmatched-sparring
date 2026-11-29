@@ -79,7 +79,9 @@ def describe(game, before: dict, run, flow=None, title: str | None = None) -> st
     ability trigger)."""
     parts = _fighters(game, before) + _prevented(game, run) + _cards(game, before, run) + _turn(game, before, run)
     parts += _statuses(game, before) + _combat(before, flow)
-    parts += plugins_blackbeard.coin_lines(game, before.get("coins"))
+    ransoms = run.flags.get("ransoms", ())
+    parts += plugins_blackbeard.ransom_lines(game, run)
+    parts += plugins_blackbeard.coin_lines(game, before.get("coins"), sum(r["n"] for r in ransoms))
     if (swapped := run.flags.get("swapped")) is not None:         # Sleight Of Hand: the card went back to the hand
         side = "bot" if run.ctx.owner == game.bot_player else "human"
         parts.append(t(f"narr.swapped.{side}", title=_title(game, swapped["new"], run.ctx.owner)))

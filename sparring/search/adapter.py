@@ -41,7 +41,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from math import comb, fsum, prod, sqrt
 
-from .. import ai_achilles, ai_double, ai_elektra, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
+from .. import ai_achilles, ai_blackbeard, ai_double, ai_elektra, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
 from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
                          can_use, discard_cut, exhaustion_owed, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
@@ -450,12 +450,18 @@ class SearchController(Controller):
         self.state = state
 
     def choose_effect(self, game: Game, req):
-        """Pandora's Box in the simulations ("keep revealing?", the trigger `pandora_box`) is answered with her stopping rule
+        """Blackbeard's ransoms in the simulations are answered by `ai_blackbeard.ransom_pays`, for whichever seat is the opponent (29/11/2026: the
+        generic answer paid them all: 564 of 1966 simulated answers disagreed with the live rule).
+
+        Pandora's Box in the simulations ("keep revealing?", the trigger `pandora_box`) is answered with her stopping rule
         (`ai_pandora.keep_revealing`), for whichever seat plays her: the generic answer to an optional is yes, which walked every simulated
         turn of hers into three feathers (2 to 6 damage a turn over 12 seeds, against 0 in 11 for the live rule: reviewer's probe, 29/11/2026),
         so at 6 hit points or less every line had her dead on her next turn. Anything else keeps the generic answer (None)."""
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
+        if req.kind == "optional" and "ransom" in req.extra:        # Blackbeard's "unless N doubloons": the live rule, not the generic yes (which paid every ransom in every simulation)
+            from ..ai_effects import EffectAI           # ai_effects imports this module
+            return [ai_blackbeard.ransom_pays(EffectAI(req.player), game, req)]
         return None
 
     def choose_combat_boost(self, game: Game, ctx):
