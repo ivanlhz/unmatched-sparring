@@ -1435,13 +1435,23 @@ end
 """
 
 
+_STAND_UP_LUA = """local function standUp(o)
+  if o.type == "Custom_Assetbundle" or o.type == "Custom_Model" then          -- a miniature (or dial) never rests on its side; a token's Z is its face
+    local r = o.getRotation()
+    if math.abs(r.x) > 1 or math.abs(r.z) > 1 then o.setRotation({x = 0, y = r.y, z = 0}) end
+  end
+end
+"""
+
+
 @_registered
 def place_piece(guid: str, x: float, y: float, z: float) -> str:
     """Takes the piece with that GUID to some world coordinates (e.g. off the board, to the fallen zone);
     `moved = false` if the GUID does not exist. By GUID only; coordinates are validated as numbers."""
     return f"""-- sparring:place_piece
-local obj = getObjectFromGUID({_guid(guid)})
+{_STAND_UP_LUA}local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
+standUp(obj)
 obj.setPositionSmooth(Vector({_f(x)}, {_f(y)}, {_f(z)}), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """
@@ -2210,9 +2220,10 @@ def move_piece(board: Board, guid: str, space: int, board_guid: str | None = Non
     """Takes the piece with that GUID to a space; `moved = false` if the GUID does not exist."""
     if space not in board.spaces:
         raise ValueError(f"unknown space {space}")
-    return "-- sparring:move_piece\n" + _board_prelude(board, board_guid) + f"""local target = spaceWorld({_i(space)})
+    return "-- sparring:move_piece\n" + _board_prelude(board, board_guid) + _STAND_UP_LUA + f"""local target = spaceWorld({_i(space)})
 local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
+standUp(obj)
 obj.setPositionSmooth(Vector(target.x, target.y + {_f(LIFT)}, target.z), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """
