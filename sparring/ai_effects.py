@@ -31,7 +31,7 @@ import random
 from functools import lru_cache
 from itertools import combinations
 
-from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_pandora, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
+from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
                         W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, hera_keep, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
@@ -289,6 +289,8 @@ class EffectAI:
             dest = ai.choose_move(game, f, req.extra["steps"], req.extra.get("through", False))
             dest = self._dest_with_pass_damage(game, req, f, dest, options)
             return [dest] if dest in options else ([] if req.min == 0 else None)
+        if f.owner == me and f.hero and req.extra.get("op") == "place" and self._forged_kites(game, req):     # Pandora's Forged by Hephaestus (R4)
+            return [ai_pandora_cards.kite_space(game, me, options)]
         if f.owner == me and f.hero and not f.alive:              # the hero coming back (All Part of the Show): where he stands best
             return self._hero_return(game, req, f, options)
         if f.owner == me and (f.pos is None or not f.alive):     # a placement (a Harpy returning): plan included
@@ -307,6 +309,13 @@ class EffectAI:
         if req.min == 0 and stay >= scored[best]:
             return []
         return [best]
+
+    @staticmethod
+    def _forged_kites(game: Game, req: ChoiceRequest) -> bool:
+        """The placement asked is the one of Pandora's Forged by Hephaestus (`req.card_id`) played in the situation of R4 (`ai_pandora_cards.kiting`):
+        it goes where the rival needs most steps to attack her (`kite_space`)."""
+        card = next((c for c in game.players[req.player].full_set if c.card_id == req.card_id and c.title == ai_pandora_cards.FORGED), None)
+        return card is not None and ai_pandora_cards.is_hers(game, req.player) and ai_pandora_cards.kiting(game, req.player, ai_pandora_cards.forged_rest(game, req.player, card))
 
     def _dest_with_pass_damage(self, game: Game, req: ChoiceRequest, f, usual: int | None, options: list) -> int | None:
         """A move whose card then hits each rival it passed (Through Adversity: `damage` to `passed_by` the mover) is

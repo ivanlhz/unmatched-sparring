@@ -1344,6 +1344,22 @@
         "Verified live by Ivan"
       ],
       "note": "Rules and the live case that triggered them: docs/heroes/pandora.md, section AI. Live test pending."
+    },
+    {
+      "id": "F-PANDORA-FORGED-KITE",
+      "title": "Pandora's bot plays Forged by Hephaestus to get away from a rival with many more cards (Ivan 29/11/2026)",
+      "status": "in-progress",
+      "criteria": [
+        "R4 predicate (sparring/ai_pandora_cards.py `kiting`, `kite_pays`): her hand without the Forged she plays holds at most KITE_HAND_MAX (2) cards, the rival at least KITE_RIVAL_LEAD (3) more (Ivan confirmed both, 29/11/2026), and none of hers defends for her (a defense or versatile card Pandora herself may play: Malice and Spite are a Kakodaemon's and do not count). Forced only for a space where the rival must spend a boost card to attack her (slack >= KITE_MIN_SLACK = 1) that puts her farther than where she stands and she is not already beyond its biggest boost (KITE_SAFE_SLACK = 3)",
+        "Fighting (Ivan: 'if she can defend or survive 2 attacks, she may attack'): `MedusaAI.survives_two_attacks` = the chance that the worst rival fighter kills her with its two blows next turn (two_hit_threat, her defenses in hand counted) is under SURVIVAL_P (0.25). Ivan confirmed the measured thresholds on 29/11/2026 ('si Pandora no tiene defensas'): with no defense in hand she may attack only from about 9 to 13 HP, below that she always flees; lowest HP that survives, rival hand 7 / 3 cards: Blackbeard 13 / 11, Hellboy 12 / 10, Medusa 10 / 9. If she survives, an attack may beat Forged (Forged is still never a Maneuver's boost and still placed to kite when played); if not, Forged is forced over every attack and Maneuver except a lethal attack, the same notion in both AIs: MedusaAI.lethal_blows (attacks on the rival hero with p_kill >= LETHAL_GO), in the heuristic (MedusaAI._plan / kiting_forged) and the search (EngineState._kiting, _kite_lethal)",
+        "Hard gate in both AIs, observer only (a Pandora the search models as the rival keeps the plain rules): heuristic maneuver_acts never boosts with it; search _boost_variants leaves it out and the one Forged line is the 'kite' chooser. The moves cache signature carries what _boost_variants reads (EngineState._forged_kites: rival hand size, actions, spaces), so a kiting state never poisons the moves of a non-kiting one",
+        "Placement (`kite_space`): the most steps over its move that any rival fighter needs to attack from (melee adjacency, ranged zone, reach), then the walk from the rival hero; EffectAI._space for the heuristic, SyntheticChooser policy 'kite' for the search. Outside the situation the placement is what it was",
+        "The action Forged gives back (Ivan: 'depends: she may attack if she has enough defenses; otherwise maneuver without approaching'): Game.kite_floor holds the slack right after Forged (reset at begin_turn, copied by clone); if she cannot survive two attacks, no attack but a lethal one and no Maneuver ending under the floor (ai_pandora_cards.keeps_the_floor; a 0-move Maneuver is fine) in the heuristic (kite_after in candidates and maneuver_acts) and the search (_kiting on the action and maneuver_place phases). The floor is persisted (persist.game_to_dict only when set, apply_game), so a resume between Forged and the gained action keeps it",
+        "Tests (tests/test_pandora_forged.py, heuristic and make_bot_ai ismcts): the live turn 10 position plays Forged and lands out of reach; thresholds; defense card, equal hands, modelled rival, her rival's turn, best slack under 1 (Medusa) force nothing; an attack in hand is beaten by Forged at 5 HP and allowed at 14 HP; the cache regression (kiting state first, then equal hands: the Maneuver boosted with Forged stays); the end-of-turn slack is at least the slack after Forged for the heuristic, 12 seeds of the search at 40 iterations and 3 seeds at the default time budget; a blow that cannot kill (Blackbeard at 2 to 5 HP) is beaten by Forged in both AIs and a real lethal blow (Robin Hood, no defense left) is played by both; the floor round-trips through persist and survives a resume; a floor of 0 is a floor; the survival table (Blackbeard 13/11, Hellboy 12/10, Medusa 10/9)",
+        "Docs: docs/heroes/pandora.md, section AI (29/11/2026)",
+        "Verified live by Ivan"
+      ],
+      "note": "Rule and live case: docs/heroes/pandora.md, section AI. Live test pending."
     }
   ]
 }

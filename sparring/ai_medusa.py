@@ -920,6 +920,10 @@ class MedusaAI(Controller):
         if kill is not None and not (ranked[0] is not kill and ranked[0].total >= DEATH / 2):
             self._decided_via = "lethal"
             return kill
+        forged = self.kiting_forged(game)
+        if forged is not None:
+            self._decided_via = "kite"
+            return forged
         width = TOP_FIRST_DESPERATE if self.desperation(game) >= 0.3 else TOP_FIRST
         firsts = (ranked[:width] + self.approach_acts(game, ranked[width:]) + self.strike_firsts(game, ranked[width:])
                   + self.blow_firsts(game, ranked[width:]))
@@ -943,6 +947,35 @@ class MedusaAI(Controller):
             if best_v is None or total > best_v + 1e-9:
                 best, best_v = a1, total
         return best
+
+    def kiting_forged(self, game: Game) -> Act | None:
+        """Pandora's R4 (`ai_pandora_cards.kite_pays`, Ivan 29/11/2026): few cards, the rival many more, nothing to defend with: Forged by Hephaestus
+        is played now as a scheme (a hard gate: no ranking of Maneuvers is looked at, and `maneuver_acts` never boosts with it). The space is
+        `EffectAI._space`'s, the action it gives back the next plan's."""
+        hand = game.players[self.me].hand
+        card = next((c for c in hand if ai_pandora_cards.forged_is_kiting(game, self.me, c)), None)
+        if card is None or self.survives_two_attacks(game):
+            return None
+        return Act("scheme", 0.0, game.hero(self.me).fid, "", card)
+
+    def lethal_blows(self, game: Game, model: Model | None = None) -> set[tuple[str, str]]:
+        """(attacker, target) of the attacks on the rival hero that kill it with at least LETHAL_GO chance: the one notion of a "lethal attack"
+        (`lethal_attack`'s first rule) that Pandora's R4 lets beat Forged in both AIs."""
+        rival = game.hero(1 - self.me)
+        return {(a.fid, a.target) for a in self.attack_acts(game, model or Model(game, self.me)) if a.target == rival.fid and a.p_kill >= LETHAL_GO}
+
+    def survives_two_attacks(self, game: Game, model: Model | None = None) -> bool:
+        """Ivan 29/11/2026: "if she can defend or survive 2 attacks, she may attack". The chance that the worst rival fighter kills her with its two
+        blows of the next turn (`two_hit_threat`: her defenses in hand count, wherever she stands) is under SURVIVAL_P, the project's own line
+        for the fear of dying. Pandora's R4 lets an attack beat Forged (and follow it) only then."""
+        hero, model, hand = game.hero(self.me), model or Model(game, self.me), game.players[self.me].hand
+        risk = max((self.two_hit_threat(model, e, hero, hand)[1] for e in game.foes(self.me) if e.pos is not None), default=0.0)
+        return risk < SURVIVAL_P
+
+    def kite_after(self, game: Game) -> bool:
+        """Pandora's R4 after the Forged she played this turn, with nothing that lets her fight (`survives_two_attacks`): no attack but a lethal one
+        and no Maneuver that ends nearer to the rival than where Forged left her (`ai_pandora_cards.keeps_the_floor`)."""
+        return ai_pandora_cards.kite_floor(game, self.me) is not None and not self.survives_two_attacks(game)
 
     def lethal_attack(self, game: Game, ranked: list[Act]) -> Act | None:
         """The attack to open with when this turn can finish the rival hero: one that kills with LETHAL_GO or more
@@ -1037,6 +1070,9 @@ class MedusaAI(Controller):
             acts = [a for a in self.attack_acts(game, model) if game.paid_actions > 0 or game.free_attack_for(a.target) is not None or not game.free_attacks]
         else:
             acts = self.attack_acts(game, model) + self.scheme_acts(game, model) + self.maneuver_acts(game, model)
+            if self.kite_after(game):       # Pandora's R4: nothing to fight with after Forged: only a lethal attack is left of the attacks
+                rival = game.hero(1 - self.me).fid
+                acts = [a for a in acts if a.kind != "attack" or (a.target == rival and a.p_kill >= LETHAL_GO)]
         blow = not struck and self.holds_a_blow(game, acts)
         for a in acts:
             g = self.apply_expected(game, a)
@@ -1379,8 +1415,10 @@ class MedusaAI(Controller):
         rel = effect_reliance(game, self.me)
         # its BOOSTED WITH pays part of the price; a card that brings the hero back is never given up for a reach (the full price)
         net = lambda c: self.keep(game, c, hand, rel) * (1.0 if defers_defeat(c) else 0.5) - boost_effect_value(game, self.me, c)
+        kite_after = self.kite_after(game)
         for c in sorted(hand, key=lambda c: (net(c), -c.boost, c.card_id)):
-            if maneuver_may_spend(c) and not held_for_plan(game, self.me, c, hand) and c.boost not in seen:    # for each reach, the card that hurts least to spend
+            if (maneuver_may_spend(c) and not held_for_plan(game, self.me, c, hand) and not ai_pandora_cards.forged_is_kiting(game, self.me, c)
+                    and c.boost not in seen):    # for each reach, the card that hurts least to spend
                 seen.add(c.boost)
                 variants.append((c, net(c)))
         out = []
@@ -1395,6 +1433,8 @@ class MedusaAI(Controller):
                     options = ({s for s in game.board.spaces if s not in taken} if game.fx.can_move(medusa) else set()) | {medusa.pos}
                 else:
                     options = game.legal_moves(medusa, medusa.move + extra) | {medusa.pos}
+                if kite_after:
+                    options = {d for d in options if ai_pandora_cards.keeps_the_floor(game, self.me, d)}
                 ranked = sorted(((-self.position_value(game, model, {medusa.fid: d}) + self.exit_cost(game, medusa, d), d) for d in options))
                 # besides the best by position, those that leave Medusa within range of a rival: moving and attacking
                 # in the same double action (position alone would never choose them if the rival is dangerous)
@@ -1858,7 +1898,11 @@ class MedusaAI(Controller):
                 self._plan_moves, self._plan_spot = {}, None
         elif a.kind == "scheme":
             fighter = game.fighters.get(a.fid) or game.hero(me)            # an act without a fighter is the hero's
-            return game.play_scheme(me, fighter, a.card, choosers=self.scheme_choosers(game, a.variant))
+            kites = ai_pandora_cards.forged_is_kiting(game, me, a.card)      # Pandora's R4: the slack Forged leaves her is the floor of the rest of the turn
+            done = game.play_scheme(me, fighter, a.card, choosers=self.scheme_choosers(game, a.variant))
+            if kites:
+                game.kite_floor = ai_pandora_cards.kite_slack(game, me, game.hero(me).pos)
+            return done
 
     def scheme_choosers(self, game: Game, variant: str | None) -> dict | None:
         """Who decides inside a scheme the bot plays: with a search `variant`, the SyntheticChooser of that policy

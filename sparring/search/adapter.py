@@ -50,7 +50,7 @@ from ..combat import is_medusa_card, resolve_combat
 from ..controller import Controller
 from ..effects import ongoing
 from ..effects.inventions import INVENTION_WORTH
-from ..effects.choose import SCHEME_VARIANTS, SyntheticChooser
+from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
 from ..effects.modifiers import adjacent_only
 from ..guard import boost_reach, guard_dest, free_steps, reach_from, strike_spots
@@ -209,6 +209,8 @@ def by_title(hand: list[Card], title: str) -> Card:
 
 _near_cache: dict[tuple, int] = {}
 _moves_cache: dict[tuple, list] = {}
+_kite_cache: dict[tuple, bool] = {}      # `EngineState._kite_fights`
+_kite_lethal_cache: dict[tuple, frozenset] = {}      # `EngineState._kite_lethal`
 MOVES_CACHE_MAX = 50_000
 _pure_loss_cache: dict[tuple, bool] = {}
 PURE_LOSS_SHADOW = {"on": os.environ.get("SPARRING_PURE_LOSS_SHADOW") == "1", "verdicts": 0, "hits": 0, "disagree": []}
@@ -569,7 +571,34 @@ class EngineState:
             if len(_moves_cache) >= MOVES_CACHE_MAX:
                 _moves_cache.clear()
             moves = _moves_cache[key] = self._generate_moves()
-        return self._without_waiting_schemes(self._without_pure_losses(moves))
+        return self._kiting(self._without_waiting_schemes(self._without_pure_losses(moves)), key)
+
+    def _kiting(self, moves: list, key: tuple) -> list:
+        """Pandora's R4 for the bot's own Pandora (`ai_pandora_cards`, Ivan 29/11/2026), outside the cache: the hands and the floor are not all in
+        the signature. Before Forged (`forged_is_kiting`): its one scheme line is the "kite" chooser; with nothing to fight with
+        (`MedusaAI.survives_two_attacks`) no Maneuver and no attack but a lethal one is left (the Maneuver boosted with Forged goes in any case).
+        After it (`Game.kite_floor`), still with nothing to fight with: no attack but a lethal one and no placement nearer than the floor
+        (`keeps_the_floor`). The modelled rival plays by the rules."""
+        g, p = self.game, self.game.turn
+        if self.pending is not None or p != self.observer or not ai_pandora_cards.is_hers(g, p) or self.phase not in ("action", "maneuver_place"):
+            return moves
+        hand = g.players[p].hand
+        card = next((c for c in hand if c.title == ai_pandora_cards.FORGED), None)
+        before = self.phase == "action" and card is not None and ai_pandora_cards.forged_is_kiting(g, p, card)
+        after = ai_pandora_cards.kite_floor(g, p) is not None
+        if not (before or after):
+            return moves
+        fights = self._kite_fights(p)
+        if self.phase == "maneuver_place":
+            return moves if fights else [m for m in moves if ai_pandora_cards.keeps_the_floor(g, p, m[1])]
+        if not fights:
+            if any(m[0] == "attack" for m in moves):
+                lethal = self._kite_lethal(p, key)
+                moves = [m for m in moves if m[0] != "attack" or (m[1], m[2]) in lethal]
+        if before:
+            moves = [m for m in moves if not (m[0] == "scheme" and m[1] == ai_pandora_cards.FORGED) and not (m[0] == "maneuver" and (not fights or m[1] == card.title))]
+            moves = moves + [("scheme", card.title, None, KITE)]
+        return moves
 
     def _without_waiting_schemes(self, moves: list) -> list:
         """The bot's own Pandora leaves out Zeus's Mischief while it waits (R2, `ai_pandora_cards.zeus_waits`: two Miseries revealed and room
@@ -608,7 +637,49 @@ class EngineState:
                 g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
-                tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks))      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
+                tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
+                self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
+
+    def _kite_reads(self, p: int) -> tuple:
+        """What `MedusaAI.survives_two_attacks` and `lethal_blows` read of the game besides the positions (`Model`: the rival's set less the CONTENTS of
+        its discard, tucked and removed cards, its hand size, its VOYAGE cards, the attack bonuses of every fighter; `two_hit_threat`: her hit points
+        and hand, the rival fighters): the cards by id, not by count (a pile of strong cards and one of weak ones price differently), and the effect
+        state `_pure_loss_key` reads for the same reason. The caches below outlive decisions and games, so they key on all of it."""
+        g = self.game
+        mine, rival = g.players[p], g.players[1 - p]
+        return (g.board.key, g.turn, g.hero(p).hp, tuple(sorted(c.card_id for c in mine.hand)), tuple(sorted((f.fid, f.hp, f.alive) for f in g.foes(p))),
+                len(rival.hand), len(rival.deck), tuple(c.card_id for c in rival.gone), tuple(sorted(rival.known.seen)),
+                g.form(1 - p), tuple(g.fx.ongoing_card_id(q) for q in (0, 1)), repr(g.fx.statuses), repr(g.fx.modifiers), repr(g.fx.counters))
+
+    def _kite_fights(self, p: int) -> bool:
+        """R4: can she survive two attacks (`MedusaAI.survives_two_attacks`)? Memoised by `_kite_reads` (not by where anyone stands: it does not read
+        that), so one verdict serves every node that shares them (the pricing builds a MedusaAI and a Model)."""
+        key = self._kite_reads(p)
+        fights = _kite_cache.get(key)
+        if fights is None:
+            if len(_kite_cache) >= MOVES_CACHE_MAX:
+                _kite_cache.clear()
+            fights = _kite_cache[key] = MedusaAI(p).survives_two_attacks(self.game)
+        return fights
+
+    def _kite_lethal(self, p: int, signature: tuple) -> frozenset:
+        """R4: the attacks on the rival hero that kill it with `LETHAL_GO` chance (`MedusaAI.lethal_blows`, the heuristic's notion), per signature
+        and `_kite_reads`: only asked when she cannot fight and an attack is on the list."""
+        key = (signature, self._kite_reads(p))
+        blows = _kite_lethal_cache.get(key)
+        if blows is None:
+            if len(_kite_lethal_cache) >= MOVES_CACHE_MAX:
+                _kite_lethal_cache.clear()
+            blows = _kite_lethal_cache[key] = frozenset(MedusaAI(p).lethal_blows(self.game))
+        return blows
+
+    def _forged_kites(self) -> bool | None:
+        """What `_boost_variants` reads of Pandora's R4 (the hands, the action left, the spaces): None unless it is the observer's own Pandora's turn with a Forged."""
+        g, p = self.game, self.game.turn
+        if p != self.observer or not ai_pandora_cards.is_hers(g, p):
+            return None
+        card = next((c for c in g.players[p].hand if c.title == ai_pandora_cards.FORGED), None)
+        return None if card is None else ai_pandora_cards.forged_is_kiting(g, p, card)
 
     def _generate_moves(self) -> list:
         g = self.game
@@ -676,6 +747,8 @@ class EngineState:
             else:                           # D2: the chooser of the variant decides inside; the rival answers greedy
                 mine = SyntheticChooser(policy=move[3] or "greedy")
                 g.play_scheme(p, scheme_fighter(g, p, card), card, choosers={p: mine, 1 - p: SyntheticChooser(policy="greedy")})
+                if move[3] == KITE:
+                    g.kite_floor = ai_pandora_cards.kite_slack(g, p, g.hero(p).pos)
         elif kind == "ability":
             if move[1] is not None:
                 g.use_ability(p, GAZE, g.fighters[move[1]])
@@ -1029,7 +1102,7 @@ class EngineState:
         defenders = [c for c in every if c.can_defend and usable[c.card_id]]
         last_defence = defenders[0] if len(defenders) == 1 and p == self.observer else None     # the bot's only defence card: the dearest of the hand
         worth = lambda c: (0.0 if not usable[c.card_id] else card_worth(c) + (LAST_DEFENCE_WORTH if c is last_defence else 0.0))    # a card nobody alive can use is the cheapest of all
-        hand = [c for c in every if may(c) and not (p == self.observer and held_for_plan(self.game, p, c, every))]
+        hand = [c for c in every if may(c) and not (p == self.observer and (held_for_plan(self.game, p, c, every) or ai_pandora_cards.forged_is_kiting(self.game, p, c)))]
         if not hand:
             return [None]
         cheapest = min(hand, key=lambda c: (worth(c), c.card_id))
