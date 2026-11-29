@@ -1329,6 +1329,21 @@
         "Verified live by Ivan (docs/live-checklist.md, section Elektra)"
       ],
       "note": "Rules decisions and open questions for Ivan: docs/heroes/elektra.md (Pending Ivan). Engine notes: docs/effects-dsl.md, section Elektra. Live test pending."
+    },
+    {
+      "id": "F-PANDORA-AI-CARDS",
+      "title": "Pandora's bot plays her cards that grow with the revealed Miseries (Ivan 29/11/2026)",
+      "status": "in-progress",
+      "criteria": [
+        "R1: the bot's own Pandora never spends Hera's Curiosity as a boost (a Maneuver in the heuristic and in the search's tree and rollouts, a combat boost, the free BOOST of Offering to the Gods), except to save her life: without a boost the blow defeats her, with Hera she survives and no other card she may spend saves her (sparring/ai_pandora_cards.py, ai_medusa.held_for_plan, MedusaAI.choose_combat_boost, SearchController.choose_combat_boost). The defense estimate counts Hera exactly then (free_boosts with the blow's context, eval_defense) and the search's simulated boost keeps the observer's hero alive with the cheapest card that does (SAVE_LIFE). A Pandora the search models as the rival boosts as before",
+        "R1: Hera is priced at 3 plus the Miseries she will count (the revealed ones on her turn with an action left, else 1.8 measured per turn) plus the look at the hand, in the keep value and in card_worth; every discard of her hand (the hand limit of both AIs and of the search, the forced discards) goes by that price, so a Hera never goes before a weaker card (Ivan's decision 29/11/2026: by price, not Hera always last; a third copy may go before a canceller priced up against an effect-heavy rival)",
+        "R2: the bot plays Zeus's Mischief as a scheme only with at least 2 Miseries revealed this turn and len(hand) - 1 + revealed within the hand limit the turn closes with, in the heuristic (scheme_acts) and in the search (legal_moves, outside the moves cache, for the observer only); its BOOST is untouched",
+        "R3: Pandora's Box adds to every reveal (the one that brings three feathers too) what it gives the hand: +1 to each Hera she can play this turn (one per action left), one more card for Zeus once two Miseries are out and while the hand has room, one more point healed by Aphrodite's Beauty while a point is missing (x 0.35, the chance it is played); the stop still costs its hit points and the risk of dying (ai_pandora.reveal_bonus)",
+        "The search's simulations answer Pandora's Box with her stopping rule for both seats (SearchController.choose_effect, ai_pandora.keep_revealing_simulated: the chance of dying priced for a stop that leaves her at 5 HP or fewer), so a simulated turn of hers no longer walks into three feathers; with it the search's defense keeps her alive against a hidden Queen Anne's Revenge (Offering, Hera, Hindsight, Divine Intervention; 200 iterations, 24 seeds) at 2, 3 and 4 HP in 24, 24, 24 seeds (23, 19, 17 before the rules). SAVE_LIFE, the simulated boost's life term for the observer's own hero, applies to every hero: Ivan's decision 29/11/2026 (tests/test_search_adapter.py, with Medusa; the modelled rival boosts as before)",
+        "Tests (tests/test_pandora_ai.py, heuristic and make_bot_ai ismcts): the live turn 3 of game 20261129-102437-7a53 plays neither Zeus (1 Misery, 8 cards) nor a Hera boost, and the heuristic does not even weigh them; Zeus is offered with 2 Miseries and room; Offering's free boost against a 7 at 14 HP spends another card than Hera (12 HP left), at 2 HP spends Hera, at 4 HP not; the search's simulated boost spends Hera only when she alone saves Pandora and the cheaper saving card otherwise; against Queen Anne's Revenge, face down and face up at 2 to 4 HP, neither AI lets Pandora die where it survived before the rules; a lone Hera outlives every weaker card in every discard, three Heras go by their price; the Box keeps revealing after Misfortune with Hera and Zeus (or two Heras) in hand where the plain rule stops, and still stops before a lethal or very costly stop",
+        "Verified live by Ivan"
+      ],
+      "note": "Rules and the live case that triggered them: docs/heroes/pandora.md, section AI. Live test pending."
     }
   ]
 }
