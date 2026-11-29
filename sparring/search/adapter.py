@@ -41,9 +41,9 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from math import comb, fsum, prod, sqrt
 
-from .. import ai_achilles, ai_double, ai_mary, enraged, off_board, pack, tracks, tricks
+from .. import ai_achilles, ai_double, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
-from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, beside_stake, boost_effect_value, bot_may_spend,
+from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
                          can_use, discard_cut, exhaustion_owed, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
 from ..cards import Card, can_be_boost
 from ..combat import is_medusa_card, resolve_combat
@@ -75,6 +75,7 @@ HAND_RESERVE = 3              # the cards of a hand that are its reserve (`EvalW
 REFERENCE_HP = 16               # the hero hit points that one life is measured in when a card or a deck is priced in hit points (`card_hp`, `deck_hp`), whoever the side is
 GAME_TURNS = 15               # turns of its own that a game can last, for the exhaustion race (`EngineState._exhaustion`): the live games and the duels went 8 to 13
 MIN_HORIZON = 6               # the fewest turns an exhaustion race still looks ahead (`EngineState._exhaustion`), however long the game has gone on
+SAVE_LIFE = 10.0              # the simulated combat boost that keeps the observer's own hero alive (`SearchController.choose_combat_boost`): above any card's price (0.3 x `card_worth`)
 LAST_DEFENCE_WORTH = 100.0   # the price of the bot's only card able to defend as a maneuver boost (`_boost_variants`): the dearest card, offered only when nothing else boosts as much
 PACK_RESERVE = 2              # cards a pack keeps after a blow (a defense among them) for that blow to be forced on its last action: the rival answers with two actions
 
@@ -192,8 +193,14 @@ def squash(x: float) -> float:
     return 0.5 + 0.5 * x / (1.0 + abs(x))
 
 
+HERA_LOOK_WORTH = 0.5        # Pandora's Hera's Curiosity: its AFTER look at the rival's hand, in `card_worth` points (value points)
+
+
 def card_worth(c: Card) -> float:
-    return (c.value or 0) + 0.5 * c.boost + (2.0 if c.is_scheme else 0.0) + (INVENTION_WORTH if "invention" in c.tags else 0.0)
+    """What a card is worth to whoever holds it, in value points (the printed value, half its BOOST, 2 for a scheme). Pandora's Hera's Curiosity
+    counts the Miseries a turn of hers reveals (`ai_pandora_cards.EXPECTED_MISERIES`: +1 to its value each) and its look at the hand."""
+    hera = ai_pandora_cards.EXPECTED_MISERIES + HERA_LOOK_WORTH if c.title == ai_pandora_cards.HERA else 0.0
+    return (c.value or 0) + 0.5 * c.boost + (2.0 if c.is_scheme else 0.0) + (INVENTION_WORTH if "invention" in c.tags else 0.0) + hera
 
 
 def by_title(hand: list[Card], title: str) -> Card:
@@ -424,6 +431,17 @@ def scheme_variants(slug: str, title: str) -> tuple:
     return (None,)
 
 
+class BoxPricer:
+    """The one thing `ai_pandora.keep_revealing` asks of its AI: a `MedusaAI` per player, for the chance of dying next turn. A fresh one per
+    decision: nothing of a simulated game is kept between them."""
+
+    def __init__(self):
+        self._medusas: dict[int, MedusaAI] = {}
+
+    def medusa(self, player: int) -> MedusaAI:
+        return self._medusas.setdefault(player, MedusaAI(player))
+
+
 class SearchController(Controller):
     """Decisions delegated by the engine inside the simulation: fixed, cheap heuristics."""
 
@@ -431,16 +449,33 @@ class SearchController(Controller):
         self.me = me
         self.state = state
 
+    def choose_effect(self, game: Game, req):
+        """Pandora's Box in the simulations ("keep revealing?", the trigger `pandora_box`) is answered with her stopping rule
+        (`ai_pandora.keep_revealing`), for whichever seat plays her: the generic answer to an optional is yes, which walked every simulated
+        turn of hers into three feathers (2 to 6 damage a turn over 12 seeds, against 0 in 11 for the live rule: reviewer's probe, 29/11/2026),
+        so at 6 hit points or less every line had her dead on her next turn. Anything else keeps the generic answer (None)."""
+        if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
+            return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
+        return None
+
     def choose_combat_boost(self, game: Game, ctx):
-        """Attacking: the damage the boost adds; defending (Out Of Time): the damage it spares, same price."""
+        """Attacking: the damage the boost adds; defending (Out Of Time): the damage it spares, same price. The observer's own hero that the
+        blow would defeat takes a boost that keeps it alive (`SAVE_LIFE`: the cheapest such card), Pandora's Hera's Curiosity only when no
+        other card does (R1, `ai_pandora_cards.hera_may_boost`). A modelled rival boosts as before."""
         hand = game.players[self.me].hand
         t = ctx.target
         sign = -1 if t.owner == self.me else 1
         now = min(game.combat_damage_taken(t, max(0, ctx.atk_value - ctx.def_value)), t.hp)
         best, best_gain = None, 0.0
+        own = self.state is None or self.me == self.state.observer      # the bot's own side: Pandora keeps Hera's Curiosity (R1), its hero's life counts
+        lethal = own and sign < 0 and t.hero and now >= t.hp
         for c in filter(bot_may_spend, hand):
+            if own and ai_pandora_cards.holds_hera(game, self.me, c) and not ai_pandora_cards.hera_may_boost(game, self.me, ctx, hand, bot_may_spend):
+                continue
             net = min(game.combat_damage_taken(t, max(0, ctx.atk_value + sign * c.boost - ctx.def_value)), t.hp)
             gain = sign * (net - now) - 0.3 * card_worth(c) + 0.3 * boost_effect_value(game, self.me, c)     # BOOSTED WITH
+            if lethal and net < t.hp:
+                gain += SAVE_LIFE
             if gain > best_gain:
                 best, best_gain = c, gain
         return best
@@ -534,7 +569,16 @@ class EngineState:
             if len(_moves_cache) >= MOVES_CACHE_MAX:
                 _moves_cache.clear()
             moves = _moves_cache[key] = self._generate_moves()
-        return self._without_pure_losses(moves)
+        return self._without_waiting_schemes(self._without_pure_losses(moves))
+
+    def _without_waiting_schemes(self, moves: list) -> list:
+        """The bot's own Pandora leaves out Zeus's Mischief while it waits (R2, `ai_pandora_cards.zeus_waits`: two Miseries revealed and room
+        for the cards it draws). Outside the cache: the revealed count is not in the signature. The modelled rival plays it as the rules allow."""
+        p = self.game.turn
+        if self.pending is not None or self.phase != "action" or p != self.observer or not any(m[0] == "scheme" and m[1] == ai_pandora_cards.ZEUS for m in moves):
+            return moves
+        card = by_title(self.game.players[p].hand, ai_pandora_cards.ZEUS)
+        return [m for m in moves if not (m[0] == "scheme" and m[1] == ai_pandora_cards.ZEUS)] if ai_pandora_cards.zeus_waits(self.game, p, card) else moves
 
     def _without_pure_losses(self, moves: list) -> list:
         """The schemes that would only spend here (`_pure_loss`) leave the list. Judged on this very state at every

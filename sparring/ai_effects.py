@@ -33,7 +33,7 @@ from itertools import combinations
 
 from . import ai_achilles, ai_blackbeard, ai_little_red, ai_mary, ai_pandora, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
-                        W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, keep_value, kept_hand_value, kill_value, play_signature)
+                        W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, hera_keep, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
 from .effects import ongoing
 from .effects.choose import ChoiceRequest, ControllerChooser, SyntheticChooser, default_answer, worth_paying
@@ -394,13 +394,14 @@ class EffectAI:
             by_id = {c.card_id: c for c in game.players[me].hand}
             hand = game.players[me].hand
             rel = effect_reliance(game, me)
-            ranked = sorted((i for i in req.options if i in by_id), key=lambda i: (keep_value(by_id[i], hand, rel), i))
+            own_keep = lambda c: keep_value(c, hand, rel) + hera_keep(game, me, c)       # Pandora's Hera's Curiosity at her real worth (Ivan 29/11/2026)
+            ranked = sorted((i for i in req.options if i in by_id), key=lambda i: (own_keep(by_id[i]), i))
             if purpose == "return" and req.extra.get("position") == "bottom":     # Wildfire: a burning card comes back
                 back = [i for i in ranked if bounces_back(game, me, by_id[i])]
                 ranked = back + [i for i in ranked if i not in back]
                 return ranked[:max(n_min, min(n_max, len(back)))]
             if purpose in GIVE_UP_PURPOSES:
-                price = lambda c: keep_value(c, hand, rel)
+                price = own_keep
                 offered = [by_id[i] for i in ranked]
                 forced = [c.card_id for c in discard_cut(game, me, offered, price, n_min, hand=hand)] if purpose != "reveal" else ranked[:n_min]
                 if purpose != "discard":
@@ -717,7 +718,7 @@ class EffectAI:
             return [ai_blackbeard.ransom_pays(self, game, req)]
         if "doubloon_action" in req.extra:   # Blackbeard's start of turn: a doubloon to the Treasury for an action (ai_blackbeard)
             return [ai_blackbeard.action_pays(self, game, req)]
-        if str(req.key).startswith(ai_pandora.BOX_KEY):       # Pandora's Box: keep revealing Miseries or stop, priced in ai_pandora
+        if str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":       # Pandora's Box: keep revealing Miseries or stop, priced in ai_pandora (not another optional of that run: Baba Yaga's redirect of the stop's damage)
             return [ai_pandora.keep_revealing(self, game, req)]
         if str(req.key).startswith(ai_wukong.CLONES_KEY):     # Sun Wukong's CLONES: 1 hit point for a Clone, priced in ai_wukong
             return [ai_wukong.summon_pays(self, game, req)]

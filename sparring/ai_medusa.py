@@ -57,6 +57,7 @@ Exhaustion, hand limit and desperation
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from collections import Counter
 from math import ceil, comb
 
@@ -70,7 +71,7 @@ from .guard import guard_dest, hero_shielded, path_steps
 from .effects.model import walk_ops
 from .effects.modifiers import boost_limit, card_effects, defers_defeat, is_uncancelable
 from .ai_profile import FINISHER_BOOSTS, STYLE_HIT_AND_RUN, derive_style
-from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_loki, ai_mary, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
+from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_loki, ai_mary, ai_pandora_cards, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
 from .ai_sinbad import own_value as sinbad_own_value, voyage_count, voyage_extra
 from .effects.select import defeated
 from .state import ANUNG, EXHAUST_DAMAGE, Fighter, Game
@@ -146,6 +147,8 @@ MISTS_EDGE = 0.4          # the Mists also cancel the effects of the attack that
 BOOST_ACTION = 0.9        # a BOOSTED WITH that gains an action (it only pays on the bot's own turn)
 STRIP_VALUE = 1.0         # a card the rival loses to a BOOSTED WITH that picks one from their hand
 LOOK_VALUE = 0.5          # what looking at the rival's hand is worth by itself
+KEEP_PER_POINT = 0.25     # keep value of one point of attack value (`keep_value`'s slope over the printed value)
+HERA_LOOK_KEEP = 0.2      # Pandora's Hera's Curiosity: its AFTER look at the rival's hand, in keep value (`hera_keep`)
 RESCUE_SHARE = 0.9        # share of the cost of dying a card that brings the hero back (All Part of the Show) takes away
 RESCUE_KEEP_URGENT = 4.0  # a card that brings the hero back is kept this much more at full urgency (low health or a rival blow that could finish him)
 RESCUE_REVIVE_HP = 4      # health the hero comes back with: urgency is full at this health
@@ -300,7 +303,7 @@ def situational_keep(game: Game, me: int, card, hand, spending_on_finisher: bool
     """What the position adds to `keep_value`: a card that brings the hero back (All Part of the Show) is worth more the closer he is
     to dying; Sleight Of Hand and the Magician serve the finisher (kept while one is in the hand, less while one is still to come;
     `spending_on_finisher`: the card is being spent as a boost of that very finisher, so the plan costs nothing)."""
-    extra = 0.0
+    extra = hera_keep(game, me, card)
     if defers_defeat(card):
         extra += RESCUE_KEEP_URGENT * rescue_urgency(game, me)
     if card.title in SETUP_CARDS and not spending_on_finisher:
@@ -310,11 +313,20 @@ def situational_keep(game: Game, me: int, card, hand, spending_on_finisher: bool
     return extra
 
 
+def hera_keep(game: Game, me: int, card) -> float:
+    """What Pandora's Hera's Curiosity is worth in her hand beyond its printed 3 (`keep_value`): the Miseries it will add to its value
+    (`ai_pandora_cards.hera_miseries`) and its look at the rival's hand. 0 for any other card or hero."""
+    if not ai_pandora_cards.holds_hera(game, me, card):
+        return 0.0
+    return KEEP_PER_POINT * ai_pandora_cards.hera_miseries(game, me) + HERA_LOOK_KEEP
+
+
 def held_for_plan(game: Game, me: int, card, hand) -> bool:
     """The card serves the finisher (Sleight Of Hand, the Magician) and a Big Reveal may still come, or it is Bloody Mary's Speak Three
-    Times waiting for her third action: the bot does not play it as a scheme or spend it as a Maneuver boost (a hard gate: the weights lost to
-    the position value and the two-action planner)."""
-    return (card.title in SETUP_CARDS and finisher_plan(game, me, card, hand) is not None) or ai_mary.holds_for_third(game, me, card)
+    Times waiting for her third action, or Pandora's Hera's Curiosity (Ivan 29/11/2026: never a boost, `ai_pandora_cards`): the bot does not
+    play it as a scheme or spend it as a Maneuver boost (a hard gate: the weights lost to the position value and the two-action planner)."""
+    return ((card.title in SETUP_CARDS and finisher_plan(game, me, card, hand) is not None) or ai_mary.holds_for_third(game, me, card)
+            or ai_pandora_cards.holds_hera(game, me, card))
 
 
 def finisher_plan(game: Game, me: int, card, hand) -> str | None:
@@ -447,7 +459,8 @@ def kept_hand_value(game, player: int) -> float:
     """What the hand of `player` is worth: the keep value of the cards that survive the hand limit (`hand_room`), which
     discards the worst ones. A card drawn past the limit is worth only the worse card it pushes out."""
     hand = game.players[player].hand
-    return sum(sorted((keep_value(c, hand) for c in hand), reverse=True)[:hand_room(game, player)]) + ai_mary.kept_cards_bonus(game, player)
+    return (sum(sorted((keep_value(c, hand) + hera_keep(game, player, c) for c in hand), reverse=True)[:hand_room(game, player)])
+            + ai_mary.kept_cards_bonus(game, player))
 
 
 def exhaustion_owed(shortfall: float) -> float:
@@ -734,11 +747,16 @@ def declined_draws(card) -> int:
     return sum(op["amount"] for op in walk_ops(ops or []) if op["op"] == "draw" and isinstance(op.get("amount"), int))
 
 
-def free_boosts(game: Game, me: int, card, hand) -> list:
+def free_boosts(game: Game, me: int, card, hand, ctx=None) -> list:
     """The cards the hand would spend to BOOST `card` with by its own text (`may_boost`, `max_boosts`): the biggest boosts,
-    best BOOSTED WITH first on a tie. Empty when the card has no free BOOST or nothing in the hand can be spent."""
+    best BOOSTED WITH first on a tie. Empty when the card has no free BOOST or nothing in the hand can be spent. Pandora's Hera's Curiosity
+    (R1, `ai_pandora_cards`) is in it only for a blow `ctx` (`target`, `atk_value`, `def_value`: the card's value before any boost) that she
+    survives with Hera alone (`hera_may_boost`, what `choose_combat_boost` then spends); without `ctx`, never."""
     limit = boost_limit(card)
     spare = [x for x in hand if x is not card and bot_may_spend(x)]
+    if any(ai_pandora_cards.holds_hera(game, me, x) for x in spare) and not (
+            ctx is not None and limit and ai_pandora_cards.hera_may_boost(game, me, ctx, spare, bot_may_spend)):
+        spare = [x for x in spare if not ai_pandora_cards.holds_hera(game, me, x)]
     return sorted(spare, key=lambda x: (-x.boost, -boost_effect_value(game, me, x), x.card_id))[:limit]
 
 
@@ -1257,6 +1275,8 @@ class MedusaAI(Controller):
                 continue
             if held_for_plan(game, self.me, c, game.players[self.me].hand):
                 continue      # a boost of the finisher (the Magician) is not played as a scheme while a Big Reveal may still come (Iván: almost never)
+            if ai_pandora_cards.zeus_waits(game, self.me, c):
+                continue      # Pandora's Zeus's Mischief: two Miseries revealed and room for the cards it draws first (Ivan 29/11/2026)
             seen.add(c.title)
             if c.title == "A Momentary Glance":
                 for t in game.foes(self.me):
@@ -1491,7 +1511,7 @@ class MedusaAI(Controller):
         over = len(p.hand) + game.phantom_draws - game.fx.hand_limit(self.me, game.hand_cap(self.me))
         cost = 0.0
         if over > 0:
-            pool = sorted([keep_value(c, p.hand) for c in p.hand] + [self.avg_unseen_keep(game)] * game.phantom_draws)
+            pool = sorted([keep_value(c, p.hand) + hera_keep(game, self.me, c) for c in p.hand] + [self.avg_unseen_keep(game)] * game.phantom_draws)
             cost = sum(pool[:over])
         return -cost - self.deck_cost(game, model or Model(game, self.me))
 
@@ -1858,7 +1878,9 @@ class MedusaAI(Controller):
 
     def choose_combat_boost(self, game: Game, ctx):
         """The card to BOOST with, or None. Attacking: the damage the boost adds, by the target's weight. Defending
-        (Out Of Time, D1): the damage it spares the bot's own fighter, and its life when the hit would kill it."""
+        (Out Of Time, D1): the damage it spares the bot's own fighter, and its life when the hit would kill it. Pandora's Hera's Curiosity
+        only when it alone saves her life (R1, `ai_pandora_cards.hera_may_boost`: a hard gate). This is also the free BOOST
+        of a `may_boost` card (Offering to the Gods): `combat_flow._free_boost` asks it through `legacy_chooser`."""
         hand = game.players[self.me].hand
         t = ctx.target
         now = game.combat_damage_taken(t, max(0, ctx.atk_value - ctx.def_value))
@@ -1866,6 +1888,8 @@ class MedusaAI(Controller):
         defending = t.owner == self.me
         best, best_gain = None, 0.0
         for c in filter(bot_may_spend, hand):
+            if ai_pandora_cards.holds_hera(game, self.me, c) and not ai_pandora_cards.hera_may_boost(game, self.me, ctx, hand, bot_may_spend):
+                continue
             if defending:
                 net = game.combat_damage_taken(t, max(0, ctx.atk_value - ctx.def_value - c.boost))
                 gain = (W_MEDUSA_HP if t.hero else HARPY_VALUE) * (min(now, t.hp) - min(net, t.hp))
@@ -2050,7 +2074,20 @@ class MedusaAI(Controller):
         if c is not None and c.title == DAUGHTER and attacker is not None and target.pos is not None and attacker.pos in game.board.adj[target.pos]:
             dv = 6                                 # Misty Knight (she defends with it) is next to the attacker
         boosts = free_boosts(game, self.me, c, game.players[self.me].hand) if c is not None else []
+        unboosted = dv
         dv += BOOST_RELIANCE * sum(x.boost for x in boosts)
+        # Pandora's Hera's Curiosity is the free BOOST against a blow she survives only with it (R1): per attack value, and whole, because
+        # `choose_combat_boost` then spends it for certain (a hard gate, not a guess about her hand: BOOST_RELIANCE would count her dead anyway)
+        rescue = (c is not None and boost_limit(c) > 0 and target.hero and target.owner == self.me
+                  and any(ai_pandora_cards.holds_hera(game, self.me, x) for x in game.players[self.me].hand))
+        rescued: dict = {}
+
+        def rescue_dv(av: int) -> float:
+            if av not in rescued:
+                spent = free_boosts(game, self.me, c, game.players[self.me].hand, SimpleNamespace(target=target, atk_value=av, def_value=unboosted))
+                rescued[av] = (unboosted + sum(x.boost for x in spent)
+                               if any(ai_pandora_cards.holds_hera(game, self.me, x) for x in spent) else dv)
+            return rescued[av]
         # Bloody Mary's Mirror Image copies the PRINTED value of the attack it meets: only what the attacker adds to it (a bonus) gets through
         mirror_bonus = (game.attack_bonus(attacker, target) if attacker is not None else 0) if c is not None and ai_mary.is_mirror(game, target.owner, c) else None
 
@@ -2058,6 +2095,8 @@ class MedusaAI(Controller):
             exp = p_dead = p_hit = p_block = 0.0
             for p, av in dist:
                 value = dv if mirror_bonus is None else (av or 0) - mirror_bonus
+                if rescue and mirror_bonus is None and victim is target and av is not None:
+                    value = rescue_dv(av)
                 net = game.combat_damage_taken(victim, max(0, (av or 0) - value)) if av is not None else 0
                 if c is not None and c.title == DEEDS and victim is target:
                     net = min(net, DEEDS_CAP)          # Tomoe Gozen takes at most 2 combat damage this combat
