@@ -12,8 +12,6 @@ from .tts.hero_table import HeroTable
 
 SINGLE_ROLES = ("deck", "character_card", "dial")
 SETTLE_LIFT = 0.2       # laid this much above the height a slot rests at: TTS drops it the rest of the way
-PIECE_CLEARANCE = 1.0   # a miniature whose slot is closer than this to another object's slot is dropped from PIECE_NEAR_LIFT, not SETTLE_LIFT
-PIECE_NEAR_LIFT = 0.05
 LIST_ROLES = ("sidekick_dials", "counter_dials", "tokens", "pieces")
 
 

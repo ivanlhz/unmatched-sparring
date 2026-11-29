@@ -1,15 +1,14 @@
 """Live 29/11/2026 (TS_AutoSave): Pandora's miniature (8603fa, saved standing at 0 210 0) was found lying on the board at (0, 2.6, 270) after the bot
 set her on the table. The bot stands up a hero miniature it sets down, decided from the TABLE DATA (a life dial and no `faces`), never from the
 object's type (live `o.type` is the category, "Figurine", not the save's "Custom_Assetbundle") and never for a piece whose Z rotation IS its life
-(Yennenga's Archers, Custom_Model, faces {2: 0, 1: 180}) or a token. Real Lua through lupa, with the live type; FakeTTS rigs for the Python side."""
+(Yennenga's Archers, Custom_Model, faces {2: 0, 1: 180}) or a piece with no life dial (Pandora's Kakodaemons). A sidekick token that HAS a dial
+(Jackalope, Patroclus, Wong...) has no faces and is stood face up like a miniature. Real Lua through lupa, with the live type; FakeTTS rigs for the Python side."""
 from __future__ import annotations
 
-import json
-from pathlib import Path
+import dataclasses
 
 import pytest
 
-from sparring import table_layout, table_reset
 from sparring.tts import lua
 from sparring.tts.hero_table import load_hero_table
 from test_e2_human_cards import rig, with_rig  # noqa: F401
@@ -108,20 +107,21 @@ def test_the_bots_move_of_a_miniature_goes_out_asking_it_to_stand(rig, monkeypat
     assert by_guid[cfg.session_config().pieces["kakodaemon1"]] is False
 
 
-# ---------- Prepare: a miniature that lands beside a token is dropped lower ----------
-def lifts(slug, side):
-    config = json.loads((Path(__file__).resolve().parents[1] / "config" / "table.json").read_text(encoding="utf-8"))
-    found = table_layout.plan(config, side, load_hero_table(slug)).placements
-    return {p.guids[0]: lift for p, lift in zip(found, table_reset._landing_lifts(found))}
+@with_rig("bigfoot", "hellboy")
+def test_a_sidekick_token_with_a_life_dial_is_stood_face_up_like_a_miniature(rig):  # noqa: F811
+    session, table, game, fake, cfg = rig
+    spec = load_hero_table("bigfoot").fighters["jackalope"]
+    assert spec.dial is not None and spec.faces is None
+    assert session._stands("jackalope")
 
 
-@pytest.mark.parametrize("side", ["bot", "human"])
-def test_pandoras_miniature_beside_a_kakodaemon_is_dropped_lower(side):
-    got = lifts("pandora", side)
-    assert got["8603fa"] == table_layout.PIECE_NEAR_LIFT < table_layout.SETTLE_LIFT
-
-
-@pytest.mark.parametrize("slug", ["medusa", "hellboy", "blackbeard"])
-def test_a_miniature_with_room_around_it_keeps_the_usual_drop(slug):
-    for side in ("bot", "human"):
-        assert set(lifts(slug, side).values()) == {table_layout.SETTLE_LIFT}
+@with_rig("yennenga", "hellboy")
+def test_a_piece_with_a_dial_and_faces_is_not_stood_up(rig, monkeypatch):  # noqa: F811
+    """No fighter has both today; the `faces` clause is what keeps a future one from being turned back to its first life."""
+    session, table, game, fake, cfg = rig
+    real = load_hero_table("yennenga")
+    archer = dataclasses.replace(real.fighters["archer1"], dial="d1a1", dial_max=2)
+    assert archer.faces is not None and archer.dial is not None
+    synthetic = dataclasses.replace(real, fighters={**real.fighters, "archer1": archer})
+    monkeypatch.setattr("sparring.session.load_hero_table", lambda slug: synthetic if slug == "yennenga" else load_hero_table(slug))
+    assert not session._stands("archer1")
