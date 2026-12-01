@@ -247,6 +247,7 @@ class Game:
         self.turn = first
         self.turn_no = 1
         self.actions_left = 2
+        self.kite_floor: int | None = None          # Pandora's R4 (`ai_pandora_cards`): the slack she had right after the Forged she played this turn; None before it and on every other turn
         self.free_attacks: list[str | None] = []   # of those actions, the ones only an attack can spend (Wyatt Earp): the fid they must attack, None = anyone
         self.attack_grants = 0                     # how many free actions to attack were ever granted (the session tells a new grant from a repeated End action)
         self.winner: int | None = None
@@ -321,6 +322,7 @@ class Game:
                      for p in self.players]
         g.turn, g.turn_no, g.actions_left, g.winner = self.turn, self.turn_no, self.actions_left, self.winner
         g.free_attacks, g.attack_grants = list(self.free_attacks), self.attack_grants
+        g.kite_floor = self.kite_floor
         g.bot_player = self.bot_player
         g.effect_shield = dict(self.effect_shield)
         g.hazard_taken, g.hazard_hits = set(self.hazard_taken), []
@@ -746,6 +748,7 @@ class Game:
         leaves out the start-of-turn triggers: the first turn of a session game, whose table is not set yet (the
         session fires them with `start_first_turn` once the game really begins)."""
         self.actions_left = 2
+        self.kite_floor = None
         self.free_attacks.clear()
         self.hazard_taken.clear()
         self.placing.clear()

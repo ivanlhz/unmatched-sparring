@@ -156,7 +156,7 @@ def test_clean_table_script_destroys_nothing_on_the_official_table_as_it_loads()
     world.append("for _, o in ipairs(getObjects()) do if o.type == 'Board' then "
                  "o.getCustomObject = function() return {image = 'https://x.test/ugc/AB/98097621768AC24FF097E6997A46CF69EE91FE46/'} end end end")
     got = run_real_lua(player_setup.clear_script(raw_config()), "\n".join(world))
-    assert got == {"cards": 0, "boards": 0, "bags": 0, "objects": 0, "mixed": []}, got
+    assert got == {"cards": 0, "boards": 0, "bags": 0, "objects": 0, "zones": 0, "mixed": []}, got
 
 
 # ---------- the audit ----------

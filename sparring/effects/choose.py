@@ -12,6 +12,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from .. import ai_pandora_cards
 from ..combat_flow import Await, PendingChoice
 from ..i18n import t
 from ..state import RuleError
@@ -165,6 +166,9 @@ class ControllerChooser:
         # Ivan, 20/11: a card only a fallen fighter could play (Batter up! with Casey Jones defeated) is worth its boost alone
         worth = lambda c: card_worth(c) if can_use(game, of, c) else 0.5 * c.boost
         key = (lambda i: (-worth(seen[i]), i)) if game.players[req.player].hero.fid != "mary" else (lambda i: (-seen[i].boost, -worth(seen[i]), i))
+        if game.players[req.player].hero.fid == "elektra":       # Mesmerize: her combo strips the rival's best defenses (Ivan 26/11/2026)
+            from ..ai_elektra import discard_key
+            key = lambda i: (*discard_key(game, req.player, seen[i]), -worth(seen[i]), i)
         ranked = sorted((i for i in req.options if i in seen), key=key)      # Bloody Mary's Stolen Memories names the highest BOOST (Ivan 2026-11-20), ties by worth
         picked = ranked[:max(req.min, min(req.max, len(ranked)))]
         blind = [i for i in req.options if i not in picked]
@@ -193,6 +197,7 @@ class TableChooser:
 
 MAX_BOOST = 3             # the highest BOOST value a deck card carries: a blind boost may add this much
 PACT_SAFE_HP = 8          # a rollout pays DARK PACT only while the hero keeps at least this many hit points
+KITE = "kite"             # Pandora's Forged by Hephaestus where R4 plays it (`ai_pandora_cards.kite_pays`): the placement that keeps her farthest from the rival; else greedy
 SCHEME_VARIANTS = ("greedy", "safe")    # the two lines the search tries for a scheme that asks something (D2)
 HIT_OPS = ("damage", "set_hp")
 RELOCATE_OPS = ("move", "place", "swap", "revive", "summon")
@@ -210,7 +215,7 @@ class SyntheticChooser:
     determinized, so a rival hand it ranks is the sampled one, never the real one."""
 
     def __init__(self, rng: random.Random | None = None, policy: str = "first"):
-        if policy not in ("first", "random", *SCHEME_VARIANTS):
+        if policy not in ("first", "random", KITE, *SCHEME_VARIANTS):
             raise ValueError(f"unknown policy {policy!r}")
         self.rng, self.policy = rng or random.Random(0), policy
 
@@ -227,7 +232,7 @@ class SyntheticChooser:
 
     @property
     def greedy(self) -> bool:
-        return self.policy == "greedy"
+        return self.policy in ("greedy", KITE)
 
     def _optional(self, game, req: ChoiceRequest) -> list:
         if "rival_value" in req.extra:               # Sherlock's Deduce Strategy: the rival's value drops to its BOOST, or it does not
@@ -327,6 +332,8 @@ class SyntheticChooser:
         hero = game.hero(me)
         if not foes:
             return None
+        if self.policy == KITE and f.owner == me and f.hero and req.extra.get("op") == "place":
+            return [ai_pandora_cards.kite_space(game, me, options)]
         if f.owner == me:
             near = lambda s: min(board.distance(s, e.pos) for e in foes)
             strikes_from = lambda s: any(board.can_reach_target(s, e.pos, f.ranged, f.reach) for e in foes)

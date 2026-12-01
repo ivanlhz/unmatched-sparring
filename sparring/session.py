@@ -31,7 +31,7 @@ from .ai_medusa import GAZE, MedusaAI, play_signature
 from .cards import Card, can_be_boost
 from .controller import Controller
 from .combat_flow import CombatFlow, PendingChoice, Phase, legacy_chooser
-from .effects import events, narrate, ongoing
+from .effects import events, narrate, ongoing, plugins_blackbeard
 from .effects import table as fx_table
 from .effects.choose import ControllerChooser
 from .effects.run import EffectRun
@@ -67,6 +67,7 @@ from .effects.ops_core import random_discard_alert
 from .effects.modifiers import boost_limit, grants_boost, has_boost_effect
 from .state import ANUNG, DETECTIVE, EXHAUST_DAMAGE, Fighter, Game, RuleError
 from .box_layout import SeatGeo
+from .treasury_layout import TreasurySpec
 from .table_prep import DISCARD_ZONE_KEYS, ZONE_KEYS, ZoneSpawn
 from .tts import lua, ui
 from .tts.hero_table import HeroTableError, load_hero_table
@@ -185,6 +186,8 @@ class SessionConfig:
     box_zone: str | None = None                                  # Scripting zone of that deck, made at start-up around where it lies (adopted and saved like the discard zones): the deck is found ONLY inside it
     human_box_zone: str | None = None                            # the human Pandora's Box zone
     human_reveal_zone: str | None = None                         # the zone around the pile where the Miseries they reveal lie: the bot lays them there and reads them
+    treasury: TreasurySpec | None = None                         # where Blackbeard's chest, its zone and his loose doubloons go, on the side that plays him (treasury_layout.py)
+    treasury_zone: str | None = None                             # Scripting zone under that chest, made at start-up (adopted and saved like the Box's): the doubloons inside it are the Treasury's
     bot_seat_geo: SeatGeo = SeatGeo(1, 90.0)                     # which way each seat faces and what lies around its deck: where Pandora's pile of revealed Miseries goes (box_layout.py)
     human_seat_geo: SeatGeo = SeatGeo(-1, 270.0)
     token_spot: tuple[float, float, float] | None = None         # where the bot lays its active ability tokens (Abe); default: beside its deck
@@ -413,6 +416,8 @@ class Session:
         self.wildfire_scene: dict | None = None  # what the bot's Wildfire did at the turn change, shown at its first write
         self.said_returns: set[int] = set()      # cards whose return to the bot's hand the Wildfire scene already announced
         self.limit_waived = False
+        self.wildfire_owed: set[int] = set()     # burning cards a forced discard left on the pile this turn: Wildfire returns them to the hand when he picks them up
+        self.pickup_told = False                 # End action already asked him to take them back before the hand-limit check
         self.only_attack_warned: int | None = None       # `Game.attack_grants` when End action warned that only attack-only actions are left; any action of the human clears it
         self.flush_failures = 0                  # consecutive table failures (SessionError) while settling the debt
         self.state_path: Path | None = None      # if set, saved after every start/resume/handle
@@ -578,6 +583,7 @@ class Session:
         gadget_token.track(self)
         session_rosie.track(self, announce=True)
         session_archers.track(self, announce=True)
+        session_blackbeard.forget(self)           # a restart: the game's own count is laid, whatever the last one left on the chest
         session_blackbeard.track(self, announce=True)
         session_little_red.start(self)
 
@@ -1128,6 +1134,7 @@ class Session:
         self._take_snapshot(payload.pop("snapshot", None))
         self.messages = []
         self._destiny_tried = False
+        session_blackbeard.sync(self)             # the doubloons in the Treasury zone: the table wins before the engine counts on them
         with self._timed(t("timing.button", name=event.value)):
             return self._handle(event, payload)
 
@@ -1338,6 +1345,15 @@ class Session:
         self.say(t("sess.choice_hint", prompt=choices.prompt_text(self.game, req), options=choices.options_text(self.game, req),
                    hint=choices.card_text_hint(self.game, req)), ChatKind.YOUR_TURN)
 
+    @staticmethod
+    def _untold_applied(res, told: dict | None) -> list[str]:
+        """The bot's card lines the chat has not said yet: those added since the stop at the human's choice, and those REWRITTEN since (a moment
+        that said "no effect" and then, after the human's answer, did something: Give No Quarter's ransom paid), which the count alone misses."""
+        if not told:
+            return list(res.applied)
+        said = told.get("applied_lines", res.applied[:told["applied"]])
+        return res.applied[told["applied"]:] + [e for e in res.applied[:told["applied"]] if e not in said]
+
     def _effect_finished(self) -> None:
         self.choice_ui = choices.ChoiceUI()
         self.say(t("sess.effect_done"), ChatKind.NEUTRAL)
@@ -1424,9 +1440,12 @@ class Session:
                 self._combat_step_done(self.pending)
             return
         asked = run.awaiting
+        alive = self._alive_map()
         ok = self._guarded(lambda: self._answer_run(run, value))
         hidden.close_row(self, value, ok)
         peek.answered(self, asked, value, ok)     # the card of the row goes back on top or to the bottom of the bot's deck
+        if ok:
+            self._table_follows_answer(run, alive)
         if ok and run.done:
             if kind == "effect":
                 self.free_effect = None
@@ -1434,6 +1453,18 @@ class Session:
                 self.game.fx.parked.remove(run)
             self._effect_finished()
             self._effect_done(run)
+
+    def _table_follows_answer(self, run: EffectRun, alive_before: dict[str, bool]) -> None:
+        """What the answer just did to the fighters reaches the table at once, even when the run stops again at its next question (live
+        26/11/2026, Pandora's Box: PAIN hurt Elektra and defeated a Hand in the engine, but the dials and the miniature waited for the
+        end of the Box, so the table showed no damage while "reveal another?" was open and the human took it off by hand a second time).
+        A bot's fighter the step defeated is set aside by the bot like any other casualty; the human's own are theirs, said as before."""
+        for fid, was in alive_before.items():
+            f = self.game.fighters[fid]
+            if was and not f.alive and f.owner == self.bot:
+                self._announce_fall(f)
+        if not run.done:                          # a finished run writes them itself (`_effect_finished`)
+            self._write_dials(post=True)
 
     def _effect_done(self, run: EffectRun) -> None:
         """A run that stopped at a decision of the human is now done. A scheme (parked by `ongoing.resolve_scheme`)
@@ -1469,6 +1500,9 @@ class Session:
             card = next(c for c in self.game.players[player].full_set if c.card_id == scheme["card_id"])
             ongoing.finish_scheme(self.game, player, card)
             if player == self.bot:
+                paid = plugins_blackbeard.ransom_lines(self.game, run)       # the ransoms the human paid at the panel: which line each coin cancelled
+                if paid:
+                    self.say(t("combat.applied", text=f"{card.title}: " + "; ".join(paid)), ChatKind.WARNING)
                 self._mark_dirty()                # the card reaches the discard pile
             else:
                 human_effects.finish(self, run)
@@ -1712,7 +1746,7 @@ class Session:
             for slot, f in enumerate(sorted(fresh.own(owner, alive_only=False), key=lambda f: f.fid)):
                 info = pieces.get(f.fid) or {}
                 guid = info["guid"] if info.get("found") else self._guids(f.fid)[0]
-                self._w(lua.place_piece(guid, *fallen_slot(spot, mine, slot)), "pieces")
+                self._w(lua.place_piece(guid, *fallen_slot(spot, mine, slot), upright=self._stands(f.fid)), "pieces")
         want = {guid: fresh.fighters[fid].max_hp for fid, guid in self._live_dials().items()}
         want = {g: int(v) for g, v in want.items()}
         if c.destiny_dial:
@@ -2964,6 +2998,17 @@ class Session:
             return []
         return [o for o in self.game.own(f.owner, alive_only=False) if o.fid != f.fid and o.name == f.name and not o.hero]
 
+    def _stands(self, fid: str) -> bool:
+        """The miniature of `fid` must stand on its base: the table data gives it a life dial and no `faces` (a piece whose Z rotation IS its
+        life, Yennenga's Archers, or a token without a dial, Pandora's Kakodaemons, is never turned by the bot; a sidekick token WITH a dial
+        and no faces, Jackalope, Patroclus, Wong, is laid face up like a miniature)."""
+        f = self.game.fighters.get(fid)
+        try:
+            spec = None if f is None else load_hero_table(self.game.hero_def(f.owner).slug).fighters.get(fid)
+        except HeroTableError:
+            return False
+        return spec is not None and spec.faces is None and spec.dial is not None
+
     def _no_dial_token(self, f: Fighter) -> bool:
         """The table data gives `f` no life dial (its life is the face of the piece): the token is the same as its namesakes'."""
         try:
@@ -3028,7 +3073,7 @@ class Session:
                 self._announce_fall(f)
             c["alive_before"][fid] = f.alive
         c["told"] = {"ids": [card.card_id for card in bot.discard[c["bot_seen"]:]] + [card.card_id for card, _ in pending],
-                     "applied": len(res.applied), "notes": len(res.bot_notes)}
+                     "applied": len(res.applied), "applied_lines": list(res.applied), "notes": len(res.bot_notes)}
         if p.kind == "bot_attacks" or self._bot_answer_moves(c, reasons):
             self._announce_before(first)
         return self._write_dials(defer=True)
@@ -3081,7 +3126,7 @@ class Session:
         released = p.bot_card.card_id if p.second is not None and p.kind == "bot_attacks" and p.bot_card is not None else None   # held since the first combat: it leaves now
         self._say_discards(self._held_discard_item(released) if released is not None else "",
                            self._discard_list(c["bot_seen"], reasons, t("cause.effect"), told=set(told["ids"] if told else ()) | keeps | {released}))
-        for e in res.applied[told["applied"] if told else 0:]:
+        for e in self._untold_applied(res, told):
             self.say(t("combat.applied", text=e), ChatKind.WARNING)
         for e in res.bot_notes[told["notes"] if told else 0:]:
             self.say(e, ChatKind.WARNING)
@@ -3474,6 +3519,9 @@ class Session:
         if self.pending_discard is not None and not self._discard_done():
             return
         owed_cause = (self.pending_discard or {}).get("draw_cause")
+        d = self.pending_discard
+        if d is not None and d["kind"] != "limit" and d.get("baseline") is not None and self._human_wildfire():
+            self.wildfire_owed |= {c.card_id for c in self.game.players[self.human].discard[d["baseline"]:] if "burning" in c.tags}
         self.pending_discard = None
         self._deal_owed_draws(owed_cause)         # the draws that came after the discard are dealt now
         walks_open &= set(self.game.hand_moves)   # only walks open before this press: a plan resolved now grants its own, untouched
@@ -3730,7 +3778,7 @@ class Session:
             st.discard.append(c)
             landed.append(c)
             self.game.card_left_hand(self.human, c)     # if the bot had seen it in your hand, it stops counting on it
-        session_little_red.landed(self, landed)         # Little Red: which of them is on top is not known (the basket asks when it matters)
+        session_little_red.landed(self, landed)         # Little Red: the Basket says which of them is on top (or the human is asked)
 
     def _human_wildfire(self) -> bool:
         """Liz (Wildfire): every burning card the human discards from their hand returns to it, so a forced discard
@@ -3803,6 +3851,15 @@ class Session:
             self.say(t("turn.look_first"), ChatKind.YOUR_TURN)
             return
         hand = g.players[self.human].hand
+        st = g.players[self.human]
+        # Wildfire: a burning card discarded by an effect is still on the pile at this press and comes back to the hand
+        # when he takes it; the hand limit is judged with it counted, or he ends the turn holding more than the limit.
+        coming = [c for c in st.discard if c.card_id in self.wildfire_owed]
+        if coming and not self.pickup_told and len(hand) + len(coming) > g.hand_cap(self.human):
+            self.pickup_told = True
+            self.say(t("discard.wildfire_pickup", cards=", ".join(c.title for c in coming)), ChatKind.YOUR_TURN)
+            return
+        self.wildfire_owed, self.pickup_told = set(), False
         excess = len(hand) - self.game.hand_cap(self.human)
         if excess > 0 and self.limit_waived:      # the human annulled the discard: the engine does not demand it again
             self._trim_virtual_hand(self.game.hand_cap(self.human))
@@ -4416,7 +4473,8 @@ class Session:
                 self._adopt_deck(side, now)
 
     def _live_zones(self) -> dict[str, str]:
-        """Zones whose GUID is no longer the configured one (the bot created them, TTS gave them another), Pandora's Box zone included."""
+        """Zones whose GUID is no longer the configured one (the bot created them, TTS gave them another), Pandora's Box zones and Blackbeard's
+        Treasury zone included."""
         return {key: getattr(self.cfg, key) for key in ZONE_KEYS if key in self._zone_origin}
 
     @property
@@ -4441,7 +4499,7 @@ class Session:
         setattr(self.cfg, key, guid)
         self._snap_spec = None                              # the snapshot reads the zones by GUID
 
-    def prepare_table(self, resume: bool, saved_zones: dict[str, str] | None = None) -> None:
+    def prepare_table(self, resume: bool, saved_zones: dict[str, str] | None = None, treasury_zone: bool = True) -> None:
         """Makes the table usable before anything reads it: a discard zone the save lacks is created (a straight one) and
         one it has is straightened; on a fresh start, the objects of `remove_plan` that are on the table are destroyed (only
         those GUIDs; never on `resume`: the game is already laid out). One message to TTS, only if there is
@@ -4449,14 +4507,16 @@ class Session:
         What it did is said by the start / resume (`_startup_notes`). `saved_zones` = the `zones_live` of an earlier session
         file, for a fresh start (on resume they come from the loaded file). On resume a changed zone GUID is saved at once;
         a fresh start saves with the game's first step (a game not begun must not look resumable), and the position match
-        of the script adopts the zones an interrupted start left behind."""
+        of the script adopts the zones an interrupted start left behind. `treasury_zone=False` (Clean table) leaves Blackbeard's Treasury zone
+        unmade: the table is empty and the next game makes it if it has him."""
         c = self.cfg
         if saved_zones:
             self._saved_zones = self.read_saved_zones(saved_zones)
         protected = {*self.guids_in_use(), *self.guids_in_use(configured=True), *self._saved_zones.values()}
         remove = [] if resume else [(g, name) for g, name in c.remove_plan if g not in protected]
         if not c.zone_spawns and not remove:
-            return session_pandora.prepare_zone(self, resume)
+            session_pandora.prepare_zone(self, resume)
+            return session_blackbeard.prepare_zone(self, resume) if treasury_zone else None
         before = dict(self._saved_zones)
         zones = []
         for key, spawn in c.zone_spawns.items():
@@ -4491,6 +4551,8 @@ class Session:
         if resume and self._live_zones() != before:
             self._persist()                   # the loaded game is complete: only the zones changed
         session_pandora.prepare_zone(self, resume)
+        if treasury_zone:
+            session_blackbeard.prepare_zone(self, resume)
 
     def _say_startup_notes(self) -> None:
         for text, kind in self._startup_notes:
@@ -4578,6 +4640,7 @@ class Session:
             spots.append(tuple(c.human_deck_spot))
         if c.bot_ongoing_spot:                    # the bot's ONGOING scheme is discarded from there when it leaves play
             spots.append((c.bot_ongoing_spot[0], c.bot_ongoing_spot[2]))
+        spots += [(x, z) for x, _, z in session_little_red.basket_spots(self).values()]       # the card on Little Red's Basket is in her pile
         return lua.Scope((c.bot_seat, c.human_seat), (c.bot_discard_zone, c.human_discard_zone), tuple(spots),
                          max(2.0, c.reveal_radius))
 
@@ -4597,7 +4660,9 @@ class Session:
                 tuple(pieces), tuple(dials), human_deck=c.human_deck_guid,
                 bot_ongoing_spot=(c.bot_ongoing_spot[0], c.bot_ongoing_spot[2]) if c.bot_ongoing_spot else None,
                 human_ongoing_spot=tuple(c.human_ongoing_spot) if c.human_ongoing_spot else None,
-                bot_skip_zones=self._skip_zones("bot"), human_skip_zones=self._skip_zones("human"))
+                bot_skip_zones=self._skip_zones("bot"), human_skip_zones=self._skip_zones("human"),
+                **{f"{side}_basket": (session_little_red.basket_guid(self), spot[0], spot[2])
+                   for side, spot in session_little_red.basket_spots(self).items()})
         return self._snap_spec
 
     @staticmethod
@@ -4616,6 +4681,11 @@ class Session:
             return False
         if not num(snap["human_count"], 0, 300) or not num(snap.get("human_deck_qty", -1), -1, 300):
             return False
+        for side in ("bot", "human"):             # Little Red's Basket and what lies on it (only present for the side that plays her)
+            box = snap.get(f"{side}_basket")
+            if box is not None and not (isinstance(box, dict) and isinstance(box.get("found"), bool)
+                                        and isinstance(box.get("rows", []), list) and cards(box.get("rows", []))):
+                return False
         if "seq" in snap and not (isinstance(snap["seq"], int) and not isinstance(snap["seq"], bool)
                                   and 0 <= snap["seq"] < 10 ** 12):
             return False
@@ -4809,9 +4879,11 @@ class Session:
     def _rd_bot_discard(self) -> list[dict]:
         c = self.cfg
         if c.batch:
-            return session_little_red.strip(self, self._view("cards")["bot_discard"])
-        return session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.bot_discard_zone, [c.bot_deck_guid], [c.bot_deck_spot],
-                                                                                    c.deck_exclude_radius, self._skip_zones("bot"))) or [])
+            rows = session_little_red.strip(self, self._view("cards")["bot_discard"])
+        else:
+            rows = session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.bot_discard_zone, [c.bot_deck_guid], [c.bot_deck_spot],
+                                                                                        c.deck_exclude_radius, self._skip_zones("bot"))) or [])
+        return session_little_red.with_basket(self, "bot", rows)
 
     def _rd_human_discard(self) -> list[dict]:
         return self._rd_human_discard_raw() or []
@@ -4820,11 +4892,13 @@ class Session:
         """The human's pile as the table answered it: None when there was no reply (an empty pile answers [])."""
         c = self.cfg
         if c.batch:
-            return session_little_red.strip(self, self._view("cards")["human_discard"])
-        skip = [c.human_deck_guid] if c.human_deck_guid else []
-        spots = [c.human_deck_spot] if c.human_deck_spot else []
-        return session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.human_discard_zone, skip, spots, c.deck_exclude_radius,
-                                                                                    self._skip_zones("human"))))
+            rows = session_little_red.strip(self, self._view("cards")["human_discard"])
+        else:
+            skip = [c.human_deck_guid] if c.human_deck_guid else []
+            spots = [c.human_deck_spot] if c.human_deck_spot else []
+            rows = session_little_red.strip(self, self.client.call_lua(lua.read_discard(c.human_discard_zone, skip, spots, c.deck_exclude_radius,
+                                                                                        self._skip_zones("human"))))
+        return session_little_red.with_basket(self, "human", rows)
 
     def _rd_human_count(self, default: int) -> int:
         if self.cfg.batch:
@@ -5416,16 +5490,22 @@ class Session:
         new = [c.card_id for c in st.discard if c.card_id not in self.bot_discarded and c.card_id not in waiting]
         hand_now = self._table_hand_ids() if g.drawn[self.bot] else []
         discard_op, todo = None, []
+        # Little Red: the newest card of her pile lies ON her Basket (Ivan 2026-11-27); the one that lay there goes to its slot of the grid first
+        order = [c.card_id for c in st.discard]
+        physical = [i for i in order if i not in waiting]
+        basket = session_little_red.bot_plan(self, physical[-1] if physical else None)
         if new:
             self.bot_discarded.update(i for i in new if i in on_pile)
             todo = [i for i in new if i not in on_pile]
-            if todo:
-                order = [c.card_id for c in st.discard]
-                spots = [self._discard_slot(order.index(i)) for i in todo]
-                shown = next((i for i in todo if i in self.zoom_ids), None)
-                discard_op = self._w(lua.discard_cards(todo, spots, self.cfg.bot_discard_rot_y, identity=self._identity(),
-                                                  scope=self._scope(), id_range=self.cfg.bot_card_ids,
-                                                  zoom=self.zoom(), zoom_id=shown), "cards")
+        if basket is not None:
+            rows = {r["id"]: r["guid"] for r in self._rd_bot_discard() if isinstance(r, dict) and isinstance(r.get("guid"), str)}
+            session_little_red.bot_settle(self, basket, order, rows, on_pile, self._discard_slot)
+        if todo:
+            spots = [basket.lift_to if basket is not None and i == basket.top else self._discard_slot(order.index(i)) for i in todo]
+            shown = next((i for i in todo if i in self.zoom_ids), None)
+            discard_op = self._w(lua.discard_cards(todo, spots, self.cfg.bot_discard_rot_y, identity=self._identity(),
+                                                   scope=self._scope(), id_range=self.cfg.bot_card_ids,
+                                                   zoom=self.zoom(), zoom_id=shown), "cards")
         self.zoom_ids.clear()
 
         def check_discard() -> None:
@@ -5584,7 +5664,7 @@ class Session:
             if defer:
                 info = (pieces if pieces is not None else self._table_pieces()).get(fid) or {}
                 guids = [info["guid"]] if info.get("found") else self._guids(fid)
-                op = self._w(lua.place_piece(guids[0], *at), "pieces")
+                op = self._w(lua.place_piece(guids[0], *at, upright=self._stands(fid)), "pieces")
 
                 def check() -> None:
                     try:
@@ -5598,7 +5678,7 @@ class Session:
                 return check
             for guid in self._guids(fid):
                 try:
-                    res = self._w(lua.place_piece(guid, *at), "pieces").result or {}
+                    res = self._w(lua.place_piece(guid, *at, upright=self._stands(fid)), "pieces").result or {}
                 except TABLE_ERRORS:
                     break
                 if res.get("moved") and self._off_board(fid):
@@ -5756,12 +5836,12 @@ class Session:
         if self.cfg.batch:
             info = (pieces if pieces is not None else self._table_pieces()).get(fid) or {}
             order = [info["guid"]] if info.get("found") else guids
-        first = self._w(lua.move_piece(self.game.board, order[0], space), "pieces")
+        first = self._w(lua.move_piece(self.game.board, order[0], space, upright=self._stands(fid)), "pieces")
 
         def moved() -> bool:
             if (first.result or {}).get("moved"):
                 return True
-            return any((self._w(lua.move_piece(self.game.board, g, space), "pieces").result or {}).get("moved")
+            return any((self._w(lua.move_piece(self.game.board, g, space, upright=self._stands(fid)), "pieces").result or {}).get("moved")
                        for g in order[1:])
         return moved
 
@@ -6076,6 +6156,7 @@ class Session:
         in_play = self.game.fx.ongoing_card_id(self.human)     # your ONGOING scheme sits on the pile while in play
         on_pile = {c.card_id for c in st.discard}
         self._land_in_discard(ids - {in_play})
+        session_little_red.settle_human(self)           # Little Red: their top card on the Basket, the one that was there on the pile
         if self.pending_discard is not None and self.pending_discard["kind"] == "cards":
             # what the table read has just put on the pile while a count is owed: see `_rebase_discard_debt`. The cards
             # of the combat still open (the card played, a boost) go to the pile anyway: tidying them pays nothing.

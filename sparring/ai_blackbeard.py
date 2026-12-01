@@ -15,12 +15,12 @@ Three decisions the interpreter asks (`EffectAI._optional`, `EffectAI._amount`),
 """
 from __future__ import annotations
 
-from .ai_medusa import HARPY_VALUE, W_HERO, keep_value
+from .ai_medusa import W_HERO, keep_value
 
 COIN = 1.0                      # a doubloon out of the Treasury, in the units of hit points the evaluation uses
 PAY_MARGIN = 0.25               # a ransom is paid only when the line costs the bot this much more than the doubloons
 ACTION_BONUS = 1.4              # an action for Blackbeard (Give No Quarter, Scourge of the Seven Seas)
-SEA_DOG_BACK = HARPY_VALUE + 0.9        # a defeated Sea Dog that returns: a body and its hit point
+SEA_DOG_BACK = 1.3               # a defeated Sea Dog that returns (1 hit point): below the action, above the price of a coin (Ivan 29/11/2026: heal > action > Sea Dog)
 SEA_DOG_MOVE = 0.4              # nobody defeated: a Sea Dog only repositions
 USEFUL_ACTIONS = 1              # the action is bought only when the hand can play this many attacks or schemes
 
@@ -54,9 +54,18 @@ def effect_cost(ai, game, me: int, effect: dict) -> float:
 
 
 def ransom_pays(ai, game, req) -> bool:
-    """Pay `req.extra["ransom"]` doubloons from the Treasury to ignore the line `req.extra["effect"]`?"""
+    """Pay `req.extra["ransom"]` doubloons from the Treasury to ignore the line `req.extra["effect"]`?
+
+    A card with several ransom lines (Scourge of the Seven Seas: three) shares ONE Treasury, so the lines are chosen together: this one is paid
+    only if it is among the lines the Treasury can still buy, dearest first, of this one and the lines still to come (`req.extra["later"]`).
+    A later line that costs strictly more takes the coin first; an equal one does not (the earlier line is paid, the coin is not kept waiting).
+    Each line must also clear the price of its coins (`COIN`, `PAY_MARGIN`)."""
     me, n = req.player, req.extra["ransom"]
-    return effect_cost(ai, game, me, req.extra["effect"]) > COIN * n + PAY_MARGIN
+    mine = effect_cost(ai, game, me, req.extra["effect"])
+    if mine <= COIN * n + PAY_MARGIN:
+        return False
+    dearer = sum(1 for later in req.extra.get("later", ()) if later["ransom"] == n and effect_cost(ai, game, me, later["effect"]) > mine)
+    return dearer < req.extra["treasury"] // n
 
 
 def queens_amount(ai, game, req) -> int:

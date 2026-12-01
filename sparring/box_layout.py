@@ -58,8 +58,9 @@ def _slot(spec) -> tuple[float, float, float] | None:
         return None
 
 
-def seat_geo(raw: dict, side: str, pieces: int = 0) -> SeatGeo:
-    """The geometry of `side`'s seat. `pieces` is how many miniatures its hero lays on the layout's piece slots."""
+def seat_geo(raw: dict, side: str, pieces: int | list[tuple[float, float]] = 0) -> SeatGeo:
+    """The geometry of `side`'s seat. `pieces` is how many miniatures its hero lays on the layout's piece slots, or the (x, z) of the places its
+    pieces really get (a hero with measured places of its own: Blackbeard's Sea Dogs, Pandora's Kakodaemons)."""
     sign = _sign(raw, side)
     layout = (raw.get("layout") or {}).get(side) or {}
     deck = _slot(layout.get("deck") or {})
@@ -71,10 +72,9 @@ def seat_geo(raw: dict, side: str, pieces: int = 0) -> SeatGeo:
     dial = _slot(layout.get("dial") or {})
     if dial is not None:
         keep.append((dial[0], dial[1], DIAL_HALF, DIAL_HALF))
-    for spec in (layout.get("pieces") or [])[:pieces]:
-        piece = _slot(spec)
-        if piece is not None:
-            keep.append((piece[0], piece[1], PIECE_HALF, PIECE_HALF))
+    if isinstance(pieces, int):
+        pieces = [(p[0], p[1]) for p in (_slot(spec) for spec in (layout.get("pieces") or [])[:pieces]) if p is not None]
+    keep.extend((x, z, PIECE_HALF, PIECE_HALF) for x, z in pieces)
     return SeatGeo(sign, up, tuple(keep))
 
 
@@ -101,6 +101,24 @@ def _crowd(rect: Rect, obstacles: list[Rect], limits: tuple[float, float]) -> fl
     return sum(_overlap(rect, o) for o in obstacles) + off * 10
 
 
+crowd = _crowd            # how much of a rectangle lies over the obstacles or off the table: 0 is a free place (Blackbeard's row of doubloons asks too)
+
+
+def hand_and_discard_rects(raw: dict) -> list[Rect]:
+    """The two strips the hand zones lie in (from `hand_edge` outward) and both discard zones."""
+    edge = float(raw.get("hand_edge", HAND_EDGE))
+    out: list[Rect] = [(edge + 40, 0.0, 40.0, 80.0), (-edge - 40, 0.0, 40.0, 80.0)]
+    for side in ("bot", "human"):
+        rect = _discard_rect(raw, side)
+        if rect is not None:
+            out.append(rect)
+    return out
+
+
+def table_limits(raw: dict) -> tuple[float, float]:
+    return tuple(float(v) for v in raw.get("remove_table_limits") or TABLE_LIMITS)       # type: ignore[return-value]
+
+
 def _away(deck: tuple[float, float], zone: Rect | None, fallback: float) -> tuple[float, float]:
     """The unit step along x or z that leads from the nearest point of `zone` to the deck (`fallback` x if the deck lies inside it)."""
     if zone is None:
@@ -114,8 +132,9 @@ def _away(deck: tuple[float, float], zone: Rect | None, fallback: float) -> tupl
 
 
 def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] | None:
-    """(x, z, yaw) where the unpack lays `side`'s Misery deck, face down: to the LEFT of her own deck as she sees it from her seat (Ivan
-    26/11/2026), in the yaw of her deck.
+    """(x, z, yaw) where the unpack lays `side`'s Misery deck, face down. Iván laid the table by hand on 27/11/2026 and `{side}_box_place` of
+    config/table.json holds his numbers (the bot's measured, the human's their reflection from its own deck spot: x offset flips, z stays, yaw + 180);
+    without them: to the LEFT of her own deck as she sees it from her seat (Ivan 26/11/2026), in the yaw of her deck.
 
     Free means no hand zone, no discard zone, nothing of her layout and the table's edge in the way. If the left is not free it falls back to
     the other sides as before (first the side away from her discard zone, then the two others along the discard, then the discard's own) and
@@ -123,6 +142,9 @@ def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] 
     deck = raw.get(f"{side}_deck_spot")
     if not deck:
         return None
+    laid = raw.get(f"{side}_box_place")
+    if isinstance(laid, (list, tuple)) and len(laid) == 3:
+        return float(laid[0]), float(laid[1]), float(laid[2])                 # measured on the table by hand (Ivan 27/11/2026): it wins over the search below
     dx, dz = float(deck[0]), float(deck[1])
     discard = _discard_rect(raw, side)
     away = _away((dx, dz), discard, -float(geo.sign))
@@ -130,13 +152,8 @@ def box_place(raw: dict, side: str, geo: SeatGeo) -> tuple[float, float, float] 
     left = geo.left
     sides = [left, *(v for v in (away, outward, (-outward[0], -outward[1]), (-away[0], -away[1])) if v != left)]
     hx, hz = card_half(geo.up_yaw)
-    edge = float(raw.get("hand_edge", HAND_EDGE))
-    obstacles: list[Rect] = [(edge + 40, 0.0, 40.0, 80.0), (-edge - 40, 0.0, 40.0, 80.0), *geo.keep]
-    for other in ("bot", "human"):
-        rect = _discard_rect(raw, other)
-        if rect is not None:
-            obstacles.append(rect)
-    limits = tuple(float(v) for v in raw.get("remove_table_limits") or TABLE_LIMITS)
+    obstacles: list[Rect] = [*hand_and_discard_rects(raw), *geo.keep]
+    limits = table_limits(raw)
     best: tuple[float, tuple[float, float]] | None = None
     for ux, uz in sides:
         reach = abs(ux) * (hx + hx) + abs(uz) * (hz + hz) + lua.BOX_GAP

@@ -247,6 +247,38 @@ return JSON.encode(cardIds(objs))
 """)
 
 
+BASKET_NEAR = 1.3                    # how far from its resting spot a card still lies on Little Red's Basket
+BASKET_ROWS_LUA = """local function basketRows(guid, x, z, r)
+  local found, rows = false, {}
+  for _, o in ipairs(getObjects()) do
+    if (o.type == "Card" or o.type == "Deck") and not o.held_by_color then
+      local p = o.getPosition()
+      if (p.x - x) ^ 2 + (p.z - z) ^ 2 <= r ^ 2 then
+        if o.type == "Card" then
+          if o.getGUID() == guid then found = true
+          elseif o.getName() ~= "SparringZoom" then table.insert(rows, {id = o.getData().CardID, guid = o.getGUID()}) end
+        else
+          for _, c in ipairs(o.getData().ContainedObjects or {}) do
+            if c.GUID == guid then found = true else table.insert(rows, {id = c.CardID, guid = c.GUID}) end
+          end
+        end
+      end
+    end
+  end
+  return {found = found, rows = rows}
+end
+"""      # Little Red's Basket and what lies on it, loose or merged into a Deck: {found = the Basket itself is there, rows = the other cards}
+
+
+def _basket_snapshot_lua(spec) -> str:
+    """The lines of the snapshot that read the Basket of each side that plays Little Red (nothing for anybody else, so every other script is unchanged)."""
+    out = ""
+    for side, basket in (("bot", spec.bot_basket), ("human", spec.human_basket)):
+        if basket is not None:
+            out += f"snap.{side}_basket = basketRows({_guid(basket[0])}, {_f(basket[1])}, {_f(basket[2])}, {_f(BASKET_NEAR)})\n"
+    return out
+
+
 ZONE_LUA = """local function isZone(z)
   return z ~= nil and z.type == "Scripting"
 end
@@ -1435,13 +1467,26 @@ end
 """
 
 
+_STAND_UP_LUA = """local function tilted(a)
+  a = a % 360
+  return a > 1 and a < 359
+end
+local function standUp(o)          -- only asked for the pieces the table data says stand (never by `o.type`: live it is the category, "Figurine", not the save's name)
+  local r = o.getRotation()
+  if tilted(r.x) or tilted(r.z) then o.setRotation({x = 0, y = r.y, z = 0}) end
+end
+"""
+
+
 @_registered
-def place_piece(guid: str, x: float, y: float, z: float) -> str:
+def place_piece(guid: str, x: float, y: float, z: float, upright: bool = False) -> str:
     """Takes the piece with that GUID to some world coordinates (e.g. off the board, to the fallen zone);
-    `moved = false` if the GUID does not exist. By GUID only; coordinates are validated as numbers."""
+    `moved = false` if the GUID does not exist. By GUID only; coordinates are validated as numbers. `upright` (a hero miniature the table data
+    gives no `faces`: its Z is no information) stands it on its base first (X and Z to 0, the yaw kept)."""
     return f"""-- sparring:place_piece
-local obj = getObjectFromGUID({_guid(guid)})
+{_STAND_UP_LUA}local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
+{"standUp(obj)" if upright else ""}
 obj.setPositionSmooth(Vector({_f(x)}, {_f(y)}, {_f(z)}), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """
@@ -1916,7 +1961,7 @@ MAX_CLEAR_MAPS = 64
 
 @_registered
 def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_keys: list[str],
-                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = ()) -> str:
+                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = (), zones: tuple[str, ...] = ()) -> str:
     """Destroys what a previous game left of its heroes and its map, and nothing else ("Clean table" of the pre-game gate).
 
     `heroes` = (CardID range, identity, CardID of the character card[, CardIDs of the hero's other character cards: Elektra
@@ -1933,8 +1978,10 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
       - a Deck whose GUID is in `extras` (a hero's deck the bot never reads, Pandora's Miseries), whatever its cards: their
         CardIDs may collide with another hero's character card (Houdini's 17700 is the first Misery's);
       - a Card or Deck of the Misery images of `boxes` (identities, CardID % 100 below `MAX_BOX_SLOTS`: TTS renumbers the DeckID, so no
-        absolute CardID), whatever its GUID: the loose Miseries a game left on the table.
-    Answers `{cards, boards, bags, objects, mixed}` (counts; `mixed` = GUIDs of piles left alone)."""
+        absolute CardID), whatever its GUID: the loose Miseries a game left on the table;
+      - a Scripting zone whose NAME is one of `zones` (Blackbeard's Treasury zone, `lua_blackbeard.ZONE_NAME`: the bot made it and named
+        it; no other zone is ever touched).
+    Answers `{cards, boards, bags, objects, zones, mixed}` (counts; `mixed` = GUIDs of piles left alone)."""
     if not isinstance(heroes, (list, tuple)) or not 1 <= len(heroes) <= MAX_CLEAR_HEROES:
         raise ValueError(f"between 1 and {MAX_CLEAR_HEROES} heroes expected")
     if not isinstance(guids, (list, tuple)) or len(guids) > MAX_CLEAR_GUIDS or not isinstance(names, (list, tuple)) \
@@ -1947,6 +1994,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
     mine = "{" + ", ".join(f"[{_guid(g)}] = true" for g in guids) + "}"
     extra = "{" + ", ".join(f"[{_guid(g)}] = true" for g in extras) + "}"
     miseries = "{" + ", ".join(_identity(identity) for identity in boxes) + "}"
+    named_zones = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in zones) + "}"
     wanted = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in names) + "}"
     keys = "{" + ", ".join(lua_str(k.upper()) for k in map_keys) + "}"
     return f"""-- sparring:clear_setup
@@ -1954,6 +2002,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
 local MINE, NAMES, MAPS = {mine}, {wanted}, {keys}
 local EXTRA = {extra}
 local MISERIES = {miseries}
+local ZONES = {named_zones}
 local LIMIT_X, LIMIT_Z = {_f(limits[0])}, {_f(limits[1])}
 local function heroCard(c, fallback)
   local id = c.CardID
@@ -1992,12 +2041,15 @@ local function misery(c, fallback)
   end
   return true
 end
-local out = {{cards = 0, boards = 0, bags = 0, objects = 0, mixed = {{}}}}
+local out = {{cards = 0, boards = 0, bags = 0, objects = 0, zones = 0, mixed = {{}}}}
 local doomed = {{}}
 for _, o in ipairs(getObjects()) do
   local ty, p = o.type, o.getPosition()
   local inside = math.abs(p.x) <= LIMIT_X and math.abs(p.z) <= LIMIT_Z
-  if ty == "Deck" or ty == "Card" then
+  if ty == "Scripting" then
+    local ok, name = pcall(function() return o.getName() end)
+    if ok and ZONES[name] then table.insert(doomed, {{o, "zones"}}) end
+  elseif ty == "Deck" or ty == "Card" then
     local data = o.getData()
     local cards = (ty == "Card") and {{data}} or (data.ContainedObjects or {{}})
     local hero, other = 0, 0
@@ -2199,13 +2251,14 @@ return JSON.encode({{dialog = shown}})
 
 
 @_registered
-def move_piece(board: Board, guid: str, space: int, board_guid: str | None = None) -> str:
-    """Takes the piece with that GUID to a space; `moved = false` if the GUID does not exist."""
+def move_piece(board: Board, guid: str, space: int, board_guid: str | None = None, upright: bool = False) -> str:
+    """Takes the piece with that GUID to a space; `moved = false` if the GUID does not exist. `upright`: as in `place_piece`."""
     if space not in board.spaces:
         raise ValueError(f"unknown space {space}")
-    return "-- sparring:move_piece\n" + _board_prelude(board, board_guid) + f"""local target = spaceWorld({_i(space)})
+    return "-- sparring:move_piece\n" + _board_prelude(board, board_guid) + _STAND_UP_LUA + f"""local target = spaceWorld({_i(space)})
 local obj = getObjectFromGUID({_guid(guid)})
 if obj == nil then return JSON.encode({{moved = false}}) end
+{"standUp(obj)" if upright else ""}
 obj.setPositionSmooth(Vector(target.x, target.y + {_f(LIFT)}, target.z), false, true)
 return JSON.encode({{moved = obj.getGUID()}})
 """
@@ -2568,6 +2621,8 @@ class SnapSpec:
     human_ongoing_spot: tuple[float, float] | None = None
     bot_skip_zones: tuple[str, ...] = ()      # deck zones: whatever lies inside is the draw deck, never discard
     human_skip_zones: tuple[str, ...] = ()
+    bot_basket: tuple[str, float, float] | None = None      # Little Red's Basket (GUID, x, z) of the side that plays her: the cards lying on it are read too
+    human_basket: tuple[str, float, float] | None = None
 
 
 def _pairs(spots) -> str:
@@ -2595,7 +2650,7 @@ def snapshot_lua(spec: SnapSpec, seq_expr: str | None = None) -> str:
         raise ValueError("sequence expression not allowed")
     stamp = f"snap.seq = {seq_expr}\n" if seq_expr else ""
     return f"""local function sparringSnapshot()
-{_card_ids_helper()}{ZONE_LUA}{_board_prelude(spec.board, spec.board_guid)}local function zoneCards(guid, skip, spots, r2, deckZones)
+{_card_ids_helper()}{ZONE_LUA}{BASKET_ROWS_LUA if spec.bot_basket or spec.human_basket else ""}{_board_prelude(spec.board, spec.board_guid)}local function zoneCards(guid, skip, spots, r2, deckZones)
   local z = getObjectFromGUID(guid)
   local objs = {{}}
   if z == nil then return {{}} end
@@ -2640,7 +2695,7 @@ snap.face_bot = cardsAt({_f(spec.bot_card_spot[0])}, {_f(spec.bot_card_spot[1])}
 snap.face_human = cardsAt({_f(spec.human_card_spot[0])}, {_f(spec.human_card_spot[1])}, {_f(spec.reveal_radius)}, false)
 snap.ongoing_bot = {_ongoing_lua(spec.bot_ongoing_spot, spec.reveal_radius)}
 snap.ongoing_human = {_ongoing_lua(spec.human_ongoing_spot, spec.reveal_radius)}
-local world = {{}}
+{_basket_snapshot_lua(spec)}local world = {{}}
 for id, _ in pairs(snaps) do world[id] = spaceWorld(id) end
 snap.pieces = {{}}
 for _, g in ipairs({_guid_list(spec.pieces)}) do
@@ -3784,8 +3839,11 @@ MAX_BOX_SLOTS = 7
 BOX_CARD_SHORT, BOX_CARD_LONG = 2.2, 3.3      # a card on the table: its width and its height, whichever way it is turned
 BOX_GAP = 0.3                                 # between the Box and her deck when it lies beside it
 BOX_PILE_GAP = 0.2                            # between her deck and the first Misery of the pile
-BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # how far each new Misery lies from the one under it, along the card's own bottom edge: the tightest that still shows each name is tried when the roomy one does not fit
+BOX_PILE_SPREAD = 0.25                        # the clear gap between two whole revealed Miseries one below the other (Ivan 26/11/2026, live: the cascade laid them too close together)
+BOX_PILE_DOWN_STEPS = (3.0, 2.6, 2.2, 1.8, 1.4, 1.0)  # when whole cards (step CARD_L + SPREAD) do not fit going down toward her seat: the largest of these that does, each new Misery overlapping the last less than the old cascade
+BOX_PILE_STEPS = (0.6, 0.5, 0.45)             # the old tight cascade: the last resort going down, and the steps of the side / above fall-backs: how far each new Misery lies from the one under it, along the card's own bottom edge
 BOX_PILE_MARGIN = 0.05                        # the reveal zone around the pile (the plan keeps this much clear around each card too)
+TREASURY_ZONE_NAME = "sparring:treasury"       # the name of Blackbeard's Treasury zone: Pandora's Box zone never adopts a zone that carries it
 BOX_ZONE_MARGIN = 0.2                         # a Box zone is the deck's own footprint plus this
 BOX_ZONE_SIZE = 3.8                           # side of the square zone made when the Box is not on the table yet (its turn is not known): fits any way up
 BOX_ZONE_Y, BOX_ZONE_HEIGHT = 4.1422, 5.1     # the discard zones' own height and centre: what lies on the table is inside it
@@ -3858,7 +3916,7 @@ _BOX_FINDER = """local function findBox(guid)
 end
 """
 
-_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@
+_PILE_LUA = """local CARD_S, CARD_L, GAP, TOL, SLOTS, STEPS, MARGIN, SPREAD, DOWN = @S@, @L@, @GAP@, @TOL@, @SLOTS@, @STEPS@, @MARGIN@, @SPREAD@, @DOWN@
 local function aabb(o)
   local b = o.getBounds()
   return {cx = b.center.x, cz = b.center.z, hx = b.size.x / 2, hz = b.size.z / 2}
@@ -3905,10 +3963,18 @@ local function pilePlan(P)
     if sa ~= sb then return sa > sb end
     return a[2] > b[2]
   end)
+  -- always going down toward her seat, each new card lower than the last (and lying higher, so the top strip of every earlier one shows): whole cards
+  -- first, then the largest step that fits, then the old tight cascade; the sides and above only when nothing below fits
   local tries = {{"below"}, {"side", sides[1]}, {"side", sides[2]}, {"above"}}
   local best = nil
   for i, try in ipairs(tries) do
-    for _, step in ipairs(STEPS) do
+    local steps, rx, rz = STEPS, P.dx, P.dz
+    if try[1] == "below" then
+      steps = {CARD_L + SPREAD}
+      for _, v in ipairs(DOWN) do table.insert(steps, v) end
+      for _, v in ipairs(STEPS) do table.insert(steps, v) end
+    end
+    for _, step in ipairs(steps) do
       local ox, oz = 0, 0
       if try[1] == "below" then
         local r = deckAlong / 2 + GAP + CARD_L / 2
@@ -3922,7 +3988,7 @@ local function pilePlan(P)
       end
       local rects, area = {}, 0
       for k = 1, SLOTS do
-        rects[k] = {cx = P.ax + ox + P.dx * (k - 1) * step, cz = P.az + oz + P.dz * (k - 1) * step, hx = hx, hz = hz}
+        rects[k] = {cx = P.ax + ox + rx * (k - 1) * step, cz = P.az + oz + rz * (k - 1) * step, hx = hx, hz = hz}
         area = area + crowd({cx = rects[k].cx, cz = rects[k].cz, hx = hx + MARGIN, hz = hz + MARGIN}, obs, P.limits)
       end
       local plan = {step = step, rects = rects, area = area, side = try[1]}
@@ -3945,6 +4011,7 @@ end
 """
 _PILE_LUA = (_PILE_LUA.replace("@S@", repr(BOX_CARD_SHORT)).replace("@L@", repr(BOX_CARD_LONG)).replace("@GAP@", repr(BOX_PILE_GAP))
              .replace("@TOL@", repr(BOX_OVERLAP_TOLERANCE)).replace("@SLOTS@", repr(MAX_BOX_SLOTS)).replace("@MARGIN@", repr(BOX_PILE_MARGIN))
+             .replace("@SPREAD@", repr(BOX_PILE_SPREAD)).replace("@DOWN@", "{" + ", ".join(repr(v) for v in BOX_PILE_DOWN_STEPS) + "}")
              .replace("@STEPS@", "{" + ", ".join(repr(v) for v in BOX_PILE_STEPS) + "}"))
 
 
@@ -4018,7 +4085,7 @@ for _, g in ipairs({_guid_list(candidates)}) do
 end
 if zone == nil then
   for _, c in ipairs(getObjects()) do
-    if isZone(c) and not AVOID[c.getGUID()] then
+    if isZone(c) and not AVOID[c.getGUID()] and c.getName() ~= {lua_str(TREASURY_ZONE_NAME)} then
       local cp, cs = c.getPosition(), c.getScale()
       if math.abs(cp.x - at.x) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cp.z - at.z) <= {_f(ZONE_MATCH_TOLERANCE)}
          and math.abs(cs.x - fx) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cs.z - fz) <= {_f(ZONE_MATCH_TOLERANCE)} then
@@ -4191,7 +4258,7 @@ for _, g in ipairs({_guid_list(candidates)}) do
 end
 if zone == nil then
   for _, c in ipairs(getObjects()) do
-    if isZone(c) and not AVOID[c.getGUID()] then
+    if isZone(c) and not AVOID[c.getGUID()] and c.getName() ~= {lua_str(TREASURY_ZONE_NAME)} then
       local cp, cs = c.getPosition(), c.getScale()
       if math.abs(cp.x - at.x) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cp.z - at.z) <= {_f(ZONE_MATCH_TOLERANCE)}
          and math.abs(cs.x - sx) <= {_f(ZONE_MATCH_TOLERANCE)} and math.abs(cs.z - sz) <= {_f(ZONE_MATCH_TOLERANCE)} then

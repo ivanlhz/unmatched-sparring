@@ -26,14 +26,43 @@ BASKET_GUID = "51f3b8"                 # what tells it from a card of a sheet-17
 TRAINING = "B.P.R.D. Training"         # Hellboy's defense of value 3
 
 
+SLOT_X = {"bot": 5.13, "human": -6.7}              # x of the Basket's slot of each side (data/tts/little-red-riding-hood.json): the sign tells the side in a script
+
+
 class BasketMixin:
-    """The Basket as a row of the discard pile of the sides in `basket_in` (its GUID, CardID 17600), in every read of the zone and in the snapshot, as the
-    real table answers; `basket_aside` is what the restart sends first and the fake answers like the Lua does when the Basket is loose."""
+    """Little Red's Basket on its slot of the sides in `basket_in`, as the real table answers it (Ivan 2026-11-27): the card on it is in `bot_basket` /
+    `human_basket` (CardIDs) and NOT in the pile list, the snapshot carries `<side>_basket = {found, rows}` for the side that plays her (found false when
+    the Basket is not on its slot), `basket_read` / `basket_settle` / `basket_aside` do what the Lua does, and a `discard_cards` that lays a card at the
+    slot puts it there. `in_zone` is the OLD place (a row of the zone read with its GUID, CardID 17600), which a read still strips. A script that has to
+    know the side finds it by the sign of the slot's x. What TTS may do to a card that comes to rest on the Basket (merge them into a Deck) is covered
+    on the Lua stub, in tests/test_little_red_table.py."""
     basket_in: tuple = ()
+    in_zone: tuple = ()
     asides: list = []
+    settles: list = []
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.bot_basket: list[int] = []                    # CardIDs lying on each side's Basket
+        self.human_basket: list[int] = []
+        self.asides, self.settles = [], []
+
+    def _on(self, side):
+        return self.bot_basket if side == "bot" else self.human_basket
+
+    def _pile(self, side):
+        return self.bot_discard if side == "bot" else self.human_discard
+
+    def _plays(self, side) -> bool:
+        spec = self.session.snapshot_spec() if self.session is not None else None
+        return spec is not None and getattr(spec, f"{side}_basket", None) is not None
+
+    def _basket_state(self, side):
+        found = side in self.basket_in
+        return {"found": found, "rows": [{"id": i, "guid": f"g{i}"} for i in self._on(side)] if found else []}
 
     def _rows(self, rows, side):
-        return list(rows) + ([{"id": BASKET_CARD, "guid": BASKET_GUID}] if side in self.basket_in else [])
+        return list(rows) + ([{"id": BASKET_CARD, "guid": BASKET_GUID}] if side in self.in_zone else [])
 
     def do_read_discard(self, s):
         return self._rows(super().do_read_discard(s), "bot" if '"BOTZ"' in s else "human")
@@ -42,11 +71,87 @@ class BasketMixin:
         snap = super().snapshot_state()
         snap["bot_discard"] = self._rows(snap["bot_discard"], "bot")
         snap["human_discard"] = self._rows(snap["human_discard"], "human")
+        for side in ("bot", "human"):
+            if self._plays(side):
+                snap[f"{side}_basket"] = self._basket_state(side)
         return snap
+
+    @staticmethod
+    def _side_of(s) -> str:
+        return "bot" if float(re.search(r"Vector\((-?[\d.]+), ", s).group(1)) > 0 else "human"
+
+    def do_basket_read(self, s):
+        side = "bot" if float(re.search(r'basketRows\("\w+", (-?[\d.]+),', s).group(1)) > 0 else "human"
+        return self._basket_state(side)
+
+    def do_discard_cards(self, s):
+        """The base discard, then each card that was asked to lie on the slot (its spot is the Basket's, raised) lies on the Basket."""
+        out = super().do_discard_cards(s)
+        for i, xyz in re.findall(r"\[(\d+)\]=\{([^}]*)\}", s):
+            x, y, z = (float(v) for v in xyz.split(","))
+            if abs(x - SLOT_X["bot"]) < 0.01 and abs(z - 20.8) < 0.01 and int(i) in out["moved"]:
+                self._later(lambda i=int(i): self._to_basket("bot", i))
+        return out
+
+    def _to_basket(self, side, i):
+        if i in self._pile(side):
+            self._pile(side).remove(i)
+        self._on(side).append(i)
+
+    def do_basket_settle(self, s):
+        side = self._side_of(s.split("local SPOT, ROT = ")[1])
+        self.settles = [*self.settles, s]
+        if side not in self.basket_in:
+            return {"found": False, "moved": [], "left": [], "lifted": False}
+        head = re.search(r"local KEEP, EVICT, DUMP = (nil|\d+), \{(.*)\}, (nil|\"\w+\")", s)
+        keep = None if head.group(1) == "nil" else int(head.group(1))
+        evict = {int(i) for i in re.findall(r"\[(\d+)\]=\{", head.group(2))}
+        allow = {int(i) for i in re.findall(r"\[(\d+)\]=true", re.search(r"local ALLOW = \{(.*)\}", s).group(1))}
+        moved, left = [], []
+        for i in list(self._on(side)):
+            if i == keep:
+                continue
+            if i in evict or (head.group(3) != "nil" and i in allow):
+                self._on(side).remove(i)
+                self._pile(side).append(i)
+                moved.append(i)
+            else:
+                left.append(i)
+        lift = re.search(r"local LIFT_GUID, LIFT_ID = \"(\w+)\", (\d+)", s)
+        lifted = False
+        if lift and int(lift.group(2)) in self._pile(side):
+            self._to_basket(side, int(lift.group(2)))
+            lifted = True
+        return {"found": True, "moved": moved, "left": left, "lifted": lifted}
+
+    def do_return_card_to_hand(self, s):
+        """The bot takes the card on its Basket back into its hand (What Large Hands You Have): it is a card of its pile like any other."""
+        i = int(re.search(r'getObjectFromGUID\("g(\d+)"\)', s).group(1))
+        if i in self._on("bot"):
+            self._on("bot").remove(i)
+            self.bot_hand.append(i)
+            return {"returned": f"g{i}"}
+        return super().do_return_card_to_hand(s)
 
     def do_basket_aside(self, s):
         self.asides = [*self.asides, s]
         return {"found": True, "taken": False, "moved": False}
+
+    def do_reset_plan(self, s):
+        """The plan counts the card on the Basket with the rest of her pile (it is, to every rule)."""
+        plan = super().do_reset_plan(s)
+        lows = re.findall(r"id < (\d+) or id > \d+", s)
+        for entry, lo in zip(plan, lows):
+            if int(lo) == self.bot_cards:
+                entry["total"] += len(self.bot_basket)
+        return plan
+
+    def do_reset_deck(self, s):
+        """A restart gathers the card on the Basket with the rest of its pile."""
+        side = "bot" if int(re.search(r"id < (\d+) or id > \d+", s).group(1)) == self.bot_cards else "human"
+        self._pile(side).extend(self._on(side))
+        self._on(side).clear()
+        return super().do_reset_deck(s)
 
 
 class LittleRedTable(BasketMixin, StrangeTable):
@@ -54,6 +159,9 @@ class LittleRedTable(BasketMixin, StrangeTable):
 
     def do_pile_card_to_hand(self, s):
         i = int(re.search(r"\.CardID == (\d+)", s).group(1))
+        if i in self._on("human"):
+            self._on("human").remove(i)
+            self.human_discard.append(i)                       # taken off the Basket like off any pile: it leaves the table below
         if i not in self.human_discard:
             return {"moved": False}
         self.human_discard.remove(i)
@@ -169,7 +277,7 @@ def test_the_loose_basket_card_in_the_pile_is_no_card_of_hers(rig, monkeypatch):
     session, table, game, fake, cfg = rig
     no_defense(session, monkeypatch)
     human_hand(table, game, "Once Upon a Time", "The Wolf's Skin")
-    table.basket_in = ("human",)
+    table.basket_in, table.in_zone = ("human",), ("human",)
     msgs = attack(session, table, game, "Once Upon a Time")
     assert game.players[1].discard == [] and BASKET_CARD not in {c.card_id for c in game.players[1].full_set}
     assert session.effect_run.awaiting.extra["tag"] == "basket"              # the engine still sees a pile with only the Basket: wild
@@ -405,7 +513,7 @@ def e3_rig(tmp_path, hand):
 
     session, table, game, fake, cfg, client = build(tmp_path, "little-red-riding-hood", "hellboy", hand, table_cls=Table)
     game.fx.dsl_heroes.add("hellboy")
-    table.basket_in = ("bot",)
+    table.basket_in, table.in_zone = ("bot",), ("bot",)
     return session, table, game, fake, cfg, client
 
 
@@ -452,7 +560,8 @@ def test_a_restart_puts_the_basket_back_on_its_own_spot_before_the_decks_are_gat
     sent = [s.split("\n")[0] for s in table.scripts]
     assert "-- sparring:basket_aside" in sent and sent.index("-- sparring:basket_aside") < sent.index("-- sparring:reset_plan") < sent.index("-- sparring:reset_deck")
     aside, = table.asides
-    assert '"51f3b8"' in aside and "-19.6" in aside                       # her own spot on the human's side, off the stacking cards
+    assert '"51f3b8"' in aside and "Vector(-6.7, 2.0, 20.65)" in aside     # her own slot on the human's side, next to their deck
+    assert f'"{cfg.session_config().human_discard_zone}"' in aside        # the cards that lie on it are put in their discard zone, where the restart gathers them
 
 
 @with_rig(TRAINING)
@@ -471,7 +580,7 @@ def test_the_human_little_red_is_told_where_to_keep_the_basket_when_the_game_sta
     said_lines = []
     session.say = lambda text, kind=None: said_lines.append(text)
     session_little_red.start(session)
-    assert any("Cesta" in m and "aparte" in m for m in said_lines), said_lines
+    assert any("Cesta" in m and "junto a tu mazo" in m and "ENCIMA" in m for m in said_lines), said_lines
 
 
 # ---------------------------------------------------------------- two cards laid on her pile in one step

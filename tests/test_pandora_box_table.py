@@ -28,6 +28,14 @@ from test_pandora_human import BOT_HAND, HAND, IDX, keeps, order, reload  # noqa
 from test_review10 import rt  # noqa: F401
 from test_review9 import STUB, conv, run
 
+# Ivan 26/11/2026: the pile is a column going down toward her seat, not the tight cascade: whole cards apart when they fit, else the largest
+# of `BOX_PILE_DOWN_STEPS` that does
+WHOLE_STEP = lua.BOX_CARD_LONG + lua.BOX_PILE_SPREAD
+HBX, HBZ = (float(v) for v in json.loads(Path(__file__).resolve().parent.parent.joinpath("config", "table.json").read_text(encoding="utf-8"))["human_box_place"][:2])      # the human's Box as Ivan laid it
+REAL_STEP = 2.6            # on the real table, from the human's Box (x -2.82, Iván's place of 27/11/2026) to the edge on their side: seven places fit 2.6 apart
+assert REAL_STEP in lua.BOX_PILE_DOWN_STEPS
+
+
 MISERIES = "4581f8"
 BOX = load_hero_table("pandora").box
 TEST_IDENTITY = (("https://img.test/misery/face", "https://img.test/misery/back"),)      # what the Lua stub gives the cards of owner "misery"
@@ -58,25 +66,42 @@ def box_row(plan):
     return next(r for r in plan if MISERIES in r[1])
 
 
-def test_the_human_pandora_s_box_lies_to_the_left_of_her_deck_from_her_seat_face_down_in_the_yaw_of_her_deck():
+def searched(tmp_path, bot, human):
+    """The real table without Ivan's hand-laid Box places (`{side}_box_place`): the Box is looked for beside the deck, as before 27/11/2026."""
+    cfg = real_config(bot, human)
+    for side in ("bot", "human"):
+        cfg.raw.pop(f"{side}_box_place", None)
+    return cfg
+
+
+def test_pandora_s_box_lies_where_ivan_laid_it_by_hand_on_each_side(tmp_path):
+    """Iván 27/11/2026: the bot's Box (1.25, 21.20) face down at yaw 90; the human's is its reflection from their own deck spot (-2.82, 21.04), yaw 270."""
+    bot = box_row(play.unpack_plan(real_config("pandora", "medusa")))
+    assert (bot[3][0], bot[3][2]) == pytest.approx((1.25, 21.2)) and bot[6] == (0.0, 90.0, 180.0)
+    human = box_row(play.unpack_plan(real_config("medusa", "pandora")))
+    assert (human[3][0], human[3][2]) == pytest.approx((-2.82, 21.04)) and human[6] == (0.0, 270.0, 180.0)
+    assert RAW["human_box_place"][:2] == pytest.approx([RAW["human_deck_spot"][0] + RAW["bot_deck_spot"][0] - 1.25, RAW["human_deck_spot"][1] + 21.2 - RAW["bot_deck_spot"][1]], abs=0.006)
+
+
+def test_the_human_pandora_s_box_lies_to_the_left_of_her_deck_from_her_seat_face_down_in_the_yaw_of_her_deck_when_no_place_is_measured(tmp_path):
     """Ivan 26/11/2026: the Box goes to the LEFT of her own deck as she sees it from her seat. White sits at -x looking +x: her left is +z."""
-    row = box_row(play.unpack_plan(real_config("medusa", "pandora")))
+    row = box_row(play.unpack_plan(searched(tmp_path, "medusa", "pandora")))
     assert row[0] == "token" and row[2] == load_hero_table("pandora").inner_bag
     assert (row[3][0], row[3][2]) == pytest.approx((-6.7, 17.55 + lua.BOX_CARD_SHORT + lua.BOX_GAP)) and row[6] == (0.0, 270.0, 180.0)
     assert row[3][2] > RAW["human_deck_spot"][1], "+z: the left of a player looking toward +x"
 
 
-def test_the_bot_pandora_s_box_would_lie_to_the_left_of_its_deck_toward_minus_z_but_its_layout_is_there_so_it_falls_back_beside_the_deck():
+def test_the_bot_pandora_s_box_would_lie_to_the_left_of_its_deck_toward_minus_z_but_its_layout_is_there_so_it_falls_back_beside_the_deck(tmp_path):
     """Green sits at +x looking -x: its left is -z, where its character card (5.28, 15.0) and dial lie, so the Box takes the side away from its
     discard zone as before: (1.53, 17.71)."""
-    cfg = real_config("pandora", "medusa")
+    cfg = searched(tmp_path, "pandora", "medusa")
     assert cfg.seat_geo("bot").left == (0.0, -1.0) and cfg.seat_geo("human").left == (0.0, 1.0)
     row = box_row(play.unpack_plan(cfg))
     assert (row[3][0], row[3][2]) == pytest.approx((1.53, 17.71)) and row[6] == (0.0, 90.0, 180.0)
 
 
 def test_the_bot_s_box_is_to_the_left_of_its_deck_when_nothing_of_its_layout_is_there():
-    raw = {**RAW, "layout": {"bot": {"deck": RAW["layout"]["bot"]["deck"]}, "human": RAW["layout"]["human"]}}
+    raw = {**{k: v for k, v in RAW.items() if not k.endswith("_box_place")}, "layout": {"bot": {"deck": RAW["layout"]["bot"]["deck"]}, "human": RAW["layout"]["human"]}}
     geo = box_layout.seat_geo(raw, "bot")
     x, z, yaw = box_layout.box_place(raw, "bot", geo)
     assert (x, z, yaw) == pytest.approx((RAW["bot_deck_spot"][0], RAW["bot_deck_spot"][1] - lua.BOX_CARD_SHORT - lua.BOX_GAP, 90.0))
@@ -92,6 +117,27 @@ def test_the_box_beside_the_deck_touches_no_hand_discard_zone_or_piece_of_her_la
     blocked = [*geo.keep, *(box_layout._discard_rect(RAW, o) for o in ("bot", "human"))]
     assert not any(box_layout._overlap(box, b) for b in blocked)
     assert abs(x) + hx <= RAW["hand_edge"] and abs(z) + hz <= RAW["remove_table_limits"][1]
+
+
+def test_her_kakodaemons_lie_where_ivan_laid_them_on_each_side_and_clear_of_her_box():
+    """Iván, read live: the bot's on 27/11/2026, Thanatos 7cd57e (2.46, 25.94), Olethros fed318 (4.10, 26.20); the human's on 29/11/2026, Thanatos (-1.88, 24.79),
+    Olethros (-2.60, 23.32) (no longer the reflection of the bot's, which was (-4.03, 25.78) and (-5.67, 26.04)). The layout's old slot (2.18, 22.73) lay under the
+    bot's Box (1.25, 21.20)."""
+    from sparring import table_layout
+    pandora = load_hero_table("pandora")
+    laid_by_hand = {"bot": {"kakodaemon1": (2.46, 25.94), "kakodaemon2": (4.10, 26.20)},
+                    "human": {"kakodaemon1": (-1.88, 24.79), "kakodaemon2": (-2.60, 23.32)}}
+    for side, live in laid_by_hand.items():
+        laid = {p.guids[0]: p.slot for p in table_layout.plan(RAW, side, pandora).placements if p.role == "pieces"}
+        for fid, (x, z) in live.items():
+            slot = laid[pandora.fighters[fid].pieces[0]]
+            assert (slot.pos[0], slot.pos[2]) == pytest.approx((x, z), abs=0.006), (side, fid)
+    for bot_hero, human_hero, side in (("pandora", "medusa", "bot"), ("medusa", "pandora", "human")):
+        cfg = real_config(bot_hero, human_hero)
+        x, _, z = box_row(play.unpack_plan(cfg))[3]
+        hx, hz = box_layout.card_half(cfg.seat_geo(side).up_yaw)
+        pieces = [k for k in cfg.seat_geo(side).keep if (k[2], k[3]) == (box_layout.PIECE_HALF, box_layout.PIECE_HALF)]
+        assert len(pieces) == 3 and not any(box_layout._overlap((x, z, hx, hz), k) for k in pieces), side
 
 
 @pytest.mark.parametrize("bot, human, key", [("pandora", "medusa", "bot_deck_spot"), ("medusa", "pandora", "human_deck_spot")])
@@ -170,7 +216,7 @@ def test_a_misery_is_taken_out_of_the_box_by_its_card_id_and_laid_face_up_in_the
     got = rt.eval("TAKEN")
     assert (got.guid, got.smooth) == ("c17703", False)
     first = 10 + 1.65 + lua.BOX_PILE_GAP + 1.65                                   # her deck's far edge, the gap, half a card
-    assert (got.pos.x, got.pos.z) == (pytest.approx(first + lua.BOX_PILE_STEPS[0]), 2), "the second place: one step further toward her seat"
+    assert (got.pos.x, got.pos.z) == (pytest.approx(first + WHOLE_STEP), 2), "the second place: a whole card and the gap further toward her seat"
     assert got.pos.y == pytest.approx(2.5 + 1 + 0.25), "lifted off the table a little more for each card, so it lands on the one before"
     assert got.rot.y == 90 and got.rot.z == 0                       # face up (the Box lies face down at z = 180), upright for her seat
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 6
@@ -270,6 +316,17 @@ def test_an_unsaved_zone_of_an_earlier_run_is_adopted_not_duplicated(rt):  # noq
     rt.execute(f"local z = mkobj({{guid = 'old', type = 'Scripting', cx = 24, cz = 2, hw = 1.75, hd = 1.2}}); z.pos = Vector(24, 4, 2); "
                f"z.scale = Vector(3.5, 5, 2.4)")
     assert run(rt, make_zone()) == {"guid": "old", "status": "adopted", "box": True}
+
+
+def test_the_treasury_zone_of_blackbeard_is_never_adopted_as_the_box_zone_or_the_reveal_zone(rt):  # noqa: F811
+    make_deck(rt)
+    rt.execute("local z = mkobj({guid = 'chest', type = 'Scripting', name = 'sparring:treasury', cx = 24, cz = 2, hw = 1.75, hd = 1.2}); "
+               "z.pos = Vector(24, 4, 2); z.scale = Vector(3.5, 5, 2.4)")
+    out = run(rt, make_zone())
+    assert out["status"] == "created" and out["guid"] != "chest", "the same place and size, but it is Blackbeard's"
+    made = run(rt, lua.box_reveal_zone([], pile_at()))["guid"]
+    rt.execute(f"getObjectFromGUID('{made}').name = 'sparring:treasury'")
+    assert run(rt, lua.box_reveal_zone([], pile_at()))["guid"] != made, "nor a reveal zone"
 
 
 def test_the_box_is_found_inside_its_zone_whatever_its_guid_and_far_from_the_spot(rt):  # noqa: F811
@@ -394,20 +451,20 @@ def test_the_bot_s_pile_lies_below_her_deck_toward_her_seat_on_the_real_table(rt
 
 
 def test_the_human_s_pile_lies_below_their_box_toward_their_seat_on_the_real_table(rt):  # noqa: F811
-    """Ivan 26/11/2026: the human's pile is anchored on the Box (-6.7, 20.05), not on their deck: starting just below it from the White seat
+    """Ivan 26/11/2026: the human's pile is anchored on the Box (his hand-laid place of 27/11/2026, HBX, HBZ), not on their deck: starting just below it from the White seat
     (toward -x), upright (yaw 270), the cascade toward the seat. It clears their discard zone (which ends at z 17.246 and x -9.986), the
     hand zones, their deck, the Box's zone, their layout and the edge of the table."""
     session = real_session("hellboy", "pandora")
     pile, zone = lay_the_real_table(rt, session, human=True)
-    assert pile.anchor == pytest.approx((-6.7, 20.05))
-    answers, spots = lay_pile(rt, pile, zone, spot=(-6.7, 20.05))
+    assert pile.anchor == pytest.approx((HBX, HBZ))
+    answers, spots = lay_pile(rt, pile, zone, spot=(HBX, HBZ))
     assert [a["side"] for a in answers] == ["below"] * 7 and not any(a["crowded"] for a in answers)
     assert_pile_is_clear(rt, spots, pile, zone, session.cfg.human_seat_geo.keep)
-    assert {round(z, 3) for _, z, *_ in spots} == {20.05}
+    assert {round(z, 3) for _, z, *_ in spots} == {HBZ}
     xs = [round(x, 2) for x, *_ in spots]
-    assert xs == [-10.2, -10.8, -11.4, -12.0, -12.6, -13.2, -13.8], "just below the Box (gap 0.2), every 0.6 toward their seat (-x)"
+    assert xs == [round(HBX - 3.5 - k * REAL_STEP, 2) for k in range(7)], "just below the Box (gap 0.2), a column toward their seat (-x): the largest step that fits"
     assert {round(yaw % 360) for _, _, yaw, *_ in spots} == {270}
-    assert min(z for _, z, *_ in spots) - 1.1 > 17.246 and max(xs) + 1.65 < -8.0, "clear of the discard zone (to z 17.246) and of the Box"
+    assert min(z for _, z, *_ in spots) - 1.1 > 17.246 and max(xs) + 1.65 < HBX - 1.65, "clear of the discard zone (to z 17.246) and of the Box"
 
 
 def test_the_human_s_pile_goes_to_a_side_of_the_box_and_then_above_it_when_below_is_blocked(rt):  # noqa: F811
@@ -542,7 +599,7 @@ def test_the_reveal_zone_is_made_around_the_pile_of_seven_places_and_holds_every
     assert out["status"] == "created" and out["crowded"] is False and out["side"] == "below"
     zone = zone_rect(rt, REVEAL)
     first = 10 + 1.65 + lua.BOX_PILE_GAP
-    length = 3.3 + 6 * lua.BOX_PILE_STEPS[0]
+    length = 3.3 + 6 * WHOLE_STEP
     assert zone[0] == pytest.approx(first - lua.BOX_PILE_MARGIN) and zone[1] == pytest.approx(first + length + lua.BOX_PILE_MARGIN)
     assert (zone[3] - zone[2]) == pytest.approx(lua.BOX_CARD_SHORT + 2 * lua.BOX_PILE_MARGIN) and (zone[2] + zone[3]) / 2 == pytest.approx(2)
     for slot in range(1, 8):
@@ -601,7 +658,7 @@ def test_the_button_takes_the_top_card_face_up_into_the_next_place_of_the_pile_a
     assert rt.eval("TAKEN.guid") is None and rt.eval("TAKEN.rot.y") == 90 and rt.eval("TAKEN.rot.z") == 0, "no GUID asked for: the top; face up, upright for her seat"
     first = 10 + 1.65 + lua.BOX_PILE_GAP + 1.65
     assert round(rt.eval("TAKEN.pos.x"), 3) == round(first, 3) and rt.eval("TAKEN.pos.z") == 2
-    assert run(rt, draw(2, pile=pile))["idx"] == 1 and round(rt.eval("TAKEN.pos.x"), 3) == round(first + lua.BOX_PILE_STEPS[0], 3)
+    assert run(rt, draw(2, pile=pile))["idx"] == 1 and round(rt.eval("TAKEN.pos.x"), 3) == round(first + WHOLE_STEP, 3)
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 5
     assert run(rt, lua.box_read(REVEAL, identity=TEST_IDENTITY)) == {"zone": True, "cards": [{"idx": 4, "guid": "c17704"}, {"idx": 1, "guid": "c17701"}]}
 
@@ -738,16 +795,16 @@ def test_the_human_s_box_is_shuffled_at_set_up_too(rig, rt, monkeypatch):  # noq
 @with_rig("hellboy", "pandora", *HAND)
 def test_the_human_pandora_s_box_gets_a_zone_and_a_reveal_zone_saved_on_resume(rig, rt, monkeypatch):  # noqa: F811
     session = rig[0]
-    on_the_stub(session, rt, monkeypatch, bot_box=None, human_box=(-6.7, 20.05))
+    on_the_stub(session, rt, monkeypatch, bot_box=None, human_box=(HBX, HBZ))
     session.cfg.human_deck_spot = (-6.7, 17.55)
-    make_deck(rt, at=(-6.7, 20.05), yaw=270)
+    make_deck(rt, at=(HBX, HBZ), yaw=270)
     session.prepare_table(resume=False)
     guid, reveal_guid = session.cfg.human_box_zone, session.cfg.human_reveal_zone
     zone, reveal_zone = rt.globals().getObjectFromGUID(guid), rt.globals().getObjectFromGUID(reveal_guid)
-    assert guid and reveal_guid and session.cfg.box_zone is None and (zone.pos.x, zone.pos.z) == (-6.7, 20.05)
-    length = lua.BOX_CARD_LONG + 6 * lua.BOX_PILE_STEPS[0] + 2 * lua.BOX_PILE_MARGIN
-    first = -6.7 - 1.65 - lua.BOX_PILE_GAP
-    assert (reveal_zone.pos.x, reveal_zone.pos.z) == pytest.approx((first - length / 2 + lua.BOX_PILE_MARGIN, 20.05)), "below their Box, toward their seat at -x"
+    assert guid and reveal_guid and session.cfg.box_zone is None and (zone.pos.x, zone.pos.z) == (HBX, HBZ)
+    length = lua.BOX_CARD_LONG + 6 * REAL_STEP + 2 * lua.BOX_PILE_MARGIN
+    first = HBX - 1.65 - lua.BOX_PILE_GAP
+    assert (reveal_zone.pos.x, reveal_zone.pos.z) == pytest.approx((first - length / 2 + lua.BOX_PILE_MARGIN, HBZ)), "below their Box, toward their seat at -x"
     assert (reveal_zone.scale.x, reveal_zone.scale.z) == pytest.approx((length, lua.BOX_CARD_SHORT + 2 * lua.BOX_PILE_MARGIN)), "the pile of seven cards"
     assert session.to_dict()["zones_live"] == {"human_box_zone": guid, "human_reveal_zone": reveal_guid}
     spawned = len(rt.globals().SPAWNS)
@@ -1220,12 +1277,12 @@ def test_the_human_s_first_misery_is_taken_from_the_real_box_in_the_real_order_a
     session._announce_human_start()                                           # the start of their turn, as the session runs it
     assert game.fx.counter_value(1, "box_mask") == 1 << IDX["Misfortune"], "the top card of the real Box, whatever the engine would have drawn"
     x, z, yaw, hand = card_at(rt, 17703)
-    assert (round(x, 2), round(z, 2), yaw % 360, hand) == (-10.2, 20.05, 270, None), "just below their Box, upright for their seat"
+    assert (round(x, 2), round(z, 2), yaw % 360, hand) == (round(HBX - 3.5, 2), HBZ, 270, None), "just below their Box, upright for their seat"
     assert session.effect_run.awaiting.kind == "optional"
     press(session, table, True)
     assert game.fx.counter_value(1, "box_mask") == 1 << IDX["Misfortune"] | 1 << IDX["Toil"]
     x2, z2, _, hand2 = card_at(rt, 17701)
-    assert z2 == pytest.approx(z) and x - x2 == pytest.approx(lua.BOX_PILE_STEPS[0]) and hand2 is None
+    assert z2 == pytest.approx(z) and x - x2 == pytest.approx(REAL_STEP) and hand2 is None
     assert rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 5
 
 
@@ -1556,7 +1613,7 @@ def test_a_new_game_lays_a_renumbered_box_to_the_left_of_their_deck_shuffles_it_
     (-12, 17.55) adopted from the session file."""
     session = rig[0]
     on_the_stub(session, rt, monkeypatch, bot_box=None, human_box=session.cfg.human_box_spot)
-    assert session.cfg.human_box_spot == pytest.approx((-6.7, 20.05)) and session.cfg.human_deck_spot == (-6.7, 17.55)
+    assert session.cfg.human_box_spot == pytest.approx((HBX, HBZ)) and session.cfg.human_deck_spot == (-6.7, 17.55)
     table_zones(rt)
     session.cfg.bot_discard_zone, session.cfg.human_discard_zone = "906a7a", "b7a0b8"
     make_deck(rt, ids=misery_ids(base, [6, 5, 4, 3, 2, 1, 0]), at=(-3.1, 17.55), yaw=270)
@@ -1566,13 +1623,13 @@ def test_a_new_game_lays_a_renumbered_box_to_the_left_of_their_deck_shuffles_it_
     saved = {"human_box_zone": "oldboxz", "human_reveal_zone": "oldrevz"}
     session.prepare_table(resume=False, saved_zones=saved)
     box = rt.globals().getObjectFromGUID(MISERIES)
-    assert (box.pos.x, box.pos.z, box.rot.y, box.is_face_down) == (pytest.approx(-6.7), pytest.approx(20.05), 270, True)
+    assert (box.pos.x, box.pos.z, box.rot.y, box.is_face_down) == (pytest.approx(HBX), pytest.approx(HBZ), 270, True)
     assert rt.eval("getObjectFromGUID('4581f8').shuffled") is True, "a new game shuffles the Box"
     assert session.cfg.human_box_zone == "oldboxz" and session.cfg.human_reveal_zone == "oldrevz", "the saved zones are the ones used"
     boxzone = zone_rect(rt, "oldboxz")
-    assert boxzone[0] < -6.7 < boxzone[1] and boxzone[2] < 20.05 < boxzone[3], "its zone follows the Box"
+    assert boxzone[0] < HBX < boxzone[1] and boxzone[2] < HBZ < boxzone[3], "its zone follows the Box"
     pile = session_pandora.pile_of(session, human=True)
-    answers, spots = lay_pile(rt, pile, "oldboxz", reveal="oldrevz", order=misery_ids(base), spot=(-6.7, 20.05))
+    answers, spots = lay_pile(rt, pile, "oldboxz", reveal="oldrevz", order=misery_ids(base), spot=(HBX, HBZ))
     made = rt.globals().getObjectFromGUID("oldrevz")                                    # a zone is its position and its scale
     revealed = (made.pos.x - made.scale.x / 2, made.pos.x + made.scale.x / 2, made.pos.z - made.scale.z / 2, made.pos.z + made.scale.z / 2)
     assert all(revealed[0] <= x - 1.65 and x + 1.65 <= revealed[1] and revealed[2] <= z - 1.1 and z + 1.1 <= revealed[3] for x, z, *_ in spots),         "the reveal zone holds the whole pile: it was moved and resized to the pile plan"
@@ -1635,7 +1692,7 @@ def test_an_old_save_resumed_with_miseries_out_gets_its_reveal_zone_moved_at_the
     session.cfg.batch = False
     table_zones(rt)
     session.cfg.bot_discard_zone, session.cfg.human_discard_zone = "906a7a", "b7a0b8"
-    make_deck(rt, ids=misery_ids(178)[:6], at=(-6.7, 20.05), yaw=270)
+    make_deck(rt, ids=misery_ids(178)[:6], at=(HBX, HBZ), yaw=270)
     reveal_zone_at(rt, -12, 17.55)
     loose(rt, 17806, -12, 17.55, up=True)
     session._saved_zones = {"human_reveal_zone": REVEAL}
@@ -1646,7 +1703,7 @@ def test_an_old_save_resumed_with_miseries_out_gets_its_reveal_zone_moved_at_the
     for check in session_pandora._put_back(session, human=True):
         check()
     zone = rt.globals().getObjectFromGUID(REVEAL)
-    assert zone.pos.z == pytest.approx(20.05) and rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 7
+    assert zone.pos.z == pytest.approx(HBZ) and rt.eval("getObjectFromGUID('4581f8').getQuantity()") == 7
 
 
 def session_cfg_box(session):
@@ -1660,7 +1717,7 @@ def test_their_own_deck_is_an_obstacle_for_the_pile_that_hangs_on_the_box(rig, r
     session.cfg.human_box_zone = None
     pile = session_pandora.pile_of(session, human=True)
     assert any(abs(k[0] - -6.7) < 1e-6 and abs(k[1] - 17.55) < 1e-6 for k in pile.keep), "their deck is in the plan"
-    blockers = ((-12.0, 20.05, 3.5, 1.2), (-9.0, 22.45, 5.0, 1.3), (-1.5, 20.05, 4.0, 1.2))
-    make_deck(rt, at=(-6.7, 20.05), yaw=270)
-    out = run(rt, lua.box_reveal(MISERIES, 1, 1, identity=TEST_IDENTITY, spot=(-6.7, 20.05), pile=replace(pile, keep=pile.keep + blockers)))
+    blockers = tuple((x + HBX + 6.7, z + HBZ - 20.05, hx, hz) for x, z, hx, hz in ((-20.0, 20.05, 11.5, 1.2), (-9.0, 22.45, 5.0, 1.3), (-1.5, 20.05, 4.0, 1.2)))      # laid around the Box as for the old place; the first one all the way to their seat: no step of the column clears it
+    make_deck(rt, at=(HBX, HBZ), yaw=270)
+    out = run(rt, lua.box_reveal(MISERIES, 1, 1, identity=TEST_IDENTITY, spot=(HBX, HBZ), pile=replace(pile, keep=pile.keep + blockers)))
     assert out["crowded"] is True and out["side"] == "side"

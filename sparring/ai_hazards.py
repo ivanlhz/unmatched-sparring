@@ -218,3 +218,39 @@ def attack_harm(card) -> tuple:
         fx = card_effects(card)
         _HARM_CACHE[card.title] = ops_harm([fx.moments.get(m) for m in ("immediately", "during", "after")] if fx else ())
     return _HARM_CACHE[card.title]
+
+
+def during_bonus(game, owner: int, card) -> int:
+    """What the card adds to its own value DURING COMBAT by counting something the table shows (Pandora's Hera's Curiosity: +1 per revealed
+    MISERY, a counter that is public), read from the effects data. A bonus that depends on a condition or on a card is not read (0)
+    and a canceled card loses it: a cancel-effects defense is priced against the value without it (Ivan 26/11/2026, live)."""
+    fx = card_effects(card)
+    total = 0
+    for op in (fx.moments.get("during") or ()) if fx else ():
+        amount = op.get("amount")
+        if op.get("op") == "modify_value" and op.get("card") == "this" and isinstance(amount, dict) and "counter" in amount:
+            if amount["counter"] in game.players[owner].hero.counters:
+                continue            # a hero counter counted from the piles (Sinbad's voyage) is already in the value: `voyage_extra`
+            total += game.fx.counter_value(owner, amount["counter"])
+    return total
+
+
+def _heal_walk(ops, scale: float, game, owner: int, out: list) -> None:
+    for op in ops or ():
+        if op.get("op") == "heal" and op.get("target") == "hero":
+            amount = op.get("amount")
+            n = game.fx.counter_value(owner, amount["counter"]) if isinstance(amount, dict) and "counter" in amount \
+                else amount if isinstance(amount, (int, float)) else 0
+            out.append(scale * n)
+        elif op.get("op") == "if":
+            _heal_walk(op.get("then"), scale * OTHER_CONDITION, game, owner, out)
+
+
+def after_heal(game, owner: int, card) -> float:
+    """Hit points the AFTER COMBAT of `card` gives back to its owner's hero (Aphrodite's Beauty: 1 per revealed MISERY; an `if` such as
+    "if you won" counts half), at most what the hero is missing: what the rival gains from the card and a cancel-effects defense stops."""
+    fx = card_effects(card)
+    healed: list = []
+    _heal_walk(fx.moments.get("after") if fx else (), 1.0, game, owner, healed)
+    hero = game.hero(owner)
+    return min(sum(healed), max(0, hero.max_hp - hero.hp))

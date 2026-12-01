@@ -8,11 +8,18 @@ fixes the top (`box_top`, 1 + index) until it is revealed.
 
 The trigger `pandora_box` (data/heroes/effects/pandora.json) is `reveal`, the effect of the Misery just revealed (`box_current`, 1 + index),
 `close`, and `close` sends the run back to its first op while the Box is open: a loop written with the one thing the DSL has, an op that
-rewinds its own frame. At the table the human reveals the physical cards, so the engine ASKS which Misery came up instead of drawing it."""
+rewinds its own frame. At the table the human reveals the physical cards, so the engine ASKS which Misery came up instead of drawing it.
+
+`pandora:fates` (Guided by the Fates): "Discard the top card of your deck. Add its BOOST value to this card's value." The engine has to know
+WHICH card it was. The bot's deck is the engine's. The human's is on the table and its order is not the engine's (live 26/11/2026: the plain
+`discard` op took the engine's own first card, a Feint worth 2, while the real top card was Aphrodite's Beauty, worth 3, and nothing moved on
+the table), so they press the one button the panel shows, the session's bot moves the real top card to their discard pile and the plugin
+reads its CardID: Take A Knee's machinery (`plugins_strange.discard_top`, `session_blind`)."""
 from __future__ import annotations
 
 from . import table
 from .ops_core import plugin
+from .plugins_strange import discard_top
 
 NAMES = ("Woe", "Toil", "Pain", "Misfortune", "Hope", "Greed", "Confusion")
 FEATHERS = (0, 1, 1, 2, 0, 1, 0)
@@ -84,6 +91,19 @@ def _reveal(run, game, spec):
     run.flags.setdefault("miseries", []).append(idx)
     mask = mask_of(game, owner)
     table.intent(game, op="pandora_reveal", owner=owner, idx=idx, feathers=feathers(mask), out=len(revealed(mask)))
+
+
+@plugin("pandora:fates")
+def _fates(run, game, spec):
+    """Binds (`args.as`) the card discarded from the top of the owner's deck, for the value that follows; an empty deck binds nothing."""
+    owner, name = run.ctx.owner, spec["args"]["as"]
+    if not game.players[owner].deck:
+        run.bind("cards", name, [])
+        return
+    if table.physical(game, owner):
+        run.ask(game, "amount", owner, [1], 1, 1, "discard the top card", top_discard=True, confirm=True, adds_value=True)
+    cards = discard_top(run, game, owner, 1)
+    run.bind("cards", name, [c.card_id for c in cards])
 
 
 @plugin("pandora:shuffle")

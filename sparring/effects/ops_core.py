@@ -735,13 +735,15 @@ def _optional(run, game, spec):
     chooser = _chooser(game, run, spec)
     ctx = _cost_context(game, run, cost, chooser)
     can_pay = _can_pay(game, run, cost)
-    yes = can_pay and run.ask(game, "optional", chooser, [True, False], 1, 1, "do it?", **ctx,
-                              **_choice_context(game, run, spec))[0]
+    meaning = _choice_context(game, run, spec)
+    yes = can_pay and run.ask(game, "optional", chooser, [True, False], 1, 1, "do it?", **ctx, **meaning)[0]
     if cost and chooser != run.ctx.owner and chooser == game.bot_player and not all(o["op"] == "counter" for o in cost):      # a price in counters (a ransom) is told by the counters, not as cards
         run.flags["bot_priced"] = {"paid": bool(yes), "can_pay": can_pay, "cards": ctx.get("cost_cards", 0),
                                    "stake": ctx.get("at_stake", 0), "hp": ctx.get("hp"),
                                    # Incinerate's price ignores the card's value; Shield Formation's stops its effect (an Archer's return)
                                    "ignores": any(o.get("op") == "set_value" and o.get("ignore") for o in spec.get("ops") or [])}
+    if yes and "ransom" in meaning:         # a coin from the Treasury: the line it cancels is said
+        plugins_blackbeard.note_ransom(game, run, chooser, meaning["ransom"], meaning["effect"])
     if yes:
         return ([(("cost",), None)] if cost else []) + [(("ops",), None)]
     return [(("else",), None)] if spec.get("else") else []
@@ -796,7 +798,7 @@ from . import plugins_robin  # noqa: E402,F401  (registers robin:ambush)
 from . import plugins_achilles  # noqa: E402,F401  (registers achilles:replace_combatant)
 from . import plugins_mary  # noqa: E402,F401  (registers mary:out_of_the_mirror)
 from . import plugins_elektra  # noqa: E402,F401  (registers elektra:flip, elektra:replace_combatant)
-from . import plugins_pandora  # noqa: E402,F401  (registers pandora:reveal, pandora:look, pandora:close, pandora:shuffle)
+from . import plugins_pandora  # noqa: E402,F401  (registers pandora:reveal, pandora:look, pandora:close, pandora:shuffle, pandora:fates)
 from . import plugins_blackbeard  # noqa: E402,F401  (registers blackbeard:random_discard, blackbeard:queens_revenge)
 from . import plugins_little_red  # noqa: E402,F401  (registers the test red:basket and red:stones)
 from . import plugins_sherlock  # noqa: E402,F401  (registers holmes:elementary, holmes:deduce_strategy, holmes:confirm_suspicion)

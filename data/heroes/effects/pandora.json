@@ -388,14 +388,11 @@
     "immediately": [],
     "during": [
      {
-      "op": "discard",
-      "cards": {
-       "zone": "deck",
-       "player": "owner",
-       "pick": "top",
-       "amount": 1
-      },
-      "as": "fuel"
+      "op": "plugin",
+      "id": "pandora:fates",
+      "args": {
+       "as": "fuel"
+      }
      },
      {
       "op": "modify_value",
@@ -585,6 +582,10 @@
    "why": "Three feathers: stop and 1 damage per revealed Misery; otherwise rewinds the run to its first op (the DSL has no loop)."
   },
   {
+   "id": "pandora:fates",
+   "why": "Guided by the Fates: discard the top card of the deck and bind it for the value. For the human the bot moves the REAL top card to their discard pile and reads which one it was (the engine does not know the order of their deck)."
+  },
+  {
    "id": "pandora:shuffle",
    "why": "End of her turn: tells the table the revealed Miseries go back into the Box (the bot puts the cards it laid out back in the deck and shuffles it). Touches no state; the counters are emptied by the ops after it."
   }
@@ -594,6 +595,11 @@
    "card": "Hope",
    "what": "looks at the top card of her own Box",
    "bot_rule": "The bot may know its own Box's top card (own information); the human looks at the real card. The bot never reads the order of the human's Box: it is asked which Misery came up, once revealed."
+  },
+  {
+   "card": "Guided by the Fates",
+   "what": "the top card of the owner's deck is discarded face up",
+   "bot_rule": "The bot reads its own deck. For the human it moves the real top card to their discard pile (Lua deck_top_to_discard) and reads its CardID there; it never looks at the rest of the deck."
   },
   {
    "card": "Hera's Curiosity",

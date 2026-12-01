@@ -48,6 +48,18 @@ class BoxDeck:
 
 
 @dataclass(frozen=True)
+class Treasury:
+    """Blackbeard's chest and doubloons: which of the hero's `tokens` they are and how the table tells them, whatever their GUID (a doubloon taken
+    out of the stack, or a stack re-formed by dropping one on another, gets a new one): the nickname, or the 40-hex key of the image."""
+    tile: str
+    coins: str
+    tile_name: str
+    coin_name: str
+    tile_image: str = ""
+    coin_image: str = ""
+
+
+@dataclass(frozen=True)
 class HeroTable:
     slug: str
     bag: str                       # the hero's infinite bag
@@ -66,6 +78,7 @@ class HeroTable:
     extras: tuple[str, ...] = ()                                  # ignored objects of the bag that still come out on the table, in the row of the hero's other pieces, for either side (Pandora's Misery deck, her Box)
     box: BoxDeck | None = None                                    # the deck of `extras` the bot plays with at the table (Pandora's Misery deck): found by its image and the place of each card in the sheet
     extra_character_card_ids: tuple[int, ...] = ()                # other character cards of the SAME hero riding in the deck (Elektra Resurrected, 341): taken out with the first and laid beside it
+    treasury: Treasury | None = None                              # the chest and the doubloons of a hero that keeps a Treasury (Blackbeard): laid by `treasury_layout`, counted by the table
 
     def unpack_items(self) -> list[tuple[str, tuple[str, ...]]]:
         """(kind, GUID of each state) of everything that has to be taken out of the inner bag to play with the hero.
@@ -109,6 +122,11 @@ def _parse_box(raw: dict) -> BoxDeck:
     return BoxDeck(raw["guid"], tuple((i["face"], i["back"]) for i in raw["identity"]))
 
 
+def _parse_treasury(raw: dict) -> Treasury:
+    return Treasury(str(raw["tile"]), str(raw["coins"]), str(raw["tile_name"]), str(raw["coin_name"]),
+                    str(raw.get("tile_image") or "").upper(), str(raw.get("coin_image") or "").upper())
+
+
 def parse_hero_table(raw: dict, hero: HeroDef, where: str = "tts") -> HeroTable:
     try:
         deck = raw["deck"]
@@ -132,7 +150,8 @@ def parse_hero_table(raw: dict, hero: HeroDef, where: str = "tts") -> HeroTable:
                           tuple(_guid_list(raw["ignored_tokens"], f"{where}: ignored_tokens")) if raw.get("ignored_tokens") else (),
                           tuple(_guid_list(raw["extras"], f"{where}: extras")) if raw.get("extras") else (),
                           _parse_box(raw["box"]) if raw.get("box") else None,
-                          tuple(int(c) for c in deck.get("extra_character_card_ids") or ()))
+                          tuple(int(c) for c in deck.get("extra_character_card_ids") or ()),
+                          _parse_treasury(raw["treasury"]) if raw.get("treasury") else None)
     except (KeyError, TypeError, ValueError, IndexError) as e:
         raise HeroTableError(f"{where}: invalid TTS data ({e!r})") from None
     _validate(table, hero, where)
@@ -157,6 +176,11 @@ def _validate(t: HeroTable, hero: HeroDef, where: str) -> None:
     missing = sorted({"destiny"} & set(hero.counters) - set(t.counter_dials))
     if missing:
         raise HeroTableError(f"{where}: the dial of counter {', '.join(missing)} is missing")
+    if t.treasury is not None and not {t.treasury.tile, t.treasury.coins} <= set(t.tokens):
+        raise HeroTableError(f"{where}: treasury names tokens that are not the hero's")
+    clash = sorted(set(t.token_slots) & set(t.tokens) & set(t.fighters))
+    if clash:
+        raise HeroTableError(f"{where}: token_slots {', '.join(clash)} name both a token and a fighter")
     guids = t.all_guids()
     if len(set(guids)) != len(guids):
         raise HeroTableError(f"{where}: repeated GUIDs")

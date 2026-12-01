@@ -167,6 +167,8 @@ def ransom_what(game, req: ChoiceRequest) -> str:
         return t("choice.ransom.discard", titles=card_titles(game, effect["cards"], req.player))
     if what == "random_discard":
         return t("choice.ransom.random", which=effect.get("which", ""))
+    if what == "heal":
+        return t("choice.ransom.heal", amount=effect["amount"])
     return t(f"choice.ransom.{what}") if has(f"choice.ransom.{what}") else t("choice.ransom.generic")
 
 
@@ -203,7 +205,11 @@ def prompt_text(game, req: ChoiceRequest) -> str:
         return t("choice.prompt.assign", hero=hero.name, left=req.extra["left"],
                  name=getattr(game, "nicknames", {}).get(archer.fid, archer.name))
     elif req.kind == "amount" and req.extra.get("top_discard"):      # Take A Knee: one button, the bot moves the card
-        base = t("choice.prompt.top_discard_rival" if req.extra.get("rival_deck") else "choice.prompt.top_discard")
+        if req.extra.get("adds_value"):                              # Guided by the Fates: its BOOST goes to the card's value
+            card = request_card(game, req)
+            base = t("choice.prompt.top_discard_value", card=card.title if card is not None else t("pile.this_card"))
+        else:
+            base = t("choice.prompt.top_discard_rival" if req.extra.get("rival_deck") else "choice.prompt.top_discard")
     elif req.kind == "cards" and req.extra.get("purpose") == "top":          # Little Red: two cards landed on the pile together, which is on top?
         card = request_card(game, req)
         return t("choice.prompt.pile_top") + (f" - {card.title}" if card is not None else "")

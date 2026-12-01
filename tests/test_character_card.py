@@ -128,6 +128,27 @@ def test_elektra_declares_her_resurrected_character_card():
     assert elektra.character_card_id == 340 and elektra.extra_character_card_ids == (341,)
 
 
+def test_blackbeard_declares_the_rules_card_riding_in_his_deck():
+    """Live 2026-11-26 (Blackbeard vs Pandora, Globe Theatre): his deck leaves the bag with 32 cards, the 30, the character card
+    362 and the rules card 500; with only 362 known the deck was foreign and Prepare found 0 of his 30 cards."""
+    blackbeard = load_hero_table("blackbeard")
+    assert blackbeard.character_card_id == 362 and blackbeard.extra_character_card_ids == (500,)
+
+
+def test_a_rules_card_in_the_deck_is_taken_out_with_the_character_card(rt):  # noqa: F811
+    bag_deck(rt, face_down=True)
+    rt.execute("""
+local d = getObjectFromGUID('d42056')
+table.insert(d.cards, 7, {cid = 500, guid = 'rules', owner = 'medusarules'})
+""")
+    assert run(rt, lua.reset_plan([PLAN], scope=EVERYWHERE))[0]["deck"] is False, "the live bug"
+    assert run(rt, lua.take_character_cards([SIDE])) == [{"found": False, "taken": False}], "without `keep` the deck is foreign"
+    assert run(rt, lua.take_character_cards([(*SIDE, (), (500,))])) == [{"found": True, "taken": True}]
+    assert sorted(deck_ids(rt)) == list(range(17600, 17630))
+    assert rt.globals().getObjectFromGUID("rules").type == "Card"
+    assert run(rt, lua.reset_plan([PLAN], scope=EVERYWHERE)) == [{"deck": True, "loose": 0, "total": 30}]
+
+
 def test_the_new_script_is_a_registered_builder_and_asks_for_one_or_two_sides():
     assert lua.is_sendable(lua.take_character_cards([SIDE]))
     for bad in ([], [SIDE, SIDE, SIDE]):

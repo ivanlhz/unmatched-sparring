@@ -31,9 +31,9 @@ import random
 from functools import lru_cache
 from itertools import combinations
 
-from . import ai_achilles, ai_blackbeard, ai_little_red, ai_mary, ai_pandora, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
+from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
-                        W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, keep_value, kept_hand_value, kill_value, play_signature)
+                        W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, hera_keep, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
 from .effects import ongoing
 from .effects.choose import ChoiceRequest, ControllerChooser, SyntheticChooser, default_answer, worth_paying
@@ -289,6 +289,8 @@ class EffectAI:
             dest = ai.choose_move(game, f, req.extra["steps"], req.extra.get("through", False))
             dest = self._dest_with_pass_damage(game, req, f, dest, options)
             return [dest] if dest in options else ([] if req.min == 0 else None)
+        if f.owner == me and f.hero and req.extra.get("op") == "place" and self._forged_kites(game, req):     # Pandora's Forged by Hephaestus (R4)
+            return [ai_pandora_cards.kite_space(game, me, options)]
         if f.owner == me and f.hero and not f.alive:              # the hero coming back (All Part of the Show): where he stands best
             return self._hero_return(game, req, f, options)
         if f.owner == me and (f.pos is None or not f.alive):     # a placement (a Harpy returning): plan included
@@ -307,6 +309,13 @@ class EffectAI:
         if req.min == 0 and stay >= scored[best]:
             return []
         return [best]
+
+    @staticmethod
+    def _forged_kites(game: Game, req: ChoiceRequest) -> bool:
+        """The placement asked is the one of Pandora's Forged by Hephaestus (`req.card_id`) played in the situation of R4 (`ai_pandora_cards.kiting`):
+        it goes where the rival needs most steps to attack her (`kite_space`)."""
+        card = next((c for c in game.players[req.player].full_set if c.card_id == req.card_id and c.title == ai_pandora_cards.FORGED), None)
+        return card is not None and ai_pandora_cards.is_hers(game, req.player) and ai_pandora_cards.kiting(game, req.player, ai_pandora_cards.forged_rest(game, req.player, card))
 
     def _dest_with_pass_damage(self, game: Game, req: ChoiceRequest, f, usual: int | None, options: list) -> int | None:
         """A move whose card then hits each rival it passed (Through Adversity: `damage` to `passed_by` the mover) is
@@ -394,13 +403,14 @@ class EffectAI:
             by_id = {c.card_id: c for c in game.players[me].hand}
             hand = game.players[me].hand
             rel = effect_reliance(game, me)
-            ranked = sorted((i for i in req.options if i in by_id), key=lambda i: (keep_value(by_id[i], hand, rel), i))
+            own_keep = lambda c: keep_value(c, hand, rel) + hera_keep(game, me, c)       # Pandora's Hera's Curiosity at her real worth (Ivan 29/11/2026)
+            ranked = sorted((i for i in req.options if i in by_id), key=lambda i: (own_keep(by_id[i]), i))
             if purpose == "return" and req.extra.get("position") == "bottom":     # Wildfire: a burning card comes back
                 back = [i for i in ranked if bounces_back(game, me, by_id[i])]
                 ranked = back + [i for i in ranked if i not in back]
                 return ranked[:max(n_min, min(n_max, len(back)))]
             if purpose in GIVE_UP_PURPOSES:
-                price = lambda c: keep_value(c, hand, rel)
+                price = own_keep
                 offered = [by_id[i] for i in ranked]
                 forced = [c.card_id for c in discard_cut(game, me, offered, price, n_min, hand=hand)] if purpose != "reveal" else ranked[:n_min]
                 if purpose != "discard":
@@ -717,7 +727,7 @@ class EffectAI:
             return [ai_blackbeard.ransom_pays(self, game, req)]
         if "doubloon_action" in req.extra:   # Blackbeard's start of turn: a doubloon to the Treasury for an action (ai_blackbeard)
             return [ai_blackbeard.action_pays(self, game, req)]
-        if str(req.key).startswith(ai_pandora.BOX_KEY):       # Pandora's Box: keep revealing Miseries or stop, priced in ai_pandora
+        if str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":       # Pandora's Box: keep revealing Miseries or stop, priced in ai_pandora (not another optional of that run: Baba Yaga's redirect of the stop's damage)
             return [ai_pandora.keep_revealing(self, game, req)]
         if str(req.key).startswith(ai_wukong.CLONES_KEY):     # Sun Wukong's CLONES: 1 hit point for a Clone, priced in ai_wukong
             return [ai_wukong.summon_pays(self, game, req)]
@@ -764,6 +774,8 @@ class EffectAI:
             return None
         op, card, owner, label = found
         cost, ops, other = op.get("cost") or [], op.get("ops") or [], op.get("else") or []
+        if cost and all(c.get("op") == "reveal" for c in cost) and any(o.get("op") == "set_value" for o in ops):
+            return [True]           # a card shown for a higher value (Intercept resurrected: reveal a Sai for a 5): showing it costs no card
         base = self._base(game, req)
         me = req.player
         yes = self._simulate(base, list(cost) + list(ops), card, owner, label, me)
@@ -869,6 +881,8 @@ class EffectAI:
             mates = [f for f in mates if this.pos is not None and f.pos in game.board.adj[this.pos]]
             margin = SPY_SWAP_MARGIN
         blow = req.extra.get("at_stake", 0)
+        if ai_elektra.snakeroot_hand(game, me) is not None:          # Snakeroot Clan: a Hand takes every blow that would hurt her (ai_elektra)
+            return ai_elektra.swap_pays(game, this, blow)
         lose = lambda f: -self.hp_change(f, f.hp - game.combat_damage_taken(f, blow), me, game)     # Luke Cage takes 2 less
         return any(lose(other) < lose(this) - margin for other in mates)
 

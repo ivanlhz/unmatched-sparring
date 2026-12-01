@@ -304,3 +304,26 @@ def test_rollout_move_is_legal(game):
         else:
             assert m in st.legal_moves(), m
         st.apply(m)
+
+
+def test_the_simulated_boost_keeps_the_observers_own_hero_alive(game):
+    """`SearchController.choose_combat_boost` (Ivan 29/11/2026, every hero): the observer's hero that the blow would defeat takes a boost that
+    keeps it alive (`SAVE_LIFE`), even one that does not pay for itself by the damage it spares; a hero the search models as the rival boosts as
+    before. Medusa at 2 hit points against a 5 on a defense of 2: Clutching Claws' 2 leaves her at 1."""
+    from types import SimpleNamespace
+    from sparring.search import adapter
+    give(game, 0, "Clutching Claws")
+
+    def boost(observer, hp, save=adapter.SAVE_LIFE):
+        sim = EngineState(game, observer=observer).game
+        sim.hero(0).hp = hp
+        ctx = SimpleNamespace(target=sim.hero(0), attacker=sim.hero(1), atk_card=None, atk_value=5, def_value=2)
+        keep, adapter.SAVE_LIFE = adapter.SAVE_LIFE, save
+        try:
+            pick = sim.controllers[0].choose_combat_boost(sim, ctx)
+        finally:
+            adapter.SAVE_LIFE = keep
+        return None if pick is None else pick.title
+    assert boost(0, 2) == "Clutching Claws"
+    assert boost(0, 2, save=0.0) is None            # without the life term: 1 point spared for 0.3 x 4 of the card's worth
+    assert boost(1, 2) is None                      # the modelled rival: as before

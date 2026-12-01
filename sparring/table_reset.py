@@ -57,7 +57,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import player_setup, table_layout
+from . import player_setup, session_blackbeard, table_layout
 from .board import catalog as board_catalog
 from .board_detect import TABLE_PAD_IMAGES, BoardError, choose_board, image_key_of
 from .i18n import t
@@ -582,7 +582,8 @@ class Gate:
             removed, mixed = player_setup.cleared_summary(self.client.call_lua(player_setup.clear_script(self.cfg.raw)))
             self.session.messages = []
             self.session.prep_removed = 0
-            self.session.prepare_table(False, None)
+            session_blackbeard.forget(self.session)         # the Treasury zone went with the clean: nothing is read until a game lays it again
+            self.session.prepare_table(False, None, treasury_zone=False)
             removed += self.session.prep_removed
             self.session._say_startup_notes()
             self.announce(list(self.session.messages))

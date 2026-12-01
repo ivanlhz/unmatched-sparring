@@ -38,6 +38,7 @@ def game_to_dict(g: Game) -> dict:
         "turn": g.turn, "turn_no": g.turn_no, "actions_left": g.actions_left, "winner": g.winner,
         "effect_shield": {str(k): v for k, v in g.effect_shield.items()}, "drawn": list(g.drawn),
         **({"free_attacks": list(g.free_attacks)} if g.free_attacks else {}),
+        **({"kite_floor": g.kite_floor} if g.kite_floor is not None else {}),
         **({"hazard_taken": sorted(g.hazard_taken)} if g.hazard_taken else {}),
         **({"placing": sorted(g.placing)} if g.placing else {}),
         **({"hand_moves": g.hand_moves} if g.hand_moves else {}),
@@ -62,6 +63,7 @@ def apply_game(g: Game, d: dict) -> None:
         g.effect_shield = {int(k): v for k, v in d["effect_shield"].items()}
         g.drawn = list(d["drawn"])
         g.free_attacks = list(d.get("free_attacks", []))
+        g.kite_floor = d.get("kite_floor")
         # older saves stored (fighter, edge) pairs; only the fighter matters now (once per turn in all)
         g.hazard_taken = {x if isinstance(x, str) else x[0] for x in d.get("hazard_taken", [])}
         g.placing = set(d.get("placing", []))
