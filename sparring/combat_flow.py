@@ -209,7 +209,26 @@ class CombatFlow:
         if self.phase is Phase.AFTER and self.second is not None and side.name == "atk" and (wait := self._hero_after("atk")) is not None:
             return wait                      # the second attack is a combat the attacker can win: its hero's AFTER ability flagged `second_attack`
         self.side_idx += 1
-        return None
+        return self._early_gate(side)
+
+    def _early_gate(self, side: Side) -> Await | None:
+        """Ivan, 01/12 (Decoy): the human's IMMEDIATELY or DURING told them to put a miniature somewhere by hand. It
+        happens there, before the rest of the combat: the combat waits for End action, the table is read, and only then
+        the other side's effects, the damage and the AFTER run, with the piece where the human really put it. Only when the
+        human DEFENDS (the bot's turn goes on after the combat); in the human's own attack the combat is theirs to finish."""
+        if self.phase not in (Phase.IMMEDIATELY, Phase.DURING) or side.name != "def":
+            return None
+        from .effects import table
+        run = self.runs.get(f"{self.phase.value}:{side.name}")
+        if run is None or not table.physical(self.game, side.fighter.owner) \
+                or not any(n["op"] in table.BOARD_OPS for n in table.notes(run)):
+            return None
+        key = f"{self.phase.value}_gate:{side.name}"
+        if key in self.answers:
+            return None
+        self.await_key = key
+        self.pending = PendingChoice("table", side.fighter.owner, side.card.card_id)
+        return Await(self.pending)
 
     def _hero_after(self, name: str) -> Await | None:
         from .effects.ops_combat import default_choosers, hero_after
@@ -487,6 +506,7 @@ class CombatFlow:
         self.game.players[owner].hand.append(old)
         tricks.note_in_hand(self.game, owner, old)
         self.runs.pop("immediately:def", None)
+        self.answers.pop("immediately_gate:def", None)     # the new card's own placement by hand waits again
         self.redo = 0
         self.def_card = ctx.def_card = res.def_card = new
         if res.def_parts:

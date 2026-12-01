@@ -139,7 +139,30 @@ def test_decoy_asks_which_other_raptor_and_tells_the_human_to_place_her_beside_t
     assert labels(session) == ["Raptor Delta", "Raptor Echo"], labels(session)             # the other Raptors, never the one who defends
     msgs = press(session, table, "Raptor Delta")
     assert said(msgs, "Tu carta: Decoy: en la mesa: coloca a delta en una casilla adyacente"), msgs
+    assert session._table_gate(session.pending) and said(msgs, "despues se resuelve Excalibur"), msgs
+    click(session, table, Event.END_ACTION)
     assert game.fighters["blue"].hp == 7 - 3 and dial(session, cfg, table, "blue") == 4
+
+
+@with_rig("hellboy", "raptors", *HAND)
+def test_decoy_waits_for_the_human_to_place_her_before_the_damage_and_reads_where_she_went(rig):
+    """Live 01/12: Decoy is IMMEDIATELY, so the human places the other Raptor before the combat goes on. The combat stops
+    after the choice (no damage yet), End action reads the table, and only then the attack resolves, with Delta where
+    the human really put her (not the engine's provisional space)."""
+    session, table, game, fake, cfg = rig
+    put_adjacent(game, table, cfg, "hellboy", "blue")
+    human_hand(table, game, "Decoy", "Eviscerate")
+    bot_attacks(session, table, game, "Excalibur", "hellboy", "blue", "Decoy")
+    press(session, table, True)
+    press(session, table, "Raptor Delta")
+    assert session._table_gate(session.pending) and game.fighters["blue"].hp == 7, "no damage before she is placed"
+    hb, taken = game.fighters["hellboy"].pos, {f.pos for f in game.fighters.values() if f.alive}
+    spots = [s for s in sorted(game.board.adj[hb]) if s not in taken]
+    assert len(spots) >= 2, spots
+    table.positions[cfg.nicknames["delta"]] = spots[-1]                  # not the first free space the engine assumed
+    msgs = click(session, table, Event.END_ACTION)
+    assert game.fighters["blue"].hp == 7 - 3 and dial(session, cfg, table, "blue") == 4, msgs
+    assert game.fighters["delta"].pos == spots[-1]
 
 
 # ---------------------------------------------------------------- the bot plays the Raptors against the human

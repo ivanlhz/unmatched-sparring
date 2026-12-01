@@ -2900,7 +2900,8 @@ class Session:
             self._await_swap_boost(p, wait)
         elif self._table_gate(p):
             self.moving = True
-            nxt = p.flow.sides[p.flow.side_idx].card.title
+            rest = [s for s in p.flow.sides if s.fighter.owner != p.flow.pending.player]      # the effect that waits: the other side's
+            nxt = (rest[0] if rest else p.flow.sides[-1]).card.title
             self.say(t("combat.table_gate", next=nxt), ChatKind.YOUR_TURN)
 
     @staticmethod
@@ -2910,11 +2911,13 @@ class Session:
 
     def _tell_human_effects(self, p: Pending) -> None:
         """"Your card: ..." of the effects the human's card has already resolved (`p.combat["told"]["human_fx"]` counts
-        what was said, so the end of the combat and a resume say only the rest)."""
-        told = p.combat["told"]
-        for e in p.flow.result.human_effects[told.get("human_fx", 0):]:
+        what was said, so the end of the combat and a resume say only the rest; `p.combat["human_fx"]` the same before AFTER)."""
+        told = p.combat.get("told")       # absent at a gate before AFTER (Decoy's IMMEDIATELY): nothing of the result is told yet
+        for e in p.flow.result.human_effects[_human_fx_told(p.combat):]:
             self.say(t("sess.trigger.card", line=e), ChatKind.YOUR_TURN)
-        told["human_fx"] = len(p.flow.result.human_effects)
+        if told is not None:
+            told["human_fx"] = len(p.flow.result.human_effects)
+        p.combat["human_fx"] = len(p.flow.result.human_effects)
 
     def _release_table_gate(self) -> None:
         """End action at an AFTER gate: the table is read (the engine's hand follows what the human did), then the
@@ -3082,7 +3085,7 @@ class Session:
             self.say(t("combat.applied", text=e), ChatKind.WARNING)
         for e in res.bot_notes[told["notes"] if told else 0:]:
             self.say(e, ChatKind.WARNING)
-        for e in res.human_effects[(told or {}).get("human_fx", 0):]:   # your card: what the engine applied and what you do on the table
+        for e in res.human_effects[_human_fx_told(c):]:   # your card: what the engine applied and what you do on the table
             self.say(t("sess.trigger.card", line=e), ChatKind.YOUR_TURN)
         for fid, was in c["alive_before"].items():
             f = g.fighters[fid]
@@ -6147,3 +6150,9 @@ class Session:
         """The human's hand is virtual: when a card is seen it takes the place of one of the virtual hand. `game`: a
         clone (the dry run of `session_boost`), not the live one."""
         fx_table.make_known(game or self.game, self.human, card, keep)
+
+
+def _human_fx_told(combat: dict) -> int:
+    """How many "Your card: ..." lines of the combat were already said: at a gate before AFTER (`combat["human_fx"]`) or at the first
+    stop in AFTER (`combat["told"]["human_fx"]`, also in older saves)."""
+    return max(combat.get("human_fx", 0), (combat.get("told") or {}).get("human_fx", 0))
