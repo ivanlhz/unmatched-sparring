@@ -61,6 +61,33 @@ def test_each_decision_gets_a_linked_outcome_with_what_really_happened(tmp_path)
     assert any(o["own_cards_spent"] for o in outcomes.values())
 
 
+def test_a_plan_decision_carries_the_whole_position_and_it_rebuilds_the_same_game(tmp_path):
+    from sparring.persist import game_to_dict
+    path = tmp_path / "decisions.jsonl"
+    journaled_game(path, "ismcts", turns=6)
+    decisions = [r for r in records(path) if r["t"] == "decision"]
+    plans = [d for d in decisions if d["kind"] == "plan"]
+    assert plans and all("position" not in d for d in decisions if d["kind"] != "plan")   # a defence hangs on a combat the save does not hold
+    for d in plans:
+        pos = d["position"]
+        assert pos["board"] == "bprd-hq" and pos["bot"] == 0 and pos["heroes"] == ["raptors", "liz-sherman"]
+        assert pos["card_shifts"] == [0, 0] and pos["game"]["turn_no"] == d["turn"]
+        rebuilt = game_to_dict(decision_log.rebuild_position(pos))
+        assert "rng" not in pos["game"] and {k: v for k, v in rebuilt.items() if k != "rng"} == pos["game"]   # the search seeds its own
+
+
+def test_the_position_keeps_the_deck_shifts_tts_gave_each_side():
+    from sparring.board import Board
+    from sparring.persist import game_to_dict
+    from sparring.state import Game
+    game = Game.new(Board.load("bprd-hq"), 3, controllers={}, bot_player=1, heroes=("sinbad", "bigfoot"), card_shifts=(100, 200))
+    pos = decision_log.position(game, 1)
+    assert pos["bot"] == 1 and pos["heroes"] == ["sinbad", "bigfoot"] and pos["card_shifts"] == [100, 200]
+    rebuilt = decision_log.rebuild_position(json.loads(json.dumps(pos)))    # as read back from the journal
+    assert {k: v for k, v in game_to_dict(rebuilt).items() if k != "rng"} == pos["game"]
+    assert [c.card_id for c in rebuilt.players[1].full_set] == [c.card_id for c in game.players[1].full_set]
+
+
 def test_a_search_that_fails_is_marked_as_a_fallback_in_the_journal(tmp_path, monkeypatch):
     path = tmp_path / "decisions.jsonl"
     ai = IsmctsMedusa(0, SearchConfig(time_budget=60.0, iterations=10, seed=0))

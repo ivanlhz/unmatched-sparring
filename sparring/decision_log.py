@@ -5,6 +5,7 @@ discards, the rival's cards known in hand, every alternative the AI weighed (vis
 the heuristic), what it chose and whether the heuristic fallback decided. When the decision has resolved (the next decision,
 the turn change or the end of the game) a linked `outcome` line says what really happened: damage dealt and taken, cards
 spent, what the rival played in public and the evaluation of the position, to compare with what the bot expected.
+A turn plan line also carries the whole `position` it was decided in, so a tool can rebuild it and ask the bot again.
 
 This only observes: nothing here feeds back into a decision, and nothing is computed unless a journal is attached. Writing
 never breaks the game: any error, also while building a line, is warned about once on stderr and the game goes on."""
@@ -80,6 +81,37 @@ def _side(game, p: int) -> dict:
     st = game.players[p]
     return {"hand": len(st.hand), "deck": len(st.deck), "discard": len(st.discard), "hero_hp": game.hero(p).hp,
             "fighters": {f.fid: max(0, f.hp) if f.alive else 0 for f in game.own(p, alive_only=False)}}      # a team's hero is whoever stands: every fighter's own HP (0 once fallen)
+
+
+def _deck_shift(st) -> int:
+    """The CardID shift TTS gave this player's deck: how far its cards sit from the hero's own numbering."""
+    return min(c.card_id for c in st.full_set) - min(c.card_id for c in st.hero.deck(0))
+
+
+def position(game, me: int) -> dict:
+    """The whole position a turn plan was decided in, as `persist` saves a game, plus what rebuilding it needs: the board,
+    which player decided, both heroes (the decider's first) and their deck shifts. It holds the rival's real hand, as any
+    save does; a replay hands the position to the search, whose determinization never reads that hand. The engine's random
+    state is left out (three quarters of the line): the search seeds its own, so a replay does not need it."""
+    from .persist import game_to_dict
+    saved = game_to_dict(game)
+    saved.pop("rng", None)
+    return {"board": game.board.key, "bot": me,
+            "heroes": [game.players[me].hero.slug, game.players[1 - me].hero.slug],
+            "card_shifts": [_deck_shift(game.players[me]), _deck_shift(game.players[1 - me])],
+            "game": saved}
+
+
+def rebuild_position(pos: dict):
+    """The `Game` a `position` describes: a fresh game of those heroes, board and shifts, then the saved state on top (with
+    the fresh game's own random state, which the position does not keep)."""
+    from .board import Board
+    from .persist import apply_game, game_to_dict
+    from .state import Game
+    game = Game.new(Board.load(pos["board"]), 0, controllers={}, bot_player=pos["bot"], heroes=tuple(pos["heroes"]),
+                    card_shifts=tuple(pos["card_shifts"]))
+    apply_game(game, {**pos["game"], "rng": game_to_dict(game)["rng"]})
+    return game
 
 
 def _snapshot(game) -> dict:
@@ -203,6 +235,11 @@ class DecisionJournal:
                 record["error"] = error
             if plans:
                 record["plans"] = plans
+            if kind == "plan":                     # a defence hangs on a combat half resolved, which a save does not hold
+                try:
+                    record["position"] = position(game, me)
+                except Exception as e:             # the line goes out without it
+                    self._warn("position", e)
             self._write(record)
             self._pending = {"seq": self.seq, "me": me, "kind": kind, "expected": record["expected"], "before": _snapshot(game),
                              "played": played_titles(chosen), "weights": getattr(ai, "weights", None),
