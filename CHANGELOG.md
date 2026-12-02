@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.0 · 2026-12-02
+
+Changes since 0.10.0.
+
+### New heroes
+Seven heroes, playable by the bot and by the human:
+- **Blackbeard**: doubloons read from and moved in the Treasury zone, ransoms named in doubloons (the bot picks the dearest lines first), the Sea Dog, his chest and coins at measured places on the table.
+- **Pandora**: Pandora's Box beside her deck (the first Misery dealt by the bot for both seats, revealed Miseries in a pile), her AI cards (Hera's Curiosity boosts only to save her life, Zeus's Mischief waits for two Miseries, Forged by Hephaestus kites a rival that is ahead).
+- **Loki**: the TRICKs lent to the rival's hand and tracked on both sides, Looking For Trouble at the table.
+- **Elektra**: off the board without being defeated, the Resurrect with the flipped health dial, Snakeroot Clan swaps a Hand in for a blow that hurts her.
+- **Sherlock Holmes** with Watson: Elementary, Deduce Strategy and Confirm Suspicion at the table.
+- **Robin Hood** with his Outlaws: the move after the attack, Defenders of Sherwood, Ambush.
+- **Little Red Riding Hood** with the Huntsman: the Basket as a slot next to her deck that reads the top of her discard pile, Stones in the Belly, Never Leave the Path. First seen on a real table with the bot as Little Red; the human side of the Basket is still to be seen live.
+
+### Maps
+- The start-up lays 18 maps at the position, rotation and scale saved for each (BPRD HQ, Pandemonium, Azuchi Castle, The Alamo, The White House, Technodrome, New York City, Thrilla in Manila, Streets of Novigrad, Naglfar, Venice, Santa's Workshop, Tsing Shan Monastery, McMinnville OR, Globe Theatre, Kaer Morhen, Fayrlund Forest, Hanging Gardens).
+
+### Fixes
+- **Decoy** (live 1/12): when the human defends with a card that places or moves a piece, the combat waits for End action and reads where the piece went before the damage.
+- A miniature the bot sets down is stood upright; Prepare removes a hero bag that still holds an ignored object.
+- The hand limit with Wildfire counts a burning card left on the pile as in the hand.
+- A Maneuver that ends on the same squares without its boost is played unboosted.
+
+### Tools
+- The decision journal stores the position of each plan, for the review of reference games.
+
 ## 0.10.0 · 2026-11-21
 
 Changes since 0.9.3.
