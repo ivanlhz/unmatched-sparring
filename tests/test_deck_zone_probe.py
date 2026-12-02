@@ -158,7 +158,8 @@ def _start_play(monkeypatch, zone_error):
         def call_lua(self, *a, **k):
             raise Reached()                      # the step after the zone check: the start-up went on
 
-    cfg = SimpleNamespace(language="en", raw={}, session_config=lambda: SimpleNamespace(bot_pause=0, card_zoom=True))
+    cfg = SimpleNamespace(language="en", raw={}, session_config=lambda: SimpleNamespace(bot_pause=0, card_zoom=True),
+                          treasury=lambda: None)        # no Blackbeard here: no Treasury to warn about
     monkeypatch.setattr(play, "build_game", lambda *a, **k: SimpleNamespace(own=lambda p, alive_only=True: []))
     monkeypatch.setattr(play, "Session", FakeSession)
     monkeypatch.setattr(play, "make_bot_ai", lambda *a, **k: None)
