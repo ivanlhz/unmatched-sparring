@@ -1,0 +1,417 @@
+{
+ "_source": {
+  "memory": "unmatched-memory/data/heroes/t-rex.json",
+  "overlay": "data/heroes/overlay/t-rex.json",
+  "generator": "tools/import_hero.py"
+ },
+ "slug": "t-rex",
+ "name": "T. Rex",
+ "fid": "trex",
+ "hp": 27,
+ "move": 1,
+ "attack": "melee",
+ "set": "jurassic-park-sattler-vs-trex",
+ "ability": "T-Rex is a large fighter. (She can attack up to 2 spaces away.) At the end of your turn, draw a card.\nLarge fighters have an extended base that can occupy up to two spaces. Large fighters may start moving from any space they are in. When they do, rotate them so that the head is moving into the new space. Their tail always follows behind their head, entering the space the left. Large fighters also ignore one-way arrows on maps and cannot use secret passages.\nLarge fighters can attack up to 2 spaces away, even over fighters that occupy one of those spaces.",
+ "sidekicks": [],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [],
+ "deck": {
+  "card_base": 17600,
+  "sheet": 176,
+  "cards": [
+   {
+    "idx": 0,
+    "title": "When Dinosaurs Ruled the Earth",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 2,
+    "boost": 3,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, draw 1 card, gain 1 action, and take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 1,
+    "title": "When Dinosaurs Ruled the Earth",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 2,
+    "boost": 3,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, draw 1 card, gain 1 action, and take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 2,
+    "title": "When Dinosaurs Ruled the Earth",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 2,
+    "boost": 3,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, draw 1 card, gain 1 action, and take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 3,
+    "title": "When Dinosaurs Ruled the Earth",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 2,
+    "boost": 3,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, draw 1 card, gain 1 action, and take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 4,
+    "title": "Reckless Lunge",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "AFTER COMBAT: Deal 3 damage to the opposing fighter. Take 3 damage.",
+    "tags": []
+   },
+   {
+    "idx": 5,
+    "title": "Reckless Lunge",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "AFTER COMBAT: Deal 3 damage to the opposing fighter. Take 3 damage.",
+    "tags": []
+   },
+   {
+    "idx": 6,
+    "title": "Reckless Lunge",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "AFTER COMBAT: Deal 3 damage to the opposing fighter. Take 3 damage.",
+    "tags": []
+   },
+   {
+    "idx": 7,
+    "title": "Commanding Impact",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 5,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 8,
+    "title": "Commanding Impact",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 5,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 9,
+    "title": "Commanding Impact",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 5,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 10,
+    "title": "15,000 Pounds of Muscle",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 3,
+    "boost": 3,
+    "text": "DURING COMBAT: Ignore the value of your opponent's card. AFTER COMBAT: Take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 11,
+    "title": "15,000 Pounds of Muscle",
+    "fighter": "T. Rex",
+    "type": "attack",
+    "value": 3,
+    "boost": 3,
+    "text": "DURING COMBAT: Ignore the value of your opponent's card. AFTER COMBAT: Take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 12,
+    "title": "Momentous Shift",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: If your fighter started this turn in a different space, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 13,
+    "title": "Momentous Shift",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: If your fighter started this turn in a different space, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 14,
+    "title": "Momentous Shift",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: If your fighter started this turn in a different space, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 15,
+    "title": "Terrifying Roar",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 3,
+    "boost": 3,
+    "text": "IMMEDIATELY: Fighters cannot leave their space for the rest of the turn.",
+    "tags": []
+   },
+   {
+    "idx": 16,
+    "title": "Terrifying Roar",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 3,
+    "boost": 3,
+    "text": "IMMEDIATELY: Fighters cannot leave their space for the rest of the turn.",
+    "tags": []
+   },
+   {
+    "idx": 17,
+    "title": "Thrash",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, deal 1 damage to each opposing fighter in T. Rex's zone.",
+    "tags": []
+   },
+   {
+    "idx": 18,
+    "title": "Thrash",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, deal 1 damage to each opposing fighter in T. Rex's zone.",
+    "tags": []
+   },
+   {
+    "idx": 19,
+    "title": "Thrash",
+    "fighter": "T. Rex",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, deal 1 damage to each opposing fighter in T. Rex's zone.",
+    "tags": []
+   },
+   {
+    "idx": 20,
+    "title": "You're Just Making Her Angry",
+    "fighter": "T. Rex",
+    "type": "defense",
+    "value": 1,
+    "boost": 1,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, return this card to your hand.",
+    "tags": []
+   },
+   {
+    "idx": 21,
+    "title": "You're Just Making Her Angry",
+    "fighter": "T. Rex",
+    "type": "defense",
+    "value": 1,
+    "boost": 1,
+    "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, return this card to your hand.",
+    "tags": []
+   },
+   {
+    "idx": 22,
+    "title": "Closer Than She Appears",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Move T. Rex up to 1 space. Draw 1 card. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 23,
+    "title": "Closer Than She Appears",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Move T. Rex up to 1 space. Draw 1 card. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 24,
+    "title": "Closer Than She Appears",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Move T. Rex up to 1 space. Draw 1 card. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 25,
+    "title": "65 Million Years of Gut Instinct",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Choose a card in your discard pile other than 65 MILLION YEARS OF GUT INSTINCT and add it to your hand.",
+    "tags": []
+   },
+   {
+    "idx": 26,
+    "title": "65 Million Years of Gut Instinct",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Choose a card in your discard pile other than 65 MILLION YEARS OF GUT INSTINCT and add it to your hand.",
+    "tags": []
+   },
+   {
+    "idx": 27,
+    "title": "Ripples in the Water",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Place T. Rex in any space in her zone. Then, each opponent with a fighter adjacent to T. Rex discards 1 random card.",
+    "tags": []
+   },
+   {
+    "idx": 28,
+    "title": "Ripples in the Water",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Place T. Rex in any space in her zone. Then, each opponent with a fighter adjacent to T. Rex discards 1 random card.",
+    "tags": []
+   },
+   {
+    "idx": 29,
+    "title": "Ripples in the Water",
+    "fighter": "T. Rex",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Place T. Rex in any space in her zone. Then, each opponent with a fighter adjacent to T. Rex discards 1 random card.",
+    "tags": []
+   }
+  ]
+ },
+ "reach_spaces": 2,
+ "large": true,
+ "ai_profile": {
+  "trex": {
+   "name": "T. Rex",
+   "hero": true,
+   "count": 1,
+   "max_hp": 27,
+   "move": 1,
+   "ranged": false,
+   "role": "hero",
+   "attack": {
+    "cards": 20,
+    "mean": 2.95,
+    "max": 5
+   },
+   "exclusive": [
+    {
+     "title": "When Dinosaurs Ruled the Earth",
+     "type": "attack",
+     "copies": 4,
+     "impact": 0.6
+    },
+    {
+     "title": "Reckless Lunge",
+     "type": "attack",
+     "copies": 3,
+     "impact": 0.75
+    },
+    {
+     "title": "Commanding Impact",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.29
+    },
+    {
+     "title": "15,000 Pounds of Muscle",
+     "type": "attack",
+     "copies": 2,
+     "impact": 0.0
+    },
+    {
+     "title": "Momentous Shift",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 0.96
+    },
+    {
+     "title": "Terrifying Roar",
+     "type": "versatile",
+     "copies": 2,
+     "impact": 1.23
+    },
+    {
+     "title": "Thrash",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 1.1
+    },
+    {
+     "title": "You're Just Making Her Angry",
+     "type": "defense",
+     "copies": 2,
+     "impact": 0.66
+    },
+    {
+     "title": "Closer Than She Appears",
+     "type": "scheme",
+     "copies": 3,
+     "impact": 2.0
+    },
+    {
+     "title": "65 Million Years of Gut Instinct",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 0.8
+    },
+    {
+     "title": "Ripples in the Water",
+     "type": "scheme",
+     "copies": 3,
+     "impact": 1.05
+    }
+   ]
+  }
+ },
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4 grid, 30 cards read left to right, top to bottom), read from the image on 2026-12-03 (FaceURL 0F4D92F5...). CardID = 17600 + idx; 327 = character card (sheet 3, 10x7, index 27). Sheet 176 is also She-Hulk's, Medusa's and the turtles' DeckID: only deck.identity (data/tts/t-rex.json) tells the decks apart (docs/card-identity.md).",
+  "Hero card: T. REX, MELEE, health 27, move 1, no sidekick (unmatched-memory has an empty sidekick entry, ignored). LARGE FIGHTER: `large` true and `reach_spaces` 2 are HeroDef parameters, not card effects (docs/heroes/t-rex.md). The end-of-turn draw is an ability trigger of the effects file.",
+  "Titles, types, values, boosts and copies agree with unmatched-memory and with the printed cards (30 playing cards: 4+3+3+2+3+2+3+2+3+2+3; the save's deck object holds 31 with the character card, which is why the catalog says card_count 31). Six texts differ from unmatched-memory in wording only and the printed card wins (`text` of their sheet entries): Reckless Lunge ('Take 3 damage.', no 'Then,'), Closer Than She Appears ('Move T. Rex'), 65 Million Years of Gut Instinct ('add it to your hand'), Terrifying Roar ('their space'), Thrash and Ripples in the Water ('T. Rex')."
+ ]
+}

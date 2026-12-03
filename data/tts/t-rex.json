@@ -1,0 +1,30 @@
+{
+ "slug": "t-rex",
+ "bag": {
+  "guid": "6a32c2",
+  "inner": "2aaaef"
+ },
+ "deck": {
+  "guid": "9053ee",
+  "card_ids": [
+   17600,
+   17629
+  ],
+  "character_card_id": 327,
+  "identity": [
+   {
+    "face": "https://steamusercontent-a.akamaihd.net/ugc/17187090720192617014/0F4D92F5FFA91BF822933524425D83BCADC6C188/",
+    "back": "https://steamusercontent-a.akamaihd.net/ugc/10735722809084769094/8E0C60DE8C937D24B3C896EBD2D49A70668953DC/"
+   }
+  ]
+ },
+ "fighters": {
+  "trex": {
+   "piece": "66036b",
+   "dial": "14f5f9",
+   "dial_max": 27
+  }
+ },
+ "tokens": {},
+ "counter_dials": {}
+}

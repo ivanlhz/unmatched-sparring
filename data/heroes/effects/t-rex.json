@@ -1,0 +1,363 @@
+{
+ "schema": 1,
+ "hero": "t-rex",
+ "notes": [
+  "Texts from unmatched-memory (Jurassic Park: Sattler vs. T-Rex); the 30 cards were read from the image of sheet 176 (docs/heroes/t-rex.md). No sidekick: every 'fighter' of hers is T. Rex (`hero`, `this`). 1v1 reading: 'your opponent' is the only rival.",
+  "No new DSL op: the large fighter is engine state (Fighter.tail, docs/heroes/t-rex.md), the move and place ops go through Game.move_fighter / place_fighter, and the selectors count both of her spaces."
+ ],
+ "ability": {
+  "text": "T-Rex is a large fighter. (She can attack up to 2 spaces away.) At the end of your turn, draw a card.",
+  "triggers": [
+   {
+    "id": "trex_draw",
+    "when": {
+     "event": "end_of_turn",
+     "player": "owner"
+    },
+    "ops": [
+     {
+      "op": "draw",
+      "player": "owner",
+      "amount": 1
+     }
+    ],
+    "notes": "Mandatory (the card says 'draw a card', no 'may'). It runs when the turn ends, before the hand limit is enforced, like Bigfoot's. The large-fighter rules (two spaces, reach 2) are `large` and `reach_spaces` of the HeroDef."
+   }
+  ],
+  "passives": [],
+  "notes": "The extended base, the move from either space and the reach over a fighter in between are engine rules, not card effects."
+ },
+ "cards": [
+  {
+   "title": "When Dinosaurs Ruled the Earth",
+   "copies": 4,
+   "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, draw 1 card, gain 1 action, and take 2 damage.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "draw",
+        "player": "owner",
+        "amount": 1
+       },
+       {
+        "op": "gain_action",
+        "amount": 1
+       },
+       {
+        "op": "damage",
+        "target": "this",
+        "amount": 2
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 2 / boost 3. 'You may BOOST this card' is `may_boost`. The three results come in the printed order (draw, gain an action, take 2 damage); the damage is effect damage to T. Rex.",
+   "may_boost": true
+  },
+  {
+   "title": "Reckless Lunge",
+   "copies": 3,
+   "text": "AFTER COMBAT: Deal 3 damage to the opposing fighter. Take 3 damage.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "damage",
+      "target": "opposing",
+      "amount": 3
+     },
+     {
+      "op": "damage",
+      "target": "this",
+      "amount": 3
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 3 / boost 4. 'Deal 3 damage to the opposing fighter. Then, take 3 damage': both are effect damage, the second one is taken even if the first defeated the opponent (the game is over then anyway)."
+  },
+  {
+   "title": "Commanding Impact",
+   "copies": 3,
+   "text": "AFTER COMBAT: Draw 1 card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "draw",
+      "player": "owner",
+      "amount": 1
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 5 / boost 2."
+  },
+  {
+   "title": "15,000 Pounds of Muscle",
+   "copies": 2,
+   "text": "DURING COMBAT: Ignore the value of your opponent's card. AFTER COMBAT: Take 2 damage.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "set_value",
+      "card": "opponent_card",
+      "ignore": true
+     }
+    ],
+    "after": [
+     {
+      "op": "damage",
+      "target": "this",
+      "amount": 2
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 3 / boost 3. 'Ignore the value of your opponent's card' is `set_value ignore` (the engine convention); the 2 damage is taken after the combat, effect damage."
+  },
+  {
+   "title": "Momentous Shift",
+   "copies": 3,
+   "text": "DURING COMBAT: If your fighter started this turn in a different space, this card's value is 5 instead.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "moved_this_turn",
+       "fighter": "this"
+      },
+      "then": [
+       {
+        "op": "set_value",
+        "card": "this",
+        "amount": 5
+       }
+      ]
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 3 / boost 2. The same text as Sinbad's and Bigfoot's. 'Started this turn in a different space' is the head's space (the turn-start bookkeeping keeps one space per fighter): a large fighter that moved always changed it."
+  },
+  {
+   "title": "Terrifying Roar",
+   "copies": 2,
+   "text": "IMMEDIATELY: Fighters cannot leave their space for the rest of the turn.",
+   "effects": {
+    "immediately": [
+     {
+      "op": "status",
+      "name": "cannot_leave_space",
+      "target": {
+       "side": "any",
+       "pick": "all"
+      },
+      "until": {
+       "event": "end_of_turn"
+      }
+     }
+    ],
+    "during": [],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 3 / boost 3. The same effect as Golden Bat's Terrifying Roar: every living fighter, T. Rex included, gets `cannot_leave_space` until the end of the current turn. She cannot move either (a large fighter that cannot leave her spaces stays put)."
+  },
+  {
+   "title": "Thrash",
+   "copies": 3,
+   "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, deal 1 damage to each opposing fighter in T. Rex's zone.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "damage",
+        "target": {
+         "side": "enemy",
+         "where": {
+          "zone_of": "this"
+         },
+         "pick": "all"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 2 / boost 2. 'Each opposing fighter in T-Rex's zone': any opposing fighter in a zone either of her two spaces is in (select.py counts both spaces of a large fighter).",
+   "may_boost": true
+  },
+  {
+   "title": "You're Just Making Her Angry",
+   "copies": 2,
+   "text": "DURING COMBAT: You may BOOST this card. AFTER COMBAT: If you won the combat, return this card to your hand.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "put_in_hand",
+        "cards": "this"
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Defense 1 / boost 1. Won the combat = the card's owner took no combat damage (the defender wins ties).",
+   "may_boost": true
+  },
+  {
+   "title": "Closer Than She Appears",
+   "copies": 3,
+   "text": "Move T. Rex up to 1 space. Draw 1 card. Gain 1 action.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "move",
+      "target": "hero",
+      "amount": 1,
+      "up_to": true,
+      "chooser": "owner"
+     },
+     {
+      "op": "draw",
+      "player": "owner",
+      "amount": 1
+     },
+     {
+      "op": "gain_action",
+      "amount": 1
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme, boost 2. The move is a large fighter's move of up to 1 space (head into a new space, tail follows; she may set off from either space)."
+  },
+  {
+   "title": "65 Million Years of Gut Instinct",
+   "copies": 2,
+   "text": "Choose a card in your discard pile other than 65 MILLION YEARS OF GUT INSTINCT and add it to your hand.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "put_in_hand",
+      "cards": {
+       "zone": "discard",
+       "player": "owner",
+       "amount": 1,
+       "chooser": "owner",
+       "except": "this"
+      }
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme, boost 3. Any card of the discard pile but this one (the scheme itself is already there when it resolves)."
+  },
+  {
+   "title": "Ripples in the Water",
+   "copies": 3,
+   "text": "Place T. Rex in any space in her zone. Then, each opponent with a fighter adjacent to T. Rex discards 1 random card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "place",
+      "target": "hero",
+      "where": {
+       "zone_of": "hero"
+      },
+      "chooser": "owner"
+     },
+     {
+      "op": "if",
+      "condition": {
+       "test": "exists",
+       "fighters": {
+        "side": "enemy",
+        "where": {
+         "adjacent_to": "hero"
+        }
+       }
+      },
+      "then": [
+       {
+        "op": "discard",
+        "cards": {
+         "zone": "hand",
+         "player": "opponent",
+         "pick": "random",
+         "amount": 1
+        }
+       }
+      ]
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme, boost 2. 'Any space in her zone' is any free space that shares a zone with either of her spaces; the head goes there and the tail to an adjacent free space (placing is not moving: no path, no hazard). Then the opponent discards one random card if any of their fighters is next to either of her spaces (1v1: 'each opponent' is the only rival)."
+  }
+ ],
+ "plugins": [],
+ "hidden_info": [
+  {
+   "card": "Ripples in the Water",
+   "rule": "The opponent discards 1 RANDOM card: when it is the human, they choose which position by the usual random discard (the bot never reads their hand)."
+  }
+ ],
+ "open_questions": [
+  "Pandemonium's T-Rex edges (16-13, 5-4, 27-2, 13-14): see docs/heroes/t-rex.md."
+ ]
+}

@@ -438,6 +438,9 @@ def _place(run, game, spec):
         if by_hand:
             game.placing.add(f.fid)
             table.note(run, op="place", fid=f.fid, where=_note_where(game, run, spec["where"]))
+        elif f.large:                          # a large fighter's tail goes next to its head (Game.place_fighter)
+            game.place_fighter(f, spot)
+            table.intent(game, op="place", fid=f.fid, owner=f.owner)
         elif spot != f.pos:
             origin, f.pos = f.pos, spot
             table.intent(game, op="place", fid=f.fid, owner=f.owner)
