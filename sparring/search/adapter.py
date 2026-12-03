@@ -637,7 +637,8 @@ class EngineState:
         # (`_boost_variants`), and two controllers of one process (ai_duel's A and B) share this cache: without them, one side's lists leaked into the other's search
         return (self.observer, self.weights, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
                 g.form(1 - g.turn) if self.phase == "start" else None,
-                tuple((f.fid, f.pos, f.hp) for f in g.fighters.values() if f.alive),
+                tuple((f.fid, f.pos, f.tail, f.hp) for f in g.fighters.values() if f.alive),       # a large fighter's tail decides who reaches whom
+                tuple(g.form(q) for q in (0, 1)),      # the identity of a hero with a cycle (Moon Knight) is part of the key at any phase
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
                 g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)

@@ -181,3 +181,24 @@ def test_a_large_fighter_is_not_placed_where_no_tail_fits(tmp_path):
     assert 0 not in options and 1 not in options and {2, 3, 4, 5, 6, 7} <= set(options)      # 0: its only neighbour is Medusa's
     with pytest.raises(RuleError):
         g.place_fighter(big, 0)
+
+
+# ---------- the search's cached move lists see the tail ----------
+def test_the_search_move_cache_tells_two_tails_apart(tmp_path):
+    import sparring.search.adapter as ad
+    from sparring.search.adapter import EngineState
+    b = line(tmp_path, zones={i: f"z{i}" for i in range(8)})
+
+    def attacks(tail):
+        g = Game.new(b, 1, bot_player=0, heroes=("t-rex", "medusa"))
+        rex, med = g.fighters["trex"], g.fighters["medusa"]
+        for f in g.fighters.values():
+            if f.fid not in ("trex", "medusa"):
+                f.alive, f.pos = False, None
+        rex.pos, rex.tail, med.pos = 4, tail, 1
+        g.turn = rex.owner
+        listed = any(m[0] == "attack" for m in EngineState(g, rex.owner).legal_moves())
+        return listed, g.can_attack(rex, med)
+    for order in ((3, 5), (5, 3)):
+        ad._moves_cache.clear()
+        assert [attacks(t) for t in order] == [(t == 3, t == 3) for t in order]
