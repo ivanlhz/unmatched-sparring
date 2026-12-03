@@ -1,3 +1,12 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
 sparring/heroes.py  moon-knight  identity cycle forms  2026-12-03 10:15Z
 sparring/session_translators.py  moon-knight  identity cycle forms  2026-12-03 10:15Z
+sparring/state.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+sparring/effects/state.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+sparring/effects/ops_core.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+tools/import_save.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+tools/validate_effects.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+sparring/session_bot_effects.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+sparring/session_jill.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+data/i18n/en.json  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+data/i18n/es.json  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
