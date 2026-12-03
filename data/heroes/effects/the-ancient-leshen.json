@@ -76,7 +76,10 @@
       },
       "hp": {
        "stat": "hp",
-       "fighter": "hero"
+       "fighter": {
+        "role": "hero",
+        "state": "defeated"
+       }
       },
       "chooser": "owner"
      },

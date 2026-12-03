@@ -178,3 +178,352 @@ def test_the_estimate_of_the_next_attack_counts_the_bonus_once_he_has_attacked(b
     g.attack(me, foe, give(g, 0, "Flock of Birds"), wall(g))
     assert g.attack_bonus(me, foe) == 3
     assert g.attack_bonus(g.fighters["wolf1"], foe) == 0
+
+
+# ---------------------------------------------------------------- the Wolves
+
+def test_summon_returns_a_defeated_wolf_into_the_leshens_zone_with_one_health(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf2"])
+    g.attack(me, foe, give(g, 0, "Primeval Slam"), wall(g))
+    wolf = g.fighters["wolf2"]
+    assert wolf.alive and wolf.hp == 1
+
+
+def test_summon_with_no_wolf_down_lets_the_leshens_owner_reposition_one_into_his_zone(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    where = spaces_free(g, zone_of="leshen")[0]
+    g.controllers[0].queue = [[True], ["wolf1"], [where]]
+    g.play_scheme(0, me, give(g, 0, "Strength of the Pack"))
+    assert g.fighters["wolf1"].pos == where and all(g.fighters[w].alive for w in WOLVES)
+
+
+def test_the_repositioning_is_optional(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    before = {w: g.fighters[w].pos for w in WOLVES}
+    g.controllers[0].queue = [[False]]
+    g.play_scheme(0, me, give(g, 0, "Strength of the Pack"))
+    assert {w: g.fighters[w].pos for w in WOLVES} == before
+
+
+def test_summon_with_no_free_space_in_the_zone_does_nothing_and_says_so(bprd, monkeypatch):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf2"])
+    shared = {me.pos, foe.pos}
+    monkeypatch.setattr(g.board, "share_zone", lambda a, c: a == c or {a, c} <= shared)
+    res = g.attack(me, foe, give(g, 0, "Primeval Slam"), wall(g))
+    assert not g.fighters["wolf2"].alive
+    assert any(t("narr.notice.wolf_no_space") in line for line in res.applied), res.applied
+
+
+def moves_asked(g):
+    return [r for r in g.controllers[0].requests if r.kind == "space" and r.extra.get("op") == "move"]
+
+
+def test_primeval_slam_moves_every_wolf_up_to_three_spaces_after_the_summon(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf2"])
+    g.attack(me, foe, give(g, 0, "Primeval Slam"), wall(g))
+    moved = moves_asked(g)
+    assert sorted(r.extra["fighter"] for r in moved) == WOLVES and all(r.extra["steps"] == 3 for r in moved)
+
+
+def test_primeval_guardian_moves_each_wolf_up_to_three_spaces_after_the_combat(bprd):
+    g = mk(bprd, turn=1)
+    foe, me = pair(g, FOE, "leshen")
+    away_from_leshen(g)
+    g.attack(foe, me, katana(g), give(g, 0, "Primeval Guardian"))
+    assert sorted(r.extra["fighter"] for r in moves_asked(g)) == WOLVES
+
+
+def test_a_defeated_wolf_is_not_moved(bprd):
+    g = mk(bprd, turn=1)
+    foe, me = pair(g, FOE, "leshen")
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    g.attack(foe, me, katana(g), give(g, 0, "Primeval Guardian"))
+    assert [r.extra["fighter"] for r in moves_asked(g)] == ["wolf2"]
+
+
+# ---------------------------------------------------------------- Strength of the Pack
+
+def test_strength_of_the_pack_summons_a_wolf_and_stays_in_play(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    pack = give(g, 0, "Strength of the Pack")
+    g.play_scheme(0, me, pack)
+    assert g.fighters["wolf1"].alive and g.fx.ongoing_card_id(0) == pack.card_id
+
+
+def test_strength_of_the_pack_heals_the_leshen_at_the_start_of_each_of_his_turns(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    g.play_scheme(0, me, give(g, 0, "Strength of the Pack"))
+    me.hp = 8
+    g.fx.emit("start_of_turn", 0)
+    assert me.hp == 9
+    g.fx.emit("start_of_turn", 0)
+    assert me.hp == 10
+
+
+def test_strength_of_the_pack_never_heals_above_the_maximum(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    g.play_scheme(0, me, give(g, 0, "Strength of the Pack"))
+    g.fx.emit("start_of_turn", 0)
+    assert me.hp == 13
+
+
+def test_strength_of_the_pack_stays_while_a_wolf_shares_the_leshens_zone_at_the_end_of_his_turn(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    pack = give(g, 0, "Strength of the Pack")
+    g.play_scheme(0, me, pack)
+    g.end_turn()
+    assert g.fx.ongoing_card_id(0) == pack.card_id and pack not in g.players[0].discard
+
+
+def test_strength_of_the_pack_is_discarded_at_the_end_of_his_turn_with_no_wolf_in_his_zone(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    pack = give(g, 0, "Strength of the Pack")
+    g.play_scheme(0, me, pack)
+    g.defeat(g.fighters["wolf1"])
+    g.defeat(g.fighters["wolf2"])
+    g.end_turn()
+    assert g.fx.ongoing_card_id(0) is None and pack in g.players[0].discard
+
+
+def test_the_pack_survives_the_opponents_turn_end_even_with_no_wolves_nearby(bprd):
+    """"At the end of YOUR turn": the opponent's turn ending does not discard it."""
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.defeat(g.fighters["wolf1"])
+    pack = give(g, 0, "Strength of the Pack")
+    g.play_scheme(0, me, pack)
+    g.end_turn()
+    g.defeat(g.fighters["wolf1"])
+    g.defeat(g.fighters["wolf2"])
+    g.end_turn()
+    assert g.fx.ongoing_card_id(0) == pack.card_id
+
+
+# ---------------------------------------------------------------- Vanish into Murder
+
+def test_vanish_into_murder_hits_each_opposing_fighter_in_his_zone_and_takes_him_off_the_board(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    foe_hp = foe.hp
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    assert foe.hp == foe_hp - 1
+    assert (me.alive, me.pos, me.off_board) == (False, None, True) and g.winner is None
+    assert counter_value(g, 0, "vanished") == 1
+
+
+def test_vanish_into_murder_spares_an_opposing_fighter_outside_his_zone_and_his_own_wolves(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    far = next(s for s in sorted(g.board.spaces, reverse=True) if not g.board.share_zone(me.pos, s) and all(f.pos != s for f in g.fighters.values() if f.alive))
+    foe.pos = far
+    wolf = g.fighters["wolf1"]
+    put_adjacent(g, "wolf1", "leshen")
+    hp = (foe.hp, wolf.hp)
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    assert (foe.hp, wolf.hp) == hp
+
+
+def test_he_comes_back_at_the_start_of_his_next_turn_with_the_health_he_left_with_and_draws(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    me.hp = 9
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    g.end_turn()
+    g.end_turn()
+    where = spaces_free(g)[-1]
+    g.controllers[0].queue = [[where]]
+    hand = len(g.players[0].hand)
+    g.turn = 0
+    g.begin_turn()
+    assert me.alive and me.pos == where and me.hp == 9 and not me.off_board
+    assert len(g.players[0].hand) == hand + 1 and counter_value(g, 0, "vanished") == 0
+
+
+def test_while_he_is_away_the_wolves_still_play_and_the_game_goes_on(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    put_adjacent(g, "wolf1", FOE)
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    res = g.attack(g.fighters["wolf1"], foe, give(g, 0, "Disturbing Howls"), wall(g))
+    assert res.atk_value == 1 and g.winner is None and not me.alive
+
+
+def test_he_does_not_come_back_before_his_owners_next_turn(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    g.end_turn()
+    g.begin_turn()                                      # the opponent's start of turn
+    assert not me.alive and me.pos is None
+
+
+# ---------------------------------------------------------------- the other cards
+
+def test_flock_of_birds_lets_him_place_himself_in_any_space(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    where = spaces_free(g)[-1]
+    g.controllers[0].queue = [[True], [where]]
+    g.attack(me, foe, give(g, 0, "Flock of Birds"), wall(g))
+    assert me.pos == where
+
+
+def test_flock_of_birds_may_be_declined(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    here = me.pos
+    g.controllers[0].queue = [[False]]
+    g.attack(me, foe, give(g, 0, "Flock of Birds"), wall(g))
+    assert me.pos == here
+
+
+def test_nature_abounds_draws_one_card_per_fighter_of_his_next_to_the_opposing_fighter(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    put_adjacent(g, "wolf1", FOE)
+    put_adjacent(g, "wolf2", FOE)
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Nature Abounds"), wall(g))
+    assert len(g.players[0].hand) == hand + 3 - 0         # the Leshen, both Wolves; the played card left the hand and the draws came in
+
+
+def test_nature_abounds_draws_nothing_with_nobody_of_his_adjacent(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    foe.pos = next(s for s in spaces_free(g, zone_of="leshen") if s not in g.board.adj[me.pos])
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Nature Abounds"), wall(g))
+    assert len(g.players[0].hand) == hand
+
+
+def test_command_the_forest_makes_the_opponent_discard_when_he_wins(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    for _ in range(3):
+        hand_of(g, 1, "Katana")
+    g.controllers[1].queue = [lambda req: [req.options[0]]]
+    cards = len(g.players[1].hand)
+    g.attack(me, foe, give(g, 0, "Command the Forest"), None)
+    assert len(g.players[1].hand) == cards - 1
+
+
+def test_command_the_forest_discards_nothing_when_he_loses(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    hand_of(g, 1, "Katana")
+    defense = wall(g)
+    cards = len(g.players[1].hand)
+    g.attack(me, foe, give(g, 0, "Command the Forest"), defense)
+    assert len(g.players[1].hand) == cards - 1       # only the wall that defended
+    assert not any(r.kind == "cards" for r in g.controllers[1].requests)
+
+
+def test_disturbing_howls_moves_the_opposing_fighter_and_gains_an_action(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    put_adjacent(g, "wolf1", FOE)
+    g.actions_left = 2
+    g.attack(g.fighters["wolf1"], foe, give(g, 0, "Disturbing Howls"), wall(g))
+    moved = [r for r in g.controllers[0].requests if r.kind == "space" and r.extra.get("fighter") == foe.fid]
+    assert moved and moved[0].extra["steps"] == 2
+    assert g.actions_left == 2           # one spent on the attack, one gained
+
+
+def test_planted_feet_draws_when_the_fighter_has_not_left_its_space(bprd):
+    g = mk(bprd)
+    g.fx.emit("start_of_turn", 0)
+    me, foe = pair(g, "leshen", FOE)
+    g.fx.turn_start_pos["leshen"] = me.pos
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Planted Feet"), wall(g))
+    assert len(g.players[0].hand) == hand + 1
+
+
+def test_planted_feet_draws_nothing_when_the_fighter_moved_this_turn(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    g.fx.turn_start_pos["leshen"] = next(s for s in sorted(g.board.spaces) if s != me.pos)
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Planted Feet"), wall(g))
+    assert len(g.players[0].hand) == hand
+
+
+def test_wily_fighting_hits_every_opposing_fighter_next_to_the_fighter_that_played_it(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    hp = foe.hp
+    g.attack(me, foe, give(g, 0, "Wily Fighting"), wall(g))
+    assert foe.hp == hp - 1
+
+
+def test_harrying_strike_adds_two_for_each_of_his_fighters_next_to_the_opposing_fighter(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    wolf = g.fighters["wolf1"]
+    put_adjacent(g, "wolf1", FOE)
+    res = g.attack(wolf, foe, give(g, 0, "Harrying Strike"), wall(g))
+    assert res.atk_value == 2 + 2 * 2          # the Leshen and the Wolf itself
+
+
+def test_harrying_strike_counts_the_wolf_that_plays_it(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    foe.pos = next(s for s in sorted(g.board.spaces, reverse=True) if not g.board.share_zone(me.pos, s) and all(f.pos != s for f in g.fighters.values() if f.alive))
+    put_adjacent(g, "wolf1", FOE)
+    res = g.attack(g.fighters["wolf1"], foe, give(g, 0, "Harrying Strike"), wall(g))
+    assert res.atk_value == 2 + 2
+
+
+def test_primeval_guardian_discards_the_top_of_the_opponents_deck_and_adds_its_boost_to_their_attack(bprd):
+    g = mk(bprd, turn=1)
+    foe, me = pair(g, FOE, "leshen")
+    attack = katana(g)
+    deck_before = list(g.players[1].deck)
+    res = g.attack(foe, me, attack, give(g, 0, "Primeval Guardian"))
+    milled = [c for c in deck_before if c not in g.players[1].deck]
+    assert len(milled) == 1 and milled[0] in g.players[1].discard
+    assert res.atk_value == 6 + milled[0].boost
+
+
+def test_primeval_guardian_with_an_empty_deck_adds_nothing(bprd):
+    g = mk(bprd, turn=1)
+    foe, me = pair(g, FOE, "leshen")
+    g.players[1].deck.clear()
+    res = g.attack(foe, me, katana(g), give(g, 0, "Primeval Guardian"))
+    assert res.atk_value == 6
