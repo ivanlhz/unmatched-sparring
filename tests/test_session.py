@@ -32,6 +32,8 @@ class Table:
         self.found_type = "Custom_Token"                  # type find_pieces_by_name reports
         self.name_prefix = ""                             # TTS colour tag in front of the pieces' names ("[6f2176]")
         self.positions: dict[str, int] = {}
+        self.tails: dict[str, int] = {}              # a large fighter's second space (move_large_piece), by nickname
+        self.large_moves: list[tuple[str, int, int]] = []
         self.bot_hand: list[int] = []
         self.bot_deck: list[int] = []
         self.bot_play: list[int] = []
@@ -165,6 +167,8 @@ class Table:
             else:
                 out[g] = {"found": True, "space": self.positions[name], "dist": self.piece_dist.get(name, 0.1),
                           "type": "Custom_Token", "name": self.name_prefix + name}
+                if self.tails.get(name) is not None:      # only a large fighter's miniature ever has one
+                    out[g]["tail"] = self.tails[name]
         return out
 
     def do_find_pieces_by_name(self, s):
@@ -191,6 +195,19 @@ class Table:
         self.moves.append((self.guid_name[guid], space))
         self.positions[self.guid_name[guid]] = space
         self.piece_dist.pop(self.guid_name[guid], None)
+        return {"moved": guid}
+
+    def do_move_large_piece(self, s):
+        guid = re.search(r'getObjectFromGUID\("(\w+)"\)', s.split("local obj")[1]).group(1)
+        head, tail = (int(v) for v in re.findall(r"spaceWorld\((\d+)\)", s)[:2])
+        if guid in self.move_fails or guid in self.missing_pieces:
+            return {"moved": False}
+        name = self.guid_name[guid]
+        self.moves.append((name, head))
+        self.large_moves.append((name, head, tail))
+        self.positions[name] = head
+        self.tails[name] = tail
+        self.piece_dist.pop(name, None)
         return {"moved": guid}
 
     def do_read_health_dials(self, s):

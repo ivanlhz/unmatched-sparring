@@ -153,13 +153,42 @@ def _board_prelude(board: Board, override: str | None = None) -> str:
             "local function spaceWorld(id) local c = snaps[id]; return board.positionToWorld(Vector(c[1], 0, c[2])) end\n")
 
 
+LARGE_HEAD_YAW = 0.0      # degrees added to a large miniature's rotation to get the direction its HEAD faces (0: the model's forward axis is the head; calibrate live)
+
+# Reads a large fighter's miniature (T. Rex: one model on two spaces): the two anchors nearest to its centre are its spaces and the one
+# it faces (rotation Y, TTS: 0 looks along +Z) is the HEAD. `dist` is the distance from the centre to the middle of the two anchors, so
+# the off-board check works as for a one-space piece. Needs `world` (anchor id -> world position).
+_LARGE_READ_LUA = """local function largeRead(obj)
+  local p = obj.getPosition()
+  local first, second, d1, d2 = nil, nil, 1e18, 1e18
+  for id, w in pairs(world) do
+    local d = (w.x - p.x) ^ 2 + (w.z - p.z) ^ 2
+    if d < d1 then second, d2, first, d1 = first, d1, id, d
+    elseif d < d2 then second, d2 = id, d end
+  end
+  if second == nil then return first, nil, math.sqrt(d1) end
+  local a, b = world[first], world[second]
+  local yaw = math.rad(obj.getRotation().y + %s)
+  local fx, fz = math.sin(yaw), math.cos(yaw)
+  local head, tail = first, second
+  if (b.x - p.x) * fx + (b.z - p.z) * fz > (a.x - p.x) * fx + (a.z - p.z) * fz then head, tail = second, first end
+  return head, tail, math.sqrt(((a.x + b.x) / 2 - p.x) ^ 2 + ((a.z + b.z) / 2 - p.z) ^ 2)
+end
+""" % LARGE_HEAD_YAW
+
+
+def _large_set(large) -> str:
+    return "{" + ", ".join(f"[{_guid(g)}] = true" for g in large) + "}"
+
+
 @_registered
-def piece_spaces_by_guid(board: Board, guids: list[str], board_guid: str | None = None) -> str:
+def piece_spaces_by_guid(board: Board, guids: list[str], board_guid: str | None = None, large: tuple[str, ...] = ()) -> str:
     """Space (nearest anchor point in XZ), distance to it, type and name of each piece by GUID.
 
     `dist` lets the caller discard pieces far from the board; a GUID that does not exist comes out as `found = false`.
     With no board on the table (the official save, before the map is taken out) there is nothing to measure against: the
-    answer is `{no_board = true}` instead of a Lua error, and the caller treats every piece as off the board."""
+    answer is `{no_board = true}` instead of a Lua error, and the caller treats every piece as off the board.
+    `large`: the GUIDs of large fighters' miniatures: their entry says `space` (the head) and `tail` (the other space, see `_LARGE_READ_LUA`)."""
     if not isinstance(guids, (list, tuple)):
         raise TypeError("GUID list expected")
     wanted = "{" + ", ".join(_guid(g) for g in guids) + "}"
@@ -167,11 +196,15 @@ def piece_spaces_by_guid(board: Board, guids: list[str], board_guid: str | None 
 local wanted = {wanted}
 local world = {{}}
 for id, _ in pairs(snaps) do world[id] = spaceWorld(id) end
+{_LARGE_READ_LUA}local large = {_large_set(large)}
 local out = {{}}
 for _, g in ipairs(wanted) do
   local obj = getObjectFromGUID(g)
   if obj == nil then
     out[g] = {{found = false}}
+  elseif large[g] then
+    local head, tail, dist = largeRead(obj)
+    out[g] = {{found = true, space = head, tail = tail, dist = dist, type = obj.type, name = obj.getName()}}
   else
     local p = obj.getPosition()
     local best, bd = nil, 1e18
@@ -2264,6 +2297,26 @@ return JSON.encode({{moved = obj.getGUID()}})
 """
 
 
+@_registered
+def move_large_piece(board: Board, guid: str, head: int, tail: int, board_guid: str | None = None, upright: bool = False) -> str:
+    """Takes a large fighter's miniature to its two spaces: its centre goes to the middle of the two anchors and it turns to face
+    the head (the inverse of `_LARGE_READ_LUA`); `moved = false` if the GUID does not exist."""
+    for space in (head, tail):
+        if space not in board.spaces:
+            raise ValueError(f"unknown space {space}")
+    return "-- sparring:move_large_piece\n" + _board_prelude(board, board_guid) + _STAND_UP_LUA + f"""local h, t = spaceWorld({_i(head)}), spaceWorld({_i(tail)})
+local obj = getObjectFromGUID({_guid(guid)})
+if obj == nil then return JSON.encode({{moved = false}}) end
+{"standUp(obj)" if upright else ""}
+local cx, cz = (h.x + t.x) / 2, (h.z + t.z) / 2
+obj.setPositionSmooth(Vector(cx, h.y + {_f(LIFT)}, cz), false, true)
+local yaw = math.deg(math.atan2(h.x - t.x, h.z - t.z)) - {_f(LARGE_HEAD_YAW)}
+local r = obj.getRotation()
+obj.setRotationSmooth(Vector(r.x, yaw, r.z), false, true)
+return JSON.encode({{moved = obj.getGUID()}})
+"""
+
+
 def _ping_lua(seat_colors: list[str], attacker_guids: list[str], target_guids: list[str]) -> str:
     """Lua snippet that pings the attacker and, a bit later, the target (first GUID that exists in each
     list: a miniature may have several depending on its form). It pings the first seated seat of `seat_colors` or, if
@@ -2623,6 +2676,7 @@ class SnapSpec:
     human_skip_zones: tuple[str, ...] = ()
     bot_basket: tuple[str, float, float] | None = None      # Little Red's Basket (GUID, x, z) of the side that plays her: the cards lying on it are read too
     human_basket: tuple[str, float, float] | None = None
+    large: tuple[str, ...] = ()               # GUIDs of large fighters' miniatures: read with their two spaces (`_LARGE_READ_LUA`)
 
 
 def _pairs(spots) -> str:
@@ -2698,10 +2752,14 @@ snap.ongoing_human = {_ongoing_lua(spec.human_ongoing_spot, spec.reveal_radius)}
 {_basket_snapshot_lua(spec)}local world = {{}}
 for id, _ in pairs(snaps) do world[id] = spaceWorld(id) end
 snap.pieces = {{}}
+{_LARGE_READ_LUA}local large = {_large_set(spec.large)}
 for _, g in ipairs({_guid_list(spec.pieces)}) do
   local obj = getObjectFromGUID(g)
   if obj == nil then
     snap.pieces[g] = {{found = false}}
+  elseif large[g] then
+    local head, tail, dist = largeRead(obj)
+    snap.pieces[g] = {{found = true, space = head, tail = tail, dist = dist, type = obj.type, name = obj.getName()}}
   else
     local p = obj.getPosition()
     local best, bd = nil, 1e18

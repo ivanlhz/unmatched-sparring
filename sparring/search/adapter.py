@@ -220,7 +220,7 @@ def reach(game: Game, f: Fighter, steps: int, through: bool = False) -> frozense
     """`Game.legal_moves` with a cache (a fighter immobilized by an effect, Burning Barrier, stays where it is)."""
     if not game.fx.can_move(f):
         return frozenset({f.pos})
-    if through == "sidekicks" or tracks.free_spaces(game, f):     # a move through the rivals' sidekicks only, or one over John Henry's tracks (not worth a cache entry)
+    if f.large or through == "sidekicks" or tracks.free_spaces(game, f):     # a large fighter (two spaces), a move through the rivals' sidekicks only, or one over John Henry's tracks (not worth a cache entry)
         return frozenset(game.legal_moves(f, steps, through))
     own = frozenset(game.occupied(f.owner) - {f.pos})
     enemy = frozenset(game.occupied(1 - f.owner))

@@ -13,6 +13,7 @@ NOW = 0
 local atan = math.atan
 math.atan = function(y, x) assert(x == nil, "two-argument math.atan is Lua 5.3+: MoonSharp (Lua 5.2) wants math.atan2") return atan(y) end
 math.tointeger, utf8 = nil, nil
+math.atan2 = math.atan2 or function(y, x) return atan(y, x) end     -- MoonSharp has it; Lua 5.4 does not
 WAITS = {}
 DYING = {}
 local function vec(x, y, z) return {x = x, y = y, z = z} end

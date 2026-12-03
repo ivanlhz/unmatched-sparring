@@ -1,8 +1,4 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
 sparring/session_jill.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
-sparring/tts/lua.py  trex  large piece on the table (read/move), search reach  10:20Z
-sparring/session.py  trex  large piece on the table (read/move), search reach  10:20Z
-sparring/search/adapter.py  trex  large piece on the table (read/move), search reach  10:20Z
-tests/test_session.py  trex  large piece on the table (read/move), search reach  10:20Z
 sparring/ai_medusa.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
 sparring/effects/table.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z

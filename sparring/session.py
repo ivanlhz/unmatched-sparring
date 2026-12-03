@@ -956,6 +956,7 @@ class Session:
         staged = []
         for fid, space in plan.items():
             g.fighters[fid].pos = space
+            self._seat_tail(g.fighters[fid])
             staged.append((fid, space, self._move_stage(fid, space, pieces)))
             if not self.cfg.batch and not staged[-1][2]():
                 raise SessionError(t("err.move_piece", name=self._name(g.fighters[fid]), space=space))
@@ -967,11 +968,21 @@ class Session:
         def placed() -> bool:
             pieces = self._table_pieces()
             return all((pieces.get(fid) or {}).get("found") and pieces[fid].get("space") == sp
+                       and (not g.fighters[fid].large or pieces[fid].get("tail") == g.fighters[fid].tail)
                        for fid, sp in plan.items())
         if not self._settle(placed):
             raise SessionError(t("err.bot_pieces"))
         self.say(t("setup.bot_places", places="; ".join(t("setup.bot_place_item", name=self._name(g.fighters[fid]), zone=zone_text(g, sp))
                                                        for fid, sp in plan.items())))
+
+    def _seat_tail(self, f: Fighter) -> None:
+        """A large fighter put on a starting space (`f.pos`) takes the nearest free adjacent space as its tail, preferring the head's zone
+        (docs/heroes/t-rex.md: placement). No-op for any other fighter."""
+        if not f.large:
+            return
+        g = self.game
+        taken = {c for o in g.fighters.values() if o.alive and o is not f for c in g.cells(o)} | {f.pos}
+        f.tail = g.board.nearest_free(f.pos, taken, zone_of=f.pos, adjacent_to=f.pos)
 
     def _setup_place_hero(self) -> None:
         """The human's hero leaves from their starting space (fixed by the rulebook): the bot places it, verifies it
@@ -982,12 +993,13 @@ class Session:
         hero = g.hero(self.human)
         space = g.start_spaces[self.human]
         hero.pos = space
+        self._seat_tail(hero)
         if not self._move_piece(hero.fid, space):
             raise SessionError(t("err.move_piece", name=self._name(hero), space=space))
 
         def placed() -> bool:
             info = self._table_pieces().get(hero.fid) or {}
-            return bool(info.get("found")) and info.get("space") == space
+            return bool(info.get("found")) and info.get("space") == space and (not hero.large or info.get("tail") == hero.tail)
         if not self._settle(placed):
             raise SessionError(t("err.hero_not_at_start", name=self._name(hero)))
         s["hero_placed"] = True
@@ -4657,7 +4669,7 @@ class Session:
                 (c.human_deck_guid,) if c.human_deck_guid else (),
                 (tuple(c.human_deck_spot),) if c.human_deck_spot else (), c.deck_exclude_radius,
                 (c.bot_card_spot[0], c.bot_card_spot[2]), tuple(c.human_card_spot), c.reveal_radius,
-                tuple(pieces), tuple(dials), human_deck=c.human_deck_guid,
+                tuple(pieces), tuple(dials), human_deck=c.human_deck_guid, large=tuple(self._large_guids()),
                 bot_ongoing_spot=(c.bot_ongoing_spot[0], c.bot_ongoing_spot[2]) if c.bot_ongoing_spot else None,
                 human_ongoing_spot=tuple(c.human_ongoing_spot) if c.human_ongoing_spot else None,
                 bot_skip_zones=self._skip_zones("bot"), human_skip_zones=self._skip_zones("human"),
@@ -4694,6 +4706,8 @@ class Session:
                 return False
             if info["found"] and not (num(info.get("space"), 0, 10 ** 4) and num(info.get("dist"), 0, 10 ** 7)
                                       and (spaces is None or info["space"] in spaces)):
+                return False
+            if info["found"] and info.get("tail") is not None and not (num(info["tail"], 0, 10 ** 4) and (spaces is None or info["tail"] in spaces)):
                 return False
         for g, info in snap["dials"].items():
             if not isinstance(g, str) or not isinstance(info, dict) or not isinstance(info.get("found"), bool):
@@ -5719,9 +5733,14 @@ class Session:
     def _guids(self, fid: str) -> list[str]:
         return piece_guids(self.cfg.pieces[fid])
 
+    def _large_guids(self) -> list[str]:
+        """The GUIDs of the miniatures of large fighters (T. Rex): the table read gives them a `tail` next to their `space` (the head)."""
+        return sorted({g for fid, f in self.game.fighters.items() if f.large and fid in self.cfg.pieces for g in self._guids(fid)})
+
     def _table_pieces(self) -> dict[str, dict]:
-        """fid -> {found, space, dist, type, name, guid} read by GUID (a single call). If the miniature has
-        several GUIDs (one per state), the one that exists on the table counts."""
+        """fid -> {found, space, dist, type, name, guid} read by GUID (a single call); a large fighter's also says `tail` (the second space
+        it covers, None when the table does not show two adjacent spaces). If the miniature has several GUIDs (one per state), the one that
+        exists on the table counts."""
         guids = sorted({g for fid in self.cfg.pieces for g in self._guids(fid)})
         if self.cfg.batch:
             found = self._view("pieces")["pieces"]
@@ -5729,7 +5748,7 @@ class Session:
                 self.snap = None
                 found = self._view("pieces")["pieces"]
         else:
-            found = self.client.call_lua(lua.piece_spaces_by_guid(self.game.board, guids))
+            found = self.client.call_lua(lua.piece_spaces_by_guid(self.game.board, guids, large=tuple(self._large_guids())))
         found = found if isinstance(found, dict) else {}
         if not self._resolving:
             # A GUID that holds another hero's piece is always looked into; a GUID with nothing at it only on the first read
@@ -5836,13 +5855,19 @@ class Session:
         if self.cfg.batch:
             info = (pieces if pieces is not None else self._table_pieces()).get(fid) or {}
             order = [info["guid"]] if info.get("found") else guids
-        first = self._w(lua.move_piece(self.game.board, order[0], space, upright=self._stands(fid)), "pieces")
+        f = self.game.fighters[fid]
+        tail = f.tail if f.large and f.pos == space else None          # a large fighter's miniature goes to both of its spaces
+
+        def put(guid: str):
+            if tail is not None:
+                return self._w(lua.move_large_piece(self.game.board, guid, space, tail, upright=self._stands(fid)), "pieces")
+            return self._w(lua.move_piece(self.game.board, guid, space, upright=self._stands(fid)), "pieces")
+        first = put(order[0])
 
         def moved() -> bool:
             if (first.result or {}).get("moved"):
                 return True
-            return any((self._w(lua.move_piece(self.game.board, g, space, upright=self._stands(fid)), "pieces").result or {}).get("moved")
-                       for g in order[1:])
+            return any((put(g).result or {}).get("moved") for g in order[1:])
         return moved
 
     def _move_piece(self, fid: str, space: int) -> bool:
@@ -6015,6 +6040,16 @@ class Session:
             changed |= self._guids(fid) != before
         return changed
 
+    def _large_info(self, f: Fighter, info: dict) -> dict:
+        """The table's reading of a large fighter's miniature with its tail checked: the two spaces must be adjacent and free of other
+        pieces; otherwise the head alone is trusted and the tail stays where the engine has it (the engine's own tail, when the head did not
+        move; the one the move would give, otherwise). A tail the table shows without a head move is a rotation by hand: taken as a placement."""
+        tail = info.get("tail")
+        board = self.game.board
+        if tail is None or not board.adjacent(info["space"], tail):
+            return {**info, "tail": f.tail if info["space"] == f.pos else None}
+        return info
+
     def sync_positions(self) -> None:
         self.illegal_hand_moves, self._illegal_fresh = {}, set()
         session_tracks.sync(self)                 # John Henry's track tokens first: they decide what his walk cost and which spaces are his paths
@@ -6027,6 +6062,8 @@ class Session:
             f = self.game.fighters[fid]
             if not f.alive:
                 continue
+            if f.large and info.get("found"):
+                info = self._large_info(f, info)
             quiet = self.setup is not None        # during setup no pieces are placed yet: nothing to warn about
             name, guid = self._name(f), "/".join(self._guids(fid))
             if quiet and not self._on_board(info):
@@ -6061,7 +6098,7 @@ class Session:
                     # the human moved this piece by hand: only the two ends are known, so the least-hazard shortest way is charged
                     with self._announcing_departure():
                         before = list(self.game.fx.paths)
-                        self.game.walk(f, info["space"], None)
+                        self.game.walk(f, info["space"], None, **({"tail": info["tail"]} if f.large and info.get("tail") is not None else {}))
                         if not effect_move:                       # an effect's move by hand is not part of the Maneuver's walk
                             self._maneuver_walked(f, before)      # John Henry's Maneuver: a waypoint, its paths settled at End action
                 else:
@@ -6072,6 +6109,8 @@ class Session:
                     if info["space"] != f.pos:
                         self.game.placing.discard(fid)
                     f.pos = info["space"]
+                    if f.large and info.get("tail") is not None:
+                        f.tail = info["tail"]
                     if moved_from is not None:
                         self._departed_by_hand(f, moved_from, moved=not placed)
                 for kind in ("missing", "off", "pinned", "illegal"):
