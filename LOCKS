@@ -10,13 +10,3 @@ docs/effects-dsl.md  leshen  Leshen docs, config comment, trigger titles  2026-1
 config/table.json  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z
 data/i18n/en.json  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z
 data/i18n/es.json  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z
-sparring/state.py  shredder  engine hooks, registration  10:37Z
-sparring/effects/state.py  shredder  engine hooks, registration  10:37Z
-sparring/effects/ops_core.py  shredder  engine hooks, registration  10:37Z
-sparring/effects/table.py  shredder  engine hooks, registration  10:37Z
-sparring/session_translators.py  shredder  engine hooks, registration  10:37Z
-tests/test_heroes.py  shredder  engine hooks, registration  10:37Z
-tests/test_card_identity.py  shredder  engine hooks, registration  10:37Z
-tests/test_d1_bot_cards.py  shredder  engine hooks, registration  10:37Z
-tests/test_effects_schema.py  shredder  engine hooks, registration  10:37Z
-tests/test_tts_translators.py  shredder  engine hooks, registration  10:37Z
