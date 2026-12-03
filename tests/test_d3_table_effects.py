@@ -198,6 +198,10 @@ class FxTable(Table):
         out["read"] = {g: self.archer_rot.get(g, 0.0) for g in reads if g not in self.missing_pieces}
         return out
 
+    def do_set_token_face(self, s):
+        """A two-faced token turned to a Z rotation (Nikola Tesla's coils on either seat): the fake keeps no faces."""
+        return {"rot_z": float(re.search(r"local want = ([\d.]+) % 360", s).group(1)), "flipped": True}
+
     def do_flip_token(self, s):
         self.flipped.append(re.search(r'getObjectFromGUID\("(\w+)"\)', s).group(1))
         return {"rot_z": 0, "flipped": True}

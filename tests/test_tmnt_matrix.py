@@ -65,6 +65,19 @@ def lay_the_ambush_card(session, table) -> None:
     session.snap = None
 
 
+def lay_the_milled_cards(session, table) -> None:
+    """A card that discards the top of the human's deck (X-Ray Radiation, Lady Justice) is done blind by the bot's Lua; the fake table has no real deck,
+    so the bot asks for the cards by hand: the scripted human lays that many of the cards offered on their discard pile (a mill takes cards off the
+    deck, never out of the hand) and then presses Done."""
+    paused = session._paused()
+    req = paused[2].awaiting if paused is not None else None
+    if req is None or req.kind != "cards" or req.extra.get("pile_mode") != "blind" or not req.extra.get("rival_deck"):
+        return
+    for card_id in [i for i in req.options if i not in table.human_discard and i not in table.human_hand][:int(req.extra.get("times") or 1)]:
+        table.human_discard.append(card_id)
+    session.snap = None
+
+
 def assert_second_attack_not_stranded(session, game) -> None:
     """A double attack's second part waits only for the AFTER step of the first combat: it must start on the attacker's own turn, never
     be carried into the other player's turn."""
@@ -76,6 +89,7 @@ def human_step(session, table, game) -> list[str]:
     """One click of the scripted human."""
     assert_second_attack_not_stranded(session, game)
     lay_the_ambush_card(session, table)
+    lay_the_milled_cards(session, table)
     settle_owed_discard(session, table, game)
     place_by_hand(session, table)
     if session._paused() is not None:
