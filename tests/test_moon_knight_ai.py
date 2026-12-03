@@ -80,6 +80,23 @@ def test_as_moon_knight_the_rival_is_more_exposed_to_him_because_he_walks_2_more
     assert as_moon_knight > leaf(g, 1).threat(1)[0]
 
 
+def test_the_search_move_cache_tells_two_identities_apart(bprd):
+    """The cached move lists key on the identity of both heroes (`EngineState._signature`): the same position as Moon Knight and as Mr. Knight is two entries."""
+    import sparring.search.adapter as ad
+    g = mk(bprd)
+    pair(g, "moonknight", "hellboy")
+    give(g, 0, "Feint")
+    signatures = []
+    ad._moves_cache.clear()
+    for identity in (MK, MR, MK):
+        become(g, identity)
+        state = EngineState(g, 0)
+        state.legal_moves()
+        signatures.append((state._signature(), len(ad._moves_cache)))
+    assert signatures[0][0] != signatures[1][0] and signatures[0][0] == signatures[2][0]
+    assert [n for _, n in signatures] == [1, 2, 2], "Moon Knight again is the first entry, not a third"
+
+
 # ---------------------------------------------------------------- I'm Not Real is priced
 
 def test_as_mr_knight_he_changes_because_the_next_identity_after_moon_knight_is_the_attack_turn(bprd):

@@ -99,7 +99,7 @@ class HeroTable:
         out = [self.deck_guid]
         for f in self.fighters.values():
             out += [*f.pieces, *([f.dial] if f.dial else []), *([f.dial_flipped] if f.dial_flipped else [])]
-        return out + [*self.tokens.values(), *self.counter_dials.values()]
+        return out + [*self.tokens.values(), *self.counter_dials.values(), *self.identity_card]
 
 
 def card_shift(table: HeroTable, deck_id: int) -> int:

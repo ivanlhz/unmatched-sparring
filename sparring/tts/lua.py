@@ -1994,7 +1994,8 @@ MAX_CLEAR_MAPS = 64
 
 @_registered
 def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_keys: list[str],
-                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = (), zones: tuple[str, ...] = ()) -> str:
+                limits: tuple[float, float], extras: tuple[str, ...] = (), boxes: tuple = (), zones: tuple[str, ...] = (),
+                id_cards: tuple[str, ...] = ()) -> str:
     """Destroys what a previous game left of its heroes and its map, and nothing else ("Clean table" of the pre-game gate).
 
     `heroes` = (CardID range, identity, CardID of the character card[, CardIDs of the hero's other character cards: Elektra
@@ -2010,6 +2011,8 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
         `names` (an object spawned from a copy may have a GUID of its own);
       - a Deck whose GUID is in `extras` (a hero's deck the bot never reads, Pandora's Miseries), whatever its cards: their
         CardIDs may collide with another hero's character card (Houdini's 17700 is the first Misery's);
+      - a Card whose GUID is in `id_cards` (Moon Knight's ID card in each of its states: the states 2 and 3 have CardID 55000, the first card of his
+        sheet, and images of their own, so neither the CardID range nor the deck image finds them);
       - a Card or Deck of the Misery images of `boxes` (identities, CardID % 100 below `MAX_BOX_SLOTS`: TTS renumbers the DeckID, so no
         absolute CardID), whatever its GUID: the loose Miseries a game left on the table;
       - a Scripting zone whose NAME is one of `zones` (Blackbeard's Treasury zone, `lua_blackbeard.ZONE_NAME`: the bot made it and named
@@ -2026,6 +2029,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
                      for rng, identity, card, *more in heroes)
     mine = "{" + ", ".join(f"[{_guid(g)}] = true" for g in guids) + "}"
     extra = "{" + ", ".join(f"[{_guid(g)}] = true" for g in extras) + "}"
+    id_card = "{" + ", ".join(f"[{_guid(g)}] = true" for g in id_cards) + "}"
     miseries = "{" + ", ".join(_identity(identity) for identity in boxes) + "}"
     named_zones = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in zones) + "}"
     wanted = "{" + ", ".join(f"[{lua_str(n)}] = true" for n in names) + "}"
@@ -2034,6 +2038,7 @@ def clear_setup(heroes: list[tuple], guids: list[str], names: list[str], map_key
 {_IMAGE_LUA}local HEROES = {{{rows}}}
 local MINE, NAMES, MAPS = {mine}, {wanted}, {keys}
 local EXTRA = {extra}
+local ID_CARDS = {id_card}
 local MISERIES = {miseries}
 local ZONES = {named_zones}
 local LIMIT_X, LIMIT_Z = {_f(limits[0])}, {_f(limits[1])}
@@ -2089,7 +2094,7 @@ for _, o in ipairs(getObjects()) do
     for _, c in ipairs(cards) do
       if heroCard(c, data.CustomDeck) or misery(c, data.CustomDeck) then hero = hero + 1 else other = other + 1 end
     end
-    if EXTRA[o.getGUID()] or (hero > 0 and other == 0) then
+    if EXTRA[o.getGUID()] or ID_CARDS[o.getGUID()] or (hero > 0 and other == 0) then
       table.insert(doomed, {{o, "cards"}})
     elseif hero > 0 then
       table.insert(out.mixed, o.getGUID())
@@ -2402,11 +2407,12 @@ return JSON.encode({{placed = false}})
 @_registered
 def read_cards_at(x: float, z: float, radius: float = 2.0) -> str:
     """Reads the FACE-UP cards within `radius` of (x, z): CardID and GUID. The ONGOING spots of E2 (a scheme left
-    face up there); a face-down card is never read (it would reveal a hidden card)."""
+    face up there); a face-down card is never read (it would reveal a hidden card). A character card ("ID - ...": Moon Knight's ID card has
+    CardID 55000 in states 2 and 3, the same as his first playing card) is never read as a playing card."""
     return f"""-- sparring:read_cards_at
 local out = {{}}
 for _, o in ipairs(getObjects()) do
-  if o.type == "Card" and not o.is_face_down and o.getName() ~= "SparringZoom" then
+  if o.type == "Card" and not o.is_face_down and o.getName() ~= "SparringZoom" and string.sub(o.getName(), 1, 5) ~= "ID - " then
     local p = o.getPosition()
     if (p.x - {_f(x)}) ^ 2 + (p.z - {_f(z)}) ^ 2 <= {_f(radius)} ^ 2 then
       table.insert(out, {{id = o.getData().CardID, guid = o.getGUID()}})
@@ -2423,7 +2429,7 @@ def read_face_down_cards(x: float, z: float, radius: float = 2.0) -> str:
     return f"""-- sparring:read_face_down_cards
 local out = {{}}
 for _, o in ipairs(getObjects()) do
-  if o.type == "Card" and o.is_face_down and o.getName() ~= "SparringZoom" then
+  if o.type == "Card" and o.is_face_down and o.getName() ~= "SparringZoom" and string.sub(o.getName(), 1, 5) ~= "ID - " then
     local p = o.getPosition()
     if (p.x - {_f(x)}) ^ 2 + (p.z - {_f(z)}) ^ 2 <= {_f(radius)} ^ 2 then
       table.insert(out, {{id = o.getData().CardID, guid = o.getGUID()}})
