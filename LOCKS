@@ -10,3 +10,7 @@ sparring/session_bot_effects.py  moon-knight  identity cycle engine and table  2
 sparring/session_jill.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
 data/i18n/en.json  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
 data/i18n/es.json  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
+sparring/tts/lua.py  trex  large piece on the table (read/move), search reach  10:20Z
+sparring/session.py  trex  large piece on the table (read/move), search reach  10:20Z
+sparring/search/adapter.py  trex  large piece on the table (read/move), search reach  10:20Z
+tests/test_session.py  trex  large piece on the table (read/move), search reach  10:20Z
