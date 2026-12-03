@@ -463,6 +463,21 @@
       "note": "Engine additions are additive (docs/effects-dsl.md, section 33). Rules decisions and open questions for Iván: docs/heroes/jill-trent.md. Live test pending."
     },
     {
+      "id": "HERO-MOON-KNIGHT",
+      "title": "Moon Knight (Moon Knight / Khonshu / Mr. Knight) playable by the bot and by the human against every hero",
+      "status": "in-progress",
+      "criteria": [
+        "data/heroes/overlay/moon-knight.json, data/heroes/moon-knight.json, data/heroes/effects/moon-knight.json and data/tts/moon-knight.json generated and validated (import_hero, validate_effects, import_save); sheet 550 is unshared",
+        "The identity cycle (FormDef.cycle over the ability counter `identity`, changed at the end of his turn and by I'm Not Real) on the interpreter and in the search: Khonshu +2 to attacks and no effect damage, Mr. Knight +1 to defense values, Moon Knight's 2 free spaces at the start of his turn (tests/test_moon_knight_effects.py, tests/test_moon_knight_ai.py)",
+        "All 12 cards on the interpreter for both seats, including That's The Part I Like against the human's real deck (blind reorder, then the discarded card laid on their pile)",
+        "Table story: the identity is the state of the miniature (three GUIDs). The bot turns its own miniature at the end of its turn; the human is told which key to press and the bot reads the miniature back at the start of their turn and corrects it (tests/test_moon_knight_human.py)",
+        "I'm Not Real priced by the bot (ai_moonknight.change_pays), Yes / No for the human",
+        "Moon Knight against each other hero in both seats reaches game over on FakeTTS and in the simulator (tests/test_moon_knight_matrix.py)",
+        "Verified live by Iván (docs/live-checklist.md, section Moon Knight)"
+      ],
+      "note": "Rules decisions and open questions for Iván: docs/heroes/moon-knight.md (Pending Ivan). Live test pending."
+    },
+    {
       "id": "HERO-SHE-HULK",
       "title": "She-Hulk (Brains and Brawn, no sidekick) playable by the bot and by the human against every hero",
       "status": "in-progress",

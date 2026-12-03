@@ -831,3 +831,15 @@ Nothing of T. Rex has been seen on a real table. Her deck is sheet 176 (CardIDs 
 - [ ] **Terrifying Roar**: nobody (she included) leaves its space until the end of the turn; the chat says so.
 - [ ] **End of her turn**: the bot's T. Rex draws a card with no question; for the human it is the bot's chat line plus the real card taken from your deck by you.
 - [ ] **Maps**: the T. Rex Paddock and Pandemonium (its hazard edges 16-13, 5-4, 27-2, 13-14 are charged like any hazard from the space she set off from).
+
+### Moon Knight (Marvel: Moon Knight, Khonshu, Mr. Knight)
+
+Nothing of Moon Knight has been seen on a real table. His identity is the state of his miniature (three GUIDs `9b9a07` Moon Knight, `d8b363` Khonshu, `ad857b` Mr. Knight; dial `5b9ad1`).
+- [ ] **Detection (auto)**: with his deck (sheet 550) at one spot, the start-up line names Moon Knight; the miniature and dial are found by GUID.
+- [ ] **Bot's identity (B)**: at the end of the bot's turn the miniature turns to the next state (Moon Knight -> Khonshu -> Mr. Knight -> Moon Knight) and is pinged; the next turn it is still found.
+- [ ] **Human's identity (H)**: at the end of your turn the chat names the new identity and the key (1, 2, 3); press it on the miniature. If you forget, at the start of your next turn the bot turns it and says so.
+- [ ] **Khonshu**: +2 on attack cards (the chat shows the bonus); no damage from effects (Good Enough For Us, A Totally Sane Thing To Do) but combat damage lands.
+- [ ] **Mr. Knight**: +1 on each defense value.
+- [ ] **Moon Knight start of turn**: up to 2 free spaces (announced for the bot, by hand for you).
+- [ ] **I'm Not Real**: Yes / No for you; the bot decides by itself.
+- [ ] **That's The Part I Like (B)**: after a won combat the bot reads your real top 3, reorders them blind and your top card ends face up on your discard pile; the chat never names the order.
