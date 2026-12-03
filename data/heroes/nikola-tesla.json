@@ -1,0 +1,420 @@
+{
+ "_source": {
+  "memory": "unmatched-memory/data/heroes/nikola-tesla.json",
+  "overlay": "data/heroes/overlay/nikola-tesla.json",
+  "generator": "tools/import_hero.py"
+ },
+ "slug": "nikola-tesla",
+ "name": "Nikola Tesla",
+ "fid": "tesla",
+ "hp": 14,
+ "move": 2,
+ "attack": "range",
+ "set": "adventures-tales-to-amaze",
+ "ability": "ELECTRICAL OVERFLOW\nStart the game with 1 coil charged.\nAt the end of your turn, charge 1 coil.\nAt the start of your turn, if both coils are charged, deal 1 damage to each opposing fighter adjacent to Tesla and move them up to 1 space.",
+ "sidekicks": [],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [],
+ "deck": {
+  "card_base": 17600,
+  "sheet": 176,
+  "cards": [
+   {
+    "idx": 0,
+    "title": "The Alternating Current",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 5,
+    "boost": 3,
+    "text": "AFTER COMBAT: Choose one: - Charge both coils - Discharge both coils to have Tesla recover 2 health",
+    "tags": []
+   },
+   {
+    "idx": 1,
+    "title": "The Alternating Current",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 5,
+    "boost": 3,
+    "text": "AFTER COMBAT: Choose one: - Charge both coils - Discharge both coils to have Tesla recover 2 health",
+    "tags": []
+   },
+   {
+    "idx": 2,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "DURING COMBAT: You may discharge coils: - 1 Coil: This card's value is 5. - 2 Coils: Instead, this card's value is 7.",
+    "tags": []
+   },
+   {
+    "idx": 3,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "DURING COMBAT: You may discharge coils: - 1 Coil: This card's value is 5. - 2 Coils: Instead, this card's value is 7.",
+    "tags": []
+   },
+   {
+    "idx": 4,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 3,
+    "boost": 4,
+    "text": "DURING COMBAT: You may discharge coils: - 1 Coil: This card's value is 5. - 2 Coils: Instead, this card's value is 7.",
+    "tags": []
+   },
+   {
+    "idx": 5,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Gain 1 action. - 2 Coils: Also, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 6,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Gain 1 action. - 2 Coils: Also, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 7,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Gain 1 action. - 2 Coils: Also, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 8,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. You may discharge coils: - 1 Coil: Also, move Tesla up to 2 spaces. - 2 Coils: Also, your opponent discards 1 random card.",
+    "tags": []
+   },
+   {
+    "idx": 9,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. You may discharge coils: - 1 Coil: Also, move Tesla up to 2 spaces. - 2 Coils: Also, your opponent discards 1 random card.",
+    "tags": []
+   },
+   {
+    "idx": 10,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. You may discharge coils: - 1 Coil: Also, move Tesla up to 2 spaces. - 2 Coils: Also, your opponent discards 1 random card.",
+    "tags": []
+   },
+   {
+    "idx": 11,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 4,
+    "boost": 1,
+    "text": "DURING COMBAT: Reveal the top card of your opponent's deck. You may discharge coils: - 1 Coil: Discard that card. - 2 Coils: Also, add its boost value to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 12,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 4,
+    "boost": 1,
+    "text": "DURING COMBAT: Reveal the top card of your opponent's deck. You may discharge coils: - 1 Coil: Discard that card. - 2 Coils: Also, add its boost value to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 13,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 4,
+    "boost": 1,
+    "text": "DURING COMBAT: Reveal the top card of your opponent's deck. You may discharge coils: - 1 Coil: Discard that card. - 2 Coils: Also, add its boost value to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 14,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "IMMEDIATELY: You may discharge coils: - 1 Coil: Cancel all effects on your opponent's card. - 2 Coils: Also, ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 15,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "IMMEDIATELY: You may discharge coils: - 1 Coil: Cancel all effects on your opponent's card. - 2 Coils: Also, ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 16,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "IMMEDIATELY: You may discharge coils: - 1 Coil: Cancel all effects on your opponent's card. - 2 Coils: Also, ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 17,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Deal 1 damage to each opposing fighter in your zone. - 2 Coils: Instead, deal 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 18,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Deal 1 damage to each opposing fighter in your zone. - 2 Coils: Instead, deal 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 19,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Deal 1 damage to each opposing fighter in your zone. - 2 Coils: Instead, deal 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 20,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: Charge one coil. If you won the combat, charge both.",
+    "tags": []
+   },
+   {
+    "idx": 21,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: Charge one coil. If you won the combat, charge both.",
+    "tags": []
+   },
+   {
+    "idx": 22,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: Charge one coil. If you won the combat, charge both.",
+    "tags": []
+   },
+   {
+    "idx": 23,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card. You may discharge coils: - 1 Coil: Instead, draw 2 cards. - 2 Coils: Instead, draw 3 cards and Tesla recovers 1 health.",
+    "tags": []
+   },
+   {
+    "idx": 24,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card. You may discharge coils: - 1 Coil: Instead, draw 2 cards. - 2 Coils: Instead, draw 3 cards and Tesla recovers 1 health.",
+    "tags": []
+   },
+   {
+    "idx": 25,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card. You may discharge coils: - 1 Coil: Instead, draw 2 cards. - 2 Coils: Instead, draw 3 cards and Tesla recovers 1 health.",
+    "tags": []
+   },
+   {
+    "idx": 26,
+    "title": "Fully Charged",
+    "fighter": "Nikola Tesla",
+    "type": "scheme",
+    "value": null,
+    "boost": 1,
+    "text": "Charge both coils. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 27,
+    "title": "Fully Charged",
+    "fighter": "Nikola Tesla",
+    "type": "scheme",
+    "value": null,
+    "boost": 1,
+    "text": "Charge both coils. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 28,
+    "title": "Remote Control",
+    "fighter": "Nikola Tesla",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Move all opposing fighters up to 2 spaces. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 29,
+    "title": "Remote Control",
+    "fighter": "Nikola Tesla",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Move all opposing fighters up to 2 spaces. Gain 1 action.",
+    "tags": []
+   }
+  ]
+ },
+ "token_names": {
+  "7b524a": "coil1",
+  "9925c7": "coil2"
+ },
+ "ai_profile": {
+  "tesla": {
+   "name": "Nikola Tesla",
+   "hero": true,
+   "count": 1,
+   "max_hp": 14,
+   "move": 2,
+   "ranged": true,
+   "role": "hero",
+   "attack": {
+    "cards": 23,
+    "mean": 3.17,
+    "max": 5
+   },
+   "exclusive": [
+    {
+     "title": "The Alternating Current",
+     "type": "attack",
+     "copies": 2,
+     "impact": 2.31
+    },
+    {
+     "title": "Death Ray",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.23
+    },
+    {
+     "title": "7 Hertz",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.92
+    },
+    {
+     "title": "Repulsion Blast",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 1.44
+    },
+    {
+     "title": "X-Ray Radiation",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 1.86
+    },
+    {
+     "title": "Polyphase Coils",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 1.83
+    },
+    {
+     "title": "Lightning Storm",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 2.37
+    },
+    {
+     "title": "Kinetic Induction",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 0.73
+    },
+    {
+     "title": "Intense Experimentation",
+     "type": "defense",
+     "copies": 3,
+     "impact": 2.19
+    },
+    {
+     "title": "Fully Charged",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 1.6
+    },
+    {
+     "title": "Remote Control",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 1.6
+    }
+   ]
+  }
+ },
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4), read card by card from the image (face URL 3D651D13..., downloaded) on 2026-12-03. CardID = 17600 + idx; 347 = character card (sheet 3, 10x7, index 47). The deck object (14d3c9) holds 31 cards: the 30 of the deck plus the character card. Sheet 176 is also Medusa's and the other heroes': only deck.identity (data/tts/nikola-tesla.json) tells the decks apart (docs/card-identity.md).",
+  "Every card carries the vertical TESLA band (the hero has no sidekick), so every card is restricted to Nikola Tesla. Order on the sheet: The Alternating Current 0-1, Death Ray 2-4, 7 Hertz 5-7, Repulsion Blast 8-10, X-Ray Radiation 11-13, Polyphase Coils 14-16, Lightning Storm 17-19, Kinetic Induction 20-22, Intense Experimentation 23-25, Fully Charged 26-27, Remote Control 28-29.",
+  "Titles, types, printed values, BOOSTs, copies and texts of the 11 titles agree with unmatched-memory (30 cards); unmatched-memory only spells 'BOOST' as 'boost' in X-Ray Radiation, and its empty sidekick entry is ignored (no sidekick).",
+  "The bag also holds two Custom_Token objects nicknamed Coil (7b524a, 9925c7; one image, no second face): the two coils of ELECTRICAL OVERFLOW (docs/heroes/nikola-tesla.md)."
+ ]
+}

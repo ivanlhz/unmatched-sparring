@@ -1,0 +1,767 @@
+{
+ "schema": 1,
+ "hero": "nikola-tesla",
+ "notes": [
+  "Texts read from sheet 176 of the tournament savegame (card images) on 2026-12-03; the character card is 347 on sheet 3. Sheet 176 is also Medusa's DeckID and the other heroes': only the deck image tells the decks apart (docs/card-identity.md).",
+  "The two coils are ONE ability counter `coils` (0..2, starts at 1): which physical coil is charged never matters, only how many. Every 'you may discharge coils' is a choose_effect (tag `discharge`) with one option per tier, an option shown only when the counter can pay it (docs/heroes/nikola-tesla.md).",
+  "Two plugins (tesla:reveal_top, tesla:mill): the reveal and the mill of the rival's top card, which for the human's real deck go through the table (Jill Trent's top-card reading, She-Hulk's Lady Justice)."
+ ],
+ "ability": {
+  "text": "ELECTRICAL OVERFLOW Start the game with 1 coil charged. At the end of your turn, charge 1 coil. At the start of your turn, if both coils are charged, deal 1 damage to each opposing fighter adjacent to Tesla and move them up to 1 space.",
+  "counters": {
+   "coils": {
+    "min": 0,
+    "max": 2,
+    "start": 1
+   }
+  },
+  "triggers": [
+   {
+    "id": "electrical_overflow",
+    "when": {
+     "event": "start_of_turn",
+     "player": "owner"
+    },
+    "condition": {
+     "test": "counter",
+     "name": "coils",
+     "min": 2
+    },
+    "ops": [
+     {
+      "op": "damage",
+      "target": {
+       "side": "enemy",
+       "where": {
+        "adjacent_to": "hero"
+       },
+       "pick": "all"
+      },
+      "amount": 1
+     },
+     {
+      "op": "move",
+      "target": {
+       "side": "enemy",
+       "where": {
+        "adjacent_to": "hero"
+       },
+       "pick": "all"
+      },
+      "amount": 1,
+      "up_to": true,
+      "chooser": "owner"
+     }
+    ]
+   },
+   {
+    "id": "coil_charge",
+    "when": {
+     "event": "end_of_turn",
+     "player": "owner"
+    },
+    "ops": [
+     {
+      "op": "counter",
+      "name": "coils",
+      "delta": 1
+     }
+    ]
+   }
+  ],
+  "passives": [],
+  "notes": "Start of turn: with both coils charged every opposing fighter adjacent to Tesla takes 1 damage and is then moved up to 1 space (Tesla's owner chooses where; a defeated fighter does not move). Written as a `damage` and a `move` on the same selector (not a `for_each`): a for_each over several fighters asks the chooser for an ORDER and the panel cannot show an order of fighters yet. The text does not say the coils are discharged, so they are not (Pending Ivan). End of turn: one coil is charged (nothing happens when both already are). The game starts with 1 coil charged (counter start 1)."
+ },
+ "cards": [
+  {
+   "title": "The Alternating Current",
+   "copies": 2,
+   "text": "AFTER COMBAT: Choose one: - Charge both coils - Discharge both coils to have Tesla recover 2 health",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Charge both coils",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "set": 2
+         }
+        ]
+       },
+       {
+        "label": "Discharge both coils: Tesla recovers 2 health",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "heal",
+          "target": "hero",
+          "amount": 2
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 5 / boost 3. 'Choose one' is mandatory (one of the two lines is always offered: charging both is always possible). Discharging both needs both coils charged. Charging when a coil is already charged only fills the empty ones."
+  },
+  {
+   "title": "Death Ray",
+   "copies": 3,
+   "text": "DURING COMBAT: You may discharge coils: - 1 Coil: This card's value is 5. - 2 Coils: Instead, this card's value is 7.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: this card's value is 5",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "set_value",
+          "card": "this",
+          "amount": 5
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: this card's value is 7",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "set_value",
+          "card": "this",
+          "amount": 7
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 3 / boost 4. The printed value becomes 5 or 7 (set_value amount: bonuses from other effects stay). 'Instead' at 2 coils: the 1-coil value is not added."
+  },
+  {
+   "title": "7 Hertz",
+   "copies": 3,
+   "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Gain 1 action. - 2 Coils: Also, draw 1 card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: gain 1 action",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "gain_action",
+          "amount": 1
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: gain 1 action and draw 1 card",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "gain_action",
+          "amount": 1
+         },
+         {
+          "op": "draw",
+          "player": "owner",
+          "amount": 1
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 4 / boost 3. 'Also' at 2 coils is cumulative: the action AND the card (the 1-coil line is included; Pending Ivan)."
+  },
+  {
+   "title": "Repulsion Blast",
+   "copies": 3,
+   "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. You may discharge coils: - 1 Coil: Also, move Tesla up to 2 spaces. - 2 Coils: Also, your opponent discards 1 random card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "move",
+      "target": "opposing",
+      "amount": 2,
+      "up_to": true,
+      "chooser": "owner"
+     },
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: also move Tesla up to 2 spaces",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "move",
+          "target": "hero",
+          "amount": 2,
+          "up_to": true
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: also move Tesla up to 2 spaces and your opponent discards 1 random card",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "move",
+          "target": "hero",
+          "amount": 2,
+          "up_to": true
+         },
+         {
+          "op": "discard",
+          "cards": {
+           "zone": "hand",
+           "player": "opponent",
+           "pick": "random",
+           "amount": 1
+          }
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 2 / boost 2. The opposing fighter moves first, mandatory up to 2 (the owner chooses where, which may be 'stay'). 'Also' at 2 coils is cumulative (move Tesla AND the random discard; Pending Ivan). 'Tesla' is the hero fighter, not the fighter that played the card (he has no sidekick, so it is the same one)."
+  },
+  {
+   "title": "X-Ray Radiation",
+   "copies": 3,
+   "text": "DURING COMBAT: Reveal the top card of your opponent's deck. You may discharge coils: - 1 Coil: Discard that card. - 2 Coils: Also, add its boost value to this card's value.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "plugin",
+      "id": "tesla:reveal_top"
+     },
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: discard that card",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "plugin",
+          "id": "tesla:mill",
+          "args": {
+           "as": "milled"
+          }
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: discard that card and add its BOOST value to this card's value",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "plugin",
+          "id": "tesla:mill",
+          "args": {
+           "as": "milled"
+          }
+         },
+         {
+          "op": "modify_value",
+          "card": "this",
+          "amount": {
+           "attr": "boost",
+           "of": "$milled"
+          }
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 4 / boost 1. The reveal is always done (the top card of the rival's deck is shown to Tesla's owner). 'Also add its BOOST value' at 2 coils is cumulative: the card is discarded and its BOOST is added (Pending Ivan: the text could also mean the BOOST is added without the discard). Against the human the bot reads their top card from the table and, if they discard, the human presses one button and the bot moves the real card (She-Hulk's Lady Justice machinery)."
+  },
+  {
+   "title": "Polyphase Coils",
+   "copies": 3,
+   "text": "IMMEDIATELY: You may discharge coils: - 1 Coil: Cancel all effects on your opponent's card. - 2 Coils: Also, ignore that card's value.",
+   "effects": {
+    "immediately": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: cancel all effects on your opponent's card",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "cancel_effects",
+          "card": "opponent_card"
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: cancel all effects on your opponent's card and ignore that card's value",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "cancel_effects",
+          "card": "opponent_card"
+         },
+         {
+          "op": "set_value",
+          "card": "opponent_card",
+          "ignore": true
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "during": [],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 3 / boost 1. 'Also' at 2 coils is cumulative (cancel AND ignore the value). The cancel respects an uncancelable card, the ignore does not (the engine convention)."
+  },
+  {
+   "title": "Lightning Storm",
+   "copies": 3,
+   "text": "AFTER COMBAT: You may discharge coils: - 1 Coil: Deal 1 damage to each opposing fighter in your zone. - 2 Coils: Instead, deal 2 damage.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge",
+        "ops": []
+       },
+       {
+        "label": "Discharge 1 coil: deal 1 damage to each opposing fighter in your zone",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "damage",
+          "target": {
+           "side": "enemy",
+           "where": {
+            "zone_of": "hero"
+           },
+           "pick": "all"
+          },
+          "amount": 1
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: deal 2 damage to each opposing fighter in your zone",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "damage",
+          "target": {
+           "side": "enemy",
+           "where": {
+            "zone_of": "hero"
+           },
+           "pick": "all"
+          },
+          "amount": 2
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 3 / boost 1. 'Your zone' is Tesla's zone (every zone his space belongs to). 'Instead' at 2 coils: 2 damage, not 3."
+  },
+  {
+   "title": "Kinetic Induction",
+   "copies": 3,
+   "text": "AFTER COMBAT: Charge one coil. If you won the combat, charge both.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "counter",
+        "name": "coils",
+        "set": 2
+       }
+      ],
+      "else": [
+       {
+        "op": "counter",
+        "name": "coils",
+        "delta": 1
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 2 / boost 1. Charges one coil; if Tesla won the combat (took no combat damage and dealt some: the engine's 'won'), both. Charging with all coils charged does nothing."
+  },
+  {
+   "title": "Intense Experimentation",
+   "copies": 3,
+   "text": "AFTER COMBAT: Draw 1 card. You may discharge coils: - 1 Coil: Instead, draw 2 cards. - 2 Coils: Instead, draw 3 cards and Tesla recovers 1 health.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "choose_effect",
+      "amount": 1,
+      "chooser": "owner",
+      "tag": "discharge",
+      "options": [
+       {
+        "label": "Do not discharge: draw 1 card",
+        "ops": [
+         {
+          "op": "draw",
+          "player": "owner",
+          "amount": 1
+         }
+        ]
+       },
+       {
+        "label": "Discharge 1 coil: draw 2 cards",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -1
+         },
+         {
+          "op": "draw",
+          "player": "owner",
+          "amount": 2
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 1
+        }
+       },
+       {
+        "label": "Discharge 2 coils: draw 3 cards and Tesla recovers 1 health",
+        "ops": [
+         {
+          "op": "counter",
+          "name": "coils",
+          "delta": -2
+         },
+         {
+          "op": "draw",
+          "player": "owner",
+          "amount": 3
+         },
+         {
+          "op": "heal",
+          "target": "hero",
+          "amount": 1
+         }
+        ],
+        "condition": {
+         "test": "counter",
+         "name": "coils",
+         "min": 2
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Defense 3 / boost 2. The draw of 1 is the base; discharging replaces it ('instead')."
+  },
+  {
+   "title": "Fully Charged",
+   "copies": 2,
+   "text": "Charge both coils. Gain 1 action.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "boost": [],
+    "scheme": [
+     {
+      "op": "counter",
+      "name": "coils",
+      "set": 2
+     },
+     {
+      "op": "gain_action",
+      "amount": 1
+     }
+    ]
+   },
+   "notes": "Scheme, boost 1. Both coils charged, then 1 action."
+  },
+  {
+   "title": "Remote Control",
+   "copies": 2,
+   "text": "Move all opposing fighters up to 2 spaces. Gain 1 action.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "boost": [],
+    "scheme": [
+     {
+      "op": "move",
+      "target": {
+       "side": "enemy",
+       "pick": "all"
+      },
+      "amount": 2,
+      "up_to": true,
+      "chooser": "owner"
+     },
+     {
+      "op": "gain_action",
+      "amount": 1
+     }
+    ]
+   },
+   "notes": "Scheme, boost 3. Every opposing fighter moves up to 2 spaces, Tesla's owner chooses each destination (a fighter may stay). Then 1 action."
+  }
+ ],
+ "plugins": [
+  {
+   "id": "tesla:reveal_top",
+   "why": "Reveals the top card of the rival's deck to Tesla's owner: the bot's deck is the engine's, the human's is read from the table (Jill Trent's top_cards/show)."
+  },
+  {
+   "id": "tesla:mill",
+   "why": "Discards that top card of the rival's deck: for the human's real deck a button and the bot moves the real card (She-Hulk's Lady Justice, `shehulk:mill`, under Tesla's fid: the validator requires the hero prefix)."
+  }
+ ],
+ "hidden_info": [
+  {
+   "card": "X-Ray Radiation",
+   "what": "reveals the top card of the rival's deck and may discard it",
+   "bot_rule": "The bot reads the human's top card from the table only when this card says so, at the moment it resolves (Game.deck_reader); the bot's own top card is shown to the human in the chat. A discard of the human's card is moved by the bot after they press the one button."
+  },
+  {
+   "card": "Repulsion Blast",
+   "what": "the rival discards 1 random card from the hand",
+   "bot_rule": "A random discard: the human lays the card at the position the bot names and the bot reads it; it never reads the hand."
+  }
+ ],
+ "open_questions": [
+  "Does the start-of-turn discharge the coils? (the text says no).",
+  "Is 'Also' at 2 coils cumulative? (implemented as yes)."
+ ],
+ "discrepancies": []
+}

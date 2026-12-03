@@ -1,0 +1,175 @@
+{
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4), read card by card from the image (face URL 3D651D13..., downloaded) on 2026-12-03. CardID = 17600 + idx; 347 = character card (sheet 3, 10x7, index 47). The deck object (14d3c9) holds 31 cards: the 30 of the deck plus the character card. Sheet 176 is also Medusa's and the other heroes': only deck.identity (data/tts/nikola-tesla.json) tells the decks apart (docs/card-identity.md).",
+  "Every card carries the vertical TESLA band (the hero has no sidekick), so every card is restricted to Nikola Tesla. Order on the sheet: The Alternating Current 0-1, Death Ray 2-4, 7 Hertz 5-7, Repulsion Blast 8-10, X-Ray Radiation 11-13, Polyphase Coils 14-16, Lightning Storm 17-19, Kinetic Induction 20-22, Intense Experimentation 23-25, Fully Charged 26-27, Remote Control 28-29.",
+  "Titles, types, printed values, BOOSTs, copies and texts of the 11 titles agree with unmatched-memory (30 cards); unmatched-memory only spells 'BOOST' as 'boost' in X-Ray Radiation, and its empty sidekick entry is ignored (no sidekick).",
+  "The bag also holds two Custom_Token objects nicknamed Coil (7b524a, 9925c7; one image, no second face): the two coils of ELECTRICAL OVERFLOW (docs/heroes/nikola-tesla.md)."
+ ],
+ "fid": "tesla",
+ "sidekicks": [],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [],
+ "deck": {
+  "card_base": 17600,
+  "sheet_id": 176,
+  "hero_card_id": 347,
+  "sheet": [
+   {
+    "idx": 0,
+    "title": "The Alternating Current",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 1,
+    "title": "The Alternating Current",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 2,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 3,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 4,
+    "title": "Death Ray",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 5,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 6,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 7,
+    "title": "7 Hertz",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 8,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 9,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 10,
+    "title": "Repulsion Blast",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 11,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 12,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 13,
+    "title": "X-Ray Radiation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 14,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 15,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 16,
+    "title": "Polyphase Coils",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 17,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 18,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 19,
+    "title": "Lightning Storm",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 20,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 21,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 22,
+    "title": "Kinetic Induction",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 23,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 24,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 25,
+    "title": "Intense Experimentation",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 26,
+    "title": "Fully Charged",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 27,
+    "title": "Fully Charged",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 28,
+    "title": "Remote Control",
+    "fighter": "Nikola Tesla"
+   },
+   {
+    "idx": 29,
+    "title": "Remote Control",
+    "fighter": "Nikola Tesla"
+   }
+  ]
+ },
+ "token_names": {
+  "7b524a": "coil1",
+  "9925c7": "coil2"
+ }
+}

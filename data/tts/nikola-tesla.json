@@ -1,0 +1,58 @@
+{
+ "slug": "nikola-tesla",
+ "_notes": [
+  "Nikola Tesla's deck is sheet 176 (CardIDs 17600-17629, the 30 playing cards; the character card is 347 on sheet 3) like Medusa's and the rest: only deck.identity tells the decks apart (docs/card-identity.md).",
+  "The two coils are two-faced Custom_Tokens nicknamed Coil (7b524a coil1, 9925c7 coil2): the token shows the dark coil (discharged) and its glued child 370270 the coil full of lightning with the bolt icon (charged), the same construction as Rosie's upgrade tokens. In the save coil1 lies at Z rotation 0.6 (dark face up) and coil2 at 180 (lightning face up): one charged, which is the game's start. The convention is therefore: discharged = Z rotation 0, charged = 180, and the first n coils are the charged ones (docs/heroes/nikola-tesla.md). His miniature is the Custom_Assetbundle 22a14b and his life dial the Custom_Model 1fc8df (MAX_VALUE 14, the 'Hero Health' script), both nicknamed 'Nikola Tesla'.",
+  "GUID 1fc8df is also Robin Hood's and Yennenga's life dial: the save reuses it for models named after their hero. Told apart by name (docs/card-identity.md, Piece identity; tests/test_piece_identity.py)."
+ ],
+ "bag": {
+  "guid": "3ac954",
+  "inner": "a0844d"
+ },
+ "deck": {
+  "guid": "14d3c9",
+  "card_ids": [
+   17600,
+   17629
+  ],
+  "character_card_id": 347,
+  "identity": [
+   {
+    "face": "https://steamusercontent-a.akamaihd.net/ugc/15815501561827918866/3D651D139F75B2F95685850D2F50AA21C92C3B50/",
+    "back": "https://steamusercontent-a.akamaihd.net/ugc/17697540161715068636/EF0E2448DF854C8B13B663491C25DE367CFA5A44/"
+   }
+  ]
+ },
+ "fighters": {
+  "tesla": {
+   "piece": "22a14b",
+   "dial": "1fc8df",
+   "dial_max": 14
+  }
+ },
+ "tokens": {
+  "coil1": "7b524a",
+  "coil2": "9925c7"
+ },
+ "token_faces": {
+  "coil1": {
+   "verify_live": true,
+   "faces": {
+    "discharged": 0,
+    "charged": 180
+   },
+   "note": "Z rotation of the coil token for each state: discharged (dark coil, the token's own face) = 0, charged (lightning, the glued child) = 180, read from the save (coil1 at 0.6, coil2 at 180 at the game's start). Not yet checked live.",
+   "child": "370270"
+  },
+  "coil2": {
+   "verify_live": true,
+   "faces": {
+    "discharged": 0,
+    "charged": 180
+   },
+   "note": "Z rotation of the coil token for each state: discharged (dark coil, the token's own face) = 0, charged (lightning, the glued child) = 180, read from the save (coil1 at 0.6, coil2 at 180 at the game's start). Not yet checked live.",
+   "child": "370270"
+  }
+ },
+ "counter_dials": {}
+}
