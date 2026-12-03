@@ -1505,7 +1505,7 @@ Everything is in docs/heroes/the-ancient-leshen.md; no new op and no new schema 
 - **ELECTRICAL OVERFLOW** is `electrical_overflow` (start of turn, condition coils min 2: a `damage` and then a `move`, both on `{"side": "enemy", "where": {"adjacent_to": "hero"}, "pick": "all"}`) and `coil_charge` (end of turn, `counter` +1). It is written as two ops on one selector, not as a `for_each`: a `for_each` over several fighters asks the chooser an `order` request, and the panel text of a request whose options are fighter ids (`session_choices.options_text` -> `tricks.card_of_option`) raises. `electrical_overflow` is in `table.ENGINE_RUN_TRIGGERS`: the engine runs it for the human too (the damage goes on the bot's dials, the human is asked where each rival steps).
 - **Plugins** (`plugins_tesla.py`): `tesla:reveal_top` (Jill Trent's `top_cards` and `show`) and `tesla:mill` (`shehulk:mill` under his fid).
 - **AI** (`sparring/ai_tesla.py`): the tag `discharge` is answered by `ai_tesla.pick_discharge` in `EffectAI._effect` and in `SyntheticChooser._effect` (rollouts); `attack_value` and `after_value` are read by `MedusaAI`.
-- **Table** (`sparring/session_tesla.py`, called next to `session_rosie` in the session): the engine's count is mirrored on the two-faced coil tokens of either seat (`token_faces`: discharged 0, charged 180) and said in the chat.
+- **Table** (`sparring/session_tesla.py`, called next to `session_rosie` in the session): the engine's count is mirrored on the two-faced coil tokens of either seat (`token_faces`: discharged 180, charged 0) and said in the chat.
 
 ## Shredder: Foot soldiers are board state, the attack permission and the rival's removal live in the engine, the counting cards are plugins
 

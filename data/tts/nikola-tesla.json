@@ -2,7 +2,7 @@
  "slug": "nikola-tesla",
  "_notes": [
   "Nikola Tesla's deck is sheet 176 (CardIDs 17600-17629, the 30 playing cards; the character card is 347 on sheet 3) like Medusa's and the rest: only deck.identity tells the decks apart (docs/card-identity.md).",
-  "The two coils are two-faced Custom_Tokens nicknamed Coil (7b524a coil1, 9925c7 coil2): the token shows the dark coil (discharged) and its glued child 370270 the coil full of lightning with the bolt icon (charged), the same construction as Rosie's upgrade tokens. In the save coil1 lies at Z rotation 0.6 (dark face up) and coil2 at 180 (lightning face up): one charged, which is the game's start. The convention is therefore: discharged = Z rotation 0, charged = 180, and the first n coils are the charged ones (docs/heroes/nikola-tesla.md). His miniature is the Custom_Assetbundle 22a14b and his life dial the Custom_Model 1fc8df (MAX_VALUE 14, the 'Hero Health' script), both nicknamed 'Nikola Tesla'.",
+  "The two coils are two-faced Custom_Tokens nicknamed Coil (7b524a coil1, 9925c7 coil2): one face shows the dark coil (discharged) and the other, the glued child 370270, the coil full of lightning with the bolt icon (charged), the same construction as Rosie's upgrade tokens. In the save one coil lies at about 0 and the other at 180: one charged, which is the game's start. Live (Ivan, 2026-12-03, NT3): the lightning face up (Z rotation 0) is charged and the dark coil (180) is discharged, and the first n coils are the charged ones, so at the start coil1 (7b524a) is charged and coil2 (9925c7) is not (docs/heroes/nikola-tesla.md). His miniature is the Custom_Assetbundle 22a14b and his life dial the Custom_Model 1fc8df (MAX_VALUE 14, the 'Hero Health' script), both nicknamed 'Nikola Tesla'.",
   "GUID 1fc8df is also Robin Hood's and Yennenga's life dial: the save reuses it for models named after their hero. Told apart by name (docs/card-identity.md, Piece identity; tests/test_piece_identity.py)."
  ],
  "bag": {
@@ -36,21 +36,21 @@
  },
  "token_faces": {
   "coil1": {
-   "verify_live": true,
+   "verify_live": false,
    "faces": {
-    "discharged": 0,
-    "charged": 180
+    "discharged": 180,
+    "charged": 0
    },
-   "note": "Z rotation of the coil token for each state: discharged (dark coil, the token's own face) = 0, charged (lightning, the glued child) = 180, read from the save (coil1 at 0.6, coil2 at 180 at the game's start). Not yet checked live.",
+   "note": "Z rotation of the coil token for each state: charged (the coil full of lightning face up) = 0, discharged (the dark coil face up) = 180. Read live by Ivan on 2026-12-03 (NT3): coil1 7b524a at Z 0 charged, coil2 9925c7 at Z 180 discharged. The first n coils are the charged ones.",
    "child": "370270"
   },
   "coil2": {
-   "verify_live": true,
+   "verify_live": false,
    "faces": {
-    "discharged": 0,
-    "charged": 180
+    "discharged": 180,
+    "charged": 0
    },
-   "note": "Z rotation of the coil token for each state: discharged (dark coil, the token's own face) = 0, charged (lightning, the glued child) = 180, read from the save (coil1 at 0.6, coil2 at 180 at the game's start). Not yet checked live.",
+   "note": "Z rotation of the coil token for each state: charged (the coil full of lightning face up) = 0, discharged (the dark coil face up) = 180. Read live by Ivan on 2026-12-03 (NT3): coil1 7b524a at Z 0 charged, coil2 9925c7 at Z 180 discharged. The first n coils are the charged ones.",
    "child": "370270"
   }
  },

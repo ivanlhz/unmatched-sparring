@@ -3,7 +3,7 @@
 human chooses where they step), the coil tokens following the engine. The bot's Tesla: its own tiers paid, its tokens turned on the table, the
 count said in the chat. The bot's side of the same cards is in tests/test_nikola_tesla_effects.py.
 
-The two coils are two-faced Custom_Tokens (data/tts/nikola-tesla.json): lightning side up (Z rotation 180) is charged, the dark coil (0) is not."""
+The two coils are two-faced Custom_Tokens (data/tts/nikola-tesla.json): lightning side up (Z rotation 0) is charged, the dark coil (180) is not (Ivan, 2026-12-03, read live)."""
 from __future__ import annotations
 
 import re
@@ -21,7 +21,7 @@ from test_jill_trent_human import JillTable
 
 TRAINING = "B.P.R.D. Training"
 COIL_GUIDS = load_hero_table("nikola-tesla").tokens
-CHARGED, DISCHARGED = 180.0, 0.0
+CHARGED, DISCHARGED = 0.0, 180.0
 
 
 class TeslaTable(JillTable):
@@ -45,7 +45,7 @@ class TeslaTable(JillTable):
         if guid in self.missing:
             return {"found": False, "flipped": False}
         want = float(re.search(r"local want = ([\d.]+) % 360", s).group(1)) % 360
-        flipped = abs((self.rot.get(guid, 0.0) - want) % 360) >= 1
+        flipped = abs((self.rot.get(guid, DISCHARGED) - want) % 360) >= 1
         if flipped:
             self.rot[guid] = want
             self.writes.append((guid, want))
@@ -53,7 +53,7 @@ class TeslaTable(JillTable):
 
 
 def charged(table) -> int:
-    return sum(1 for name in ("coil1", "coil2") if table.rot.get(COIL_GUIDS[name], 0.0) == CHARGED)
+    return sum(1 for name in ("coil1", "coil2") if table.rot.get(COIL_GUIDS[name], DISCHARGED) == CHARGED)
 
 
 def coils(game, player) -> int:
@@ -111,7 +111,7 @@ def test_the_first_tier_leaves_one_coil_and_the_tokens_show_it(mine, monkeypatch
     attack(session, table, game, "Death Ray")
     press(session, table, 1)
     assert coils(game, 1) == 1 and charged(table) == 1
-    assert table.rot[COIL_GUIDS["coil1"]] == CHARGED and table.rot.get(COIL_GUIDS["coil2"], 0.0) == DISCHARGED
+    assert table.rot[COIL_GUIDS["coil1"]] == CHARGED and table.rot.get(COIL_GUIDS["coil2"], DISCHARGED) == DISCHARGED
 
 
 def test_with_no_coil_charged_there_is_nothing_to_ask(mine, monkeypatch):
@@ -147,7 +147,7 @@ def test_the_bots_death_ray_pays_two_coils_and_its_tokens_are_turned_dark(tmp_pa
         msgs = run_bot_attack(session, table, game, "Death Ray")
         assert game.fighters["hellboy"].hp == hp - 1 - 7 and coils(game, 0) == 0, game.log[-6:]      # the 1 is ELECTRICAL OVERFLOW at the start of his turn
         assert said(msgs, "descarga") and charged(table) == 0
-        assert (COIL_GUIDS["coil1"], DISCHARGED) in table.writes or table.rot.get(COIL_GUIDS["coil1"], 0.0) == DISCHARGED
+        assert (COIL_GUIDS["coil1"], DISCHARGED) in table.writes or table.rot.get(COIL_GUIDS["coil1"], DISCHARGED) == DISCHARGED
     finally:
         client.close()
         fake.close()

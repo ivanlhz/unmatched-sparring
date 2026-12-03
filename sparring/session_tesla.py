@@ -1,7 +1,7 @@
 """Nikola Tesla's two coils at the live table (docs/heroes/nikola-tesla.md).
 
 The engine's counter `coils` (0..2, ability counter of data/heroes/effects/nikola-tesla.json) is the authority. The coils of his bag are two
-two-faced tokens (data/tts/nikola-tesla.json, `token_faces`: discharged 0, charged 180, the first n coils are the charged ones). Every time
+two-faced tokens (data/tts/nikola-tesla.json, `token_faces`: discharged 180, charged 0, the first n coils are the charged ones). Every time
 the count changes, for either seat, the bot says it in the chat and turns the tokens to match, only those that are not on their face already
 (the human's too: nothing about a coil is hidden and every discharge the human makes is an answer on the panel, so the table follows the
 engine, as the life dials do). A token the human turns by hand is not read: the next change writes the whole pair again."""

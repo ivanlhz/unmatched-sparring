@@ -136,7 +136,7 @@ def test_table_data_names_the_pieces_the_dial_the_deck_range_the_coils_and_its_o
     assert tts["fighters"] == {"tesla": {"piece": "22a14b", "dial": SHARED_DIAL, "dial_max": 14}}
     assert tts["tokens"] == {"coil1": "7b524a", "coil2": "9925c7"} and tts["counter_dials"] == {}
     for name in ("coil1", "coil2"):
-        assert tts["token_faces"][name]["faces"] == {"discharged": 0, "charged": 180}
+        assert tts["token_faces"][name]["faces"] == {"discharged": 180, "charged": 0}
 
 
 # ---------------------------------------------------------------- the shared CardID range
