@@ -8,3 +8,5 @@ tests/test_d1_bot_cards.py  leshen  registration + HEART hook + i18n  2026-12-03
 tests/test_effects_schema.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
 data/i18n/en.json  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
 data/i18n/es.json  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+sparring/heroes.py  moon-knight  identity cycle forms  2026-12-03 10:15Z
+sparring/session_translators.py  moon-knight  identity cycle forms  2026-12-03 10:15Z
