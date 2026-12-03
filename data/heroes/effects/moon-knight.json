@@ -1,0 +1,170 @@
+{
+ "schema": 1,
+ "hero": "moon-knight",
+ "notes": [
+  "Texts read from sheet 550 of the tournament savegame (card images) on 2026-12-03; the hero card is 18300 (sheet 183, the three identity cards are its states). Sheet 550 is Moon Knight's alone.",
+  "The identity is a cycle kept in the ability counter `identity` (0 Moon Knight, 1 Khonshu, 2 Mr. Knight); `Game.form` returns its name, so `form_is` conditions and the HeroDef passives read it like Hellboy's form. It changes only through the plugin `moonknight:next_identity` (end of his turn, I'm Not Real). See docs/heroes/moon-knight.md for the table story and the rulings."
+ ],
+ "ability": {
+  "text": "Moon Knight: At the start of your turn, move up to 2 spaces. Khonshu: Khonshu adds +2 to the value of his attack cards. He does not take damage from effects other than combat damage. Mr. Knight: Mr. Knight adds +1 to all his defense values. At the end of your turn, change to your next identity (in order, Moon Knight -> Khonshu -> Mr. Knight, repeating).",
+  "triggers": [
+   {"id": "moon_knight_move", "when": {"event": "start_of_turn", "player": "owner"},
+    "condition": {"test": "form_is", "form": "Moon Knight"},
+    "ops": [{"op": "move", "target": "hero", "amount": 2, "up_to": true, "chooser": "owner"}],
+    "notes": "Moon Knight is the only fighter, so 'move up to 2 spaces' is the hero. Ordinary movement (along the printed adjacency, not through opposing fighters), up to 2 and so optional by itself. It runs as the turn starts, before the first action. The bot chooses a space with its evaluation; the human is told to move the miniature by hand and presses End action / Done."},
+   {"id": "next_identity", "when": {"event": "end_of_turn", "player": "owner"},
+    "ops": [{"op": "plugin", "id": "moonknight:next_identity"}],
+    "notes": "Always, at the end of his own turn, after any change I'm Not Real made during the turn (that card does not spare the end-of-turn change: the text says 'you may change', the ability says 'change'). It runs before the hand limit is enforced (Game.end_turn emits the event first), so the identity of the rival's turn is the NEXT one: after a Khonshu turn the rival fights Mr. Knight, after a Mr. Knight turn Moon Knight."}
+  ],
+  "passives": [
+   {"id": "khonshu_attack", "kind": "modify_value", "cards": {"player": "owner", "type": "attack", "fighter": "hero"}, "amount": 2,
+    "while": {"test": "form_is", "form": "Khonshu"}},
+   {"id": "mr_knight_defense", "kind": "modify_value", "cards": {"player": "owner", "type": "defense", "fighter": "hero"}, "amount": 1,
+    "while": {"test": "form_is", "form": "Mr. Knight"}}
+  ],
+  "notes": "The engine reads the HeroDef passives `attack_bonus` (Khonshu +2, every attack of the hero, versatile cards played as attacks included, on his turn and as a counterattack alike: it is a value bonus of his attack cards) and `defense_bonus` (Mr. Knight +1 to the card he defends with, a defense or a versatile card played as a defense; BOOST cards are not defense values and get nothing). The passives written here document them: the interpreter does not apply `ability.passives` of kind modify_value (as for Hellboy and Golden Bat). Khonshu's immunity (HeroDef passive `effect_damage_immunity`, no passive entry here: the schema has no such rule) is read by Game.damage: it stops damage whose source is an effect (his own cards included: Good Enough For Us costs him nothing as Khonshu) and not combat damage, exhaustion or a map hazard (see Pending Ivan)."
+ },
+ "cards": [
+  {
+   "title": "I'm Not Real",
+   "copies": 3,
+   "text": "AFTER COMBAT: You may change to your next identity.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "optional", "chooser": "owner", "ops": [{"op": "plugin", "id": "moonknight:next_identity"}]}]
+   },
+   "notes": "Attack 4 / boost 2. The change is optional and happens after the combat; the combat itself was fought as the old identity (Khonshu's +2 counted, Mr. Knight's +1 not for the attack). The bot decides it with the search (the identity is part of the state it evaluates); the human is asked Yes / No. A Feint on this card cancels the change."
+  },
+  {
+   "title": "That's Why I Always Win",
+   "copies": 3,
+   "text": "DURING COMBAT: You may BOOST this attack.",
+   "may_boost": true,
+   "effects": {"immediately": [], "during": [], "after": [], "scheme": [], "boost": []},
+   "notes": "Attack 3 / boost 2. Second Shot's `may_boost`: the owner may spend one more card as a BOOST of this attack."
+  },
+  {
+   "title": "That's The Part I Like",
+   "copies": 2,
+   "text": "AFTER COMBAT: If you won the combat, you may look at the top 3 cards of your opponent's deck and discard one of them. Place the other 2 back in any order.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "if", "condition": {"test": "combat_result", "result": "won"},
+               "then": [{"op": "optional", "chooser": "owner", "ops": [{"op": "plugin", "id": "moonknight:part_i_like"}]}]}]
+   },
+   "notes": "Versatile 3 / boost 2. 'Won the combat' is the engine's: the attacker wins only if combat damage lands, a tie or no damage is won by the defender. The plugin reveals the top 3 of the opponent's deck (the chat names them), the owner chooses one to discard (public, face up on their pile) and the order of the other two, which go back on top. Fewer than 3 cards: it looks at those there are."
+  },
+  {
+   "title": "Let Your Insanity Guide You",
+   "copies": 2,
+   "text": "AFTER COMBAT: Discard the top card of your deck. Draw cards equal to that card's BOOST value.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [
+     {"op": "plugin", "id": "moonknight:insanity", "args": {"as": "insanity"}},
+     {"op": "draw", "player": "owner", "amount": {"attr": "boost", "of": "$insanity"}}
+    ]
+   },
+   "notes": "Versatile 1 / boost 2. Take A Knee's machinery: the top card goes to the discard pile face up (public) and its BOOST is the number of cards drawn. An empty deck discards nothing and draws nothing. The table player presses one button and the bot moves the real card."
+  },
+  {
+   "title": "A Totally Sane Thing To Do",
+   "copies": 3,
+   "text": "AFTER COMBAT: You may deal 2 damage to both fighters in the combat.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "optional", "chooser": "owner", "ops": [{"op": "damage", "target": {"role": "combatant", "pick": "all"}, "amount": 2}]}]
+   },
+   "notes": "Versatile 2 / boost 1. Effect damage to both fighters of the combat, the owner's own included (Khonshu takes none of it); a fighter already defeated is not there."
+  },
+  {
+   "title": "Feint",
+   "copies": 3,
+   "text": "IMMEDIATELY: Cancel all effects on your opponent's card.",
+   "effects": {"immediately": [{"op": "cancel_effects", "card": "opponent_card"}], "during": [], "after": [], "scheme": [], "boost": []},
+   "notes": "Versatile 2 / boost 1. Word for word the other heroes' Feint."
+  },
+  {
+   "title": "Fist of Khonshu",
+   "copies": 2,
+   "text": "AFTER COMBAT: If you won the combat, move the opposing fighter up to 4 spaces.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "if", "condition": {"test": "combat_result", "result": "won"},
+               "then": [{"op": "move", "target": "opposing", "amount": 4, "up_to": true, "chooser": "owner"}]}]
+   },
+   "notes": "Versatile 3 / boost 2. The owner moves the opposing fighter (ordinary movement, up to 4)."
+  },
+  {
+   "title": "Good Enough For Us",
+   "copies": 2,
+   "text": "AFTER COMBAT: You may draw 2 cards. If you do, take 2 damage.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "optional", "chooser": "owner", "ops": [
+     {"op": "draw", "player": "owner", "amount": 2},
+     {"op": "damage", "target": "hero", "amount": 2}
+    ]}]
+   },
+   "notes": "Versatile 4 / boost 1. 'Take 2 damage' is effect damage to Moon Knight (the only fighter): as Khonshu he takes none, so the draw is free. The damage is taken if the draw was chosen even when the deck was short."
+  },
+  {
+   "title": "Past and Present Intermingle",
+   "copies": 3,
+   "text": "DURING COMBAT: Add the BOOST value of the top card of your discard pile to this card's value.",
+   "effects": {
+    "immediately": [], "after": [], "scheme": [], "boost": [],
+    "during": [{"op": "plugin", "id": "moonknight:past_and_present"}]
+   },
+   "notes": "Versatile 2 / boost 2. The top card of the pile when the DURING resolves (a BOOST of this combat already spent counts); an empty pile adds 0. Added as a bonus to the card's value (combat damage, not 'boosting': no BOOST effect runs)."
+  },
+  {
+   "title": "We're All In This Together",
+   "copies": 3,
+   "text": "AFTER COMBAT: If you won the combat, draw 1 card.",
+   "effects": {
+    "immediately": [], "during": [], "scheme": [], "boost": [],
+    "after": [{"op": "if", "condition": {"test": "combat_result", "result": "won"}, "then": [{"op": "draw", "player": "owner", "amount": 1}]}]
+   },
+   "notes": "Defense 3 / boost 2. A defender wins when no combat damage lands on them (a tie too)."
+  },
+  {
+   "title": "Madness Will Keep You Alive",
+   "copies": 2,
+   "text": "Recover 2 health. If you started your turn in a different space, gain 1 action.",
+   "effects": {
+    "immediately": [], "during": [], "after": [], "boost": [],
+    "scheme": [
+     {"op": "heal", "target": "hero", "amount": 2},
+     {"op": "if", "condition": {"test": "moved_this_turn", "fighter": "hero"}, "then": [{"op": "gain_action", "amount": 1}]}
+    ]
+   },
+   "notes": "Scheme, boost 3. 'Started your turn in a different space': Moon Knight's space now differs from the one he had when the turn began (the interpreter's turn-start positions; the start-of-turn move as Moon Knight counts). The scheme costs the action it is played with, the gained one pays it back."
+  },
+  {
+   "title": "Travelers of The Night",
+   "copies": 2,
+   "text": "Move your fighter up to 4 spaces. They may move through opposing fighters. Gain 1 action.",
+   "effects": {
+    "immediately": [], "during": [], "after": [], "boost": [],
+    "scheme": [
+     {"op": "move", "target": "hero", "amount": 4, "up_to": true, "through_enemies": true, "chooser": "owner"},
+     {"op": "gain_action", "amount": 1}
+    ]
+   },
+   "notes": "Scheme, boost 3. Moves up to 4 through opposing fighters (it may not END on an occupied space); the action is gained even if he stays."
+  }
+ ],
+ "plugins": [
+  {"id": "moonknight:next_identity", "why": "The identity cycle: advances the ability counter `identity` and leaves the intent the table reads (the bot turns its miniature, the human is told to turn theirs)."},
+  {"id": "moonknight:past_and_present", "why": "Reads the BOOST of the top card of the owner's discard pile, which the declarative amounts cannot address."},
+  {"id": "moonknight:insanity", "why": "Take A Knee's discard of the top card of the owner's deck: the real top card of the human's deck is moved by the bot."},
+  {"id": "moonknight:part_i_like", "why": "Look at the top 3 cards of the opponent's deck, discard one and reorder the rest: the human's real deck is reordered blind by the bot, the bot's deck is restacked by the human."}
+ ],
+ "hidden_info": [
+  {"card": "That's The Part I Like", "what": "the top 3 cards of the opponent's deck are looked at", "bot_rule": "The bot reads the human's REAL top 3 through the table reader only at the moment the card resolves and keeps them only as the known top of that deck until a draw, a discard or a shuffle erases them; the chat does not name them for the human's cards. The human sees the bot's top 3 face up on the table."},
+  {"card": "Let Your Insanity Guide You", "what": "the top card of the owner's deck is discarded face up", "bot_rule": "The bot reads its own deck. For the human it moves the real top card to their discard pile and reads its CardID there; it never looks at the rest of the deck."}
+ ],
+ "open_questions": [],
+ "discrepancies": []
+}

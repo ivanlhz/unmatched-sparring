@@ -6,7 +6,8 @@ triggers and passives). The engine only reads the generated HeroDef: it never de
 game time.
 
 Forms and counters: a counter counts the cards with a tag in a pile (the discard, or the cards in the rival's hand: Loki's TRICKs); the form
-is `below` while the counter does not reach `threshold` and `at_or_above` from then on (Hellboy: 6 destinies).
+is `below` while the counter does not reach `threshold` and `at_or_above` from then on (Hellboy: 6 destinies). A form with a `cycle`
+(Moon Knight's identities) is not derived from a pile: its `counter` is an ability counter that holds the position in the cycle.
 Triggers and passives are loaded as data (dicts) and the engine interprets them by their `effect`; until step 8 of the
 plan only the `attack_bonus` passive is wired."""
 from __future__ import annotations
@@ -68,8 +69,11 @@ class FormDef:
     threshold: int
     below: str
     at_or_above: str
+    cycle: tuple[str, ...] = ()           # Moon Knight: identities in the order they follow each other; `counter` is then the position in the cycle (an ability counter, fx.counters)
 
     def of(self, count: int) -> str:
+        if self.cycle:
+            return self.cycle[count % len(self.cycle)]
         return self.at_or_above if count >= self.threshold else self.below
 
 
@@ -150,6 +154,15 @@ class HeroDef:
     def attack_bonus(self, form: str | None, fighter_is_hero: bool, maneuvered: bool = False) -> int:
         return sum(n for n, _ in self.attack_bonuses(form, fighter_is_hero, maneuvered))
 
+    def defense_bonuses(self, form: str | None) -> list[tuple[int, str]]:
+        """(bonus, tag) of each `defense_bonus` passive of the hero active in that form (Moon Knight as Mr. Knight: (1, 'Mr. Knight'))."""
+        return [(int(p["n"]), p.get("form") or p.get("id") or "pasiva") for p in self.passives
+                if p.get("effect") == "defense_bonus" and p.get("form", form) == form]
+
+    def effect_immune(self, form: str | None) -> bool:
+        """The hero takes no damage from effects in that form (Moon Knight as Khonshu): a passive `effect_damage_immunity`."""
+        return any(p.get("effect") == "effect_damage_immunity" and p.get("form", form) == form for p in self.passives)
+
 
 def hero_path(slug: str, heroes_dir: Path = HEROES_DIR) -> Path:
     return heroes_dir / f"{slug}.json"
@@ -171,7 +184,12 @@ def parse_hero(raw: dict, where: str = "hero") -> HeroDef:
                           for s in raw.get("sidekicks", ()))
         counters = {k: CounterDef(k, v["pile"], v["tag"]) for k, v in (raw.get("counters") or {}).items()}
         f = raw.get("forms")
-        forms = None if f is None else FormDef(f["counter"], int(f["threshold"]), f["below"], f["at_or_above"])
+        if f is None:
+            forms = None
+        elif f.get("cycle"):
+            forms = FormDef(f["counter"], 0, "", "", tuple(f["cycle"]))
+        else:
+            forms = FormDef(f["counter"], int(f["threshold"]), f["below"], f["at_or_above"])
         deck = raw.get("deck") or {}
         hero = HeroDef(slug, name, raw["fid"], int(raw["hp"]), int(raw["move"]), _ranged(raw["attack"], where),
                        raw.get("ability") or "", sidekicks, forms, counters,
@@ -200,7 +218,7 @@ def _validate(h: HeroDef, where: str) -> None:
     if len(set(fids)) != len(fids):
         raise HeroDataError(f"{where}: repeated fighter ids {fids}")
     if h.forms is not None:
-        if h.forms.counter not in h.counters:
+        if not h.forms.cycle and h.forms.counter not in h.counters:
             raise HeroDataError(f"{where}: the form uses counter {h.forms.counter!r}, which does not exist")
     for c in h.counters.values():
         if c.pile not in ("discard", "rival_hand"):

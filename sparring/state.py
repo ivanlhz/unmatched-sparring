@@ -444,6 +444,8 @@ class Game:
         forms = self.players[player].hero.forms
         if forms is None:
             return None
+        if forms.cycle:         # Moon Knight's identities: the position in the cycle is an ability counter, not a pile count
+            return forms.of(self.fx.counter_value(player, forms.counter, 0))
         return forms.of(self.counter(player, forms.counter))
 
     def triggers(self, player: int, when: str) -> list[dict]:
@@ -464,8 +466,9 @@ class Game:
         return parts + [(high, t("cf.high_ground"))] if high else parts
 
     def defense_bonus_parts(self, player: int) -> list[tuple[int, str]]:
-        """(bonus, label) added to the card `player` defends with: the live ONGOING and the tucked inventions."""
-        return self.combat_bonus_parts(player) + inventions.bonus_parts(self, player, "defense") + enraged.bonus_parts(self, player)
+        """(bonus, label) added to the card `player` defends with: the hero's own passive (Moon Knight as Mr. Knight), the live ONGOING and the tucked inventions."""
+        return (self.players[player].hero.defense_bonuses(self.form(player)) + self.combat_bonus_parts(player)
+                + inventions.bonus_parts(self, player, "defense") + enraged.bonus_parts(self, player))
 
     def defense_bonus_total(self, player: int) -> int:
         return sum(n for n, _ in self.defense_bonus_parts(player))
@@ -673,6 +676,9 @@ class Game:
             return 0
         if source == "effect" and self.effect_shield.get(fighter.owner) == self.turn_no:
             self.log.append(f"{fighter.fid}: effect damage prevented")
+            return 0
+        if source == "effect" and fighter.hero and self.players[fighter.owner].hero.effect_immune(self.form(fighter.owner)):
+            self.log.append(f"{fighter.fid}: effect damage prevented ({self.form(fighter.owner)})")
             return 0
         n = n if adjusted else self.fx.adjust_damage(fighter, n, source)
         if n <= 0:

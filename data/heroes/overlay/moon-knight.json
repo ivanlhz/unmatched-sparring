@@ -1,0 +1,199 @@
+{
+ "_notes": [
+  "Sheet 550 of the tournament savegame (8x4, FaceURL 11084329770486730771), read card by card from the image on 2026-12-03: CardID = 55000 + idx. Every card is band ANY (Moon Knight has no sidekick). Order on the sheet: I'm Not Real 0-2, That's Why I Always Win 3-5, That's The Part I Like 6-7, Let Your Insanity Guide You 8-9, A Totally Sane Thing To Do 10-12, Feint 13-15, Fist of Khonshu 16-17, Good Enough For Us 18-19, Past and Present Intermingle 20-22, We're All In This Together 23-25, Madness Will Keep You Alive 26-27, Travelers of The Night 28-29.",
+  "Titles, types, printed values, BOOSTs, copies (30 cards) and texts agree with unmatched-memory. The sidekick entry of unmatched-memory is an empty slip (no sidekick), ignored by the importer.",
+  "Identity (the hero card): a cycle Moon Knight -> Khonshu -> Mr. Knight -> Moon Knight, changed at the END of his turn. The engine keeps the position in the ability counter `identity` (fx.counters), which is NOT a card counter; `forms.cycle` lists the names and Game.form returns the current one. Moon Knight is the first identity and the one he starts in (the save's miniature and ID card start in state 1 = Moon Knight). Passives: attack_bonus +2 in Khonshu (the same engine path as Hellboy's ANUNG UN RAMA), defense_bonus +1 in Mr. Knight; the rest (move 2 at the start of the turn as Moon Knight, immunity to effect damage as Khonshu, the change at the end of the turn) is in the effects file.",
+  "Feint (13-15, 2 / BOOST 1) is word for word Robin Hood's, Bigfoot's and Pandora's Feint, but sheet 550 is his alone (no other hero shares it), so no tag is needed."
+ ],
+ "fid": "moonknight",
+ "forms": {
+  "counter": "identity",
+  "cycle": [
+   "Moon Knight",
+   "Khonshu",
+   "Mr. Knight"
+  ]
+ },
+ "counters": {},
+ "triggers": [],
+ "passives": [
+  {
+   "id": "khonshu_attack",
+   "form": "Khonshu",
+   "effect": "attack_bonus",
+   "n": 2,
+   "fighter": "hero"
+  },
+  {
+   "id": "khonshu_effect_immunity",
+   "form": "Khonshu",
+   "effect": "effect_damage_immunity",
+   "fighter": "hero"
+  },
+  {
+   "id": "mr_knight_defense",
+   "form": "Mr. Knight",
+   "effect": "defense_bonus",
+   "n": 1,
+   "fighter": "hero"
+  }
+ ],
+ "sidekicks": [],
+ "deck": {
+  "card_base": 55000,
+  "sheet_id": 550,
+  "hero_card_id": 18300,
+  "sheet": [
+   {
+    "idx": 0,
+    "title": "I'm Not Real",
+    "fighter": "any"
+   },
+   {
+    "idx": 1,
+    "title": "I'm Not Real",
+    "fighter": "any"
+   },
+   {
+    "idx": 2,
+    "title": "I'm Not Real",
+    "fighter": "any"
+   },
+   {
+    "idx": 3,
+    "title": "That's Why I Always Win",
+    "fighter": "any"
+   },
+   {
+    "idx": 4,
+    "title": "That's Why I Always Win",
+    "fighter": "any"
+   },
+   {
+    "idx": 5,
+    "title": "That's Why I Always Win",
+    "fighter": "any"
+   },
+   {
+    "idx": 6,
+    "title": "That's The Part I Like",
+    "fighter": "any"
+   },
+   {
+    "idx": 7,
+    "title": "That's The Part I Like",
+    "fighter": "any"
+   },
+   {
+    "idx": 8,
+    "title": "Let Your Insanity Guide You",
+    "fighter": "any"
+   },
+   {
+    "idx": 9,
+    "title": "Let Your Insanity Guide You",
+    "fighter": "any"
+   },
+   {
+    "idx": 10,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any"
+   },
+   {
+    "idx": 11,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any"
+   },
+   {
+    "idx": 12,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any"
+   },
+   {
+    "idx": 13,
+    "title": "Feint",
+    "fighter": "any"
+   },
+   {
+    "idx": 14,
+    "title": "Feint",
+    "fighter": "any"
+   },
+   {
+    "idx": 15,
+    "title": "Feint",
+    "fighter": "any"
+   },
+   {
+    "idx": 16,
+    "title": "Fist of Khonshu",
+    "fighter": "any"
+   },
+   {
+    "idx": 17,
+    "title": "Fist of Khonshu",
+    "fighter": "any"
+   },
+   {
+    "idx": 18,
+    "title": "Good Enough For Us",
+    "fighter": "any"
+   },
+   {
+    "idx": 19,
+    "title": "Good Enough For Us",
+    "fighter": "any"
+   },
+   {
+    "idx": 20,
+    "title": "Past and Present Intermingle",
+    "fighter": "any"
+   },
+   {
+    "idx": 21,
+    "title": "Past and Present Intermingle",
+    "fighter": "any"
+   },
+   {
+    "idx": 22,
+    "title": "Past and Present Intermingle",
+    "fighter": "any"
+   },
+   {
+    "idx": 23,
+    "title": "We're All In This Together",
+    "fighter": "any"
+   },
+   {
+    "idx": 24,
+    "title": "We're All In This Together",
+    "fighter": "any"
+   },
+   {
+    "idx": 25,
+    "title": "We're All In This Together",
+    "fighter": "any"
+   },
+   {
+    "idx": 26,
+    "title": "Madness Will Keep You Alive",
+    "fighter": "any"
+   },
+   {
+    "idx": 27,
+    "title": "Madness Will Keep You Alive",
+    "fighter": "any"
+   },
+   {
+    "idx": 28,
+    "title": "Travelers of The Night",
+    "fighter": "any"
+   },
+   {
+    "idx": 29,
+    "title": "Travelers of The Night",
+    "fighter": "any"
+   }
+  ]
+ }
+}

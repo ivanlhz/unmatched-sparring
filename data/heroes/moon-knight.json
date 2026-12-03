@@ -1,0 +1,377 @@
+{
+ "_source": {
+  "memory": "unmatched-memory/data/heroes/moon-knight.json",
+  "overlay": "data/heroes/overlay/moon-knight.json",
+  "generator": "tools/import_hero.py"
+ },
+ "slug": "moon-knight",
+ "name": "Moon Knight",
+ "fid": "moonknight",
+ "hp": 16,
+ "move": 3,
+ "attack": "melee",
+ "set": "redemption-row",
+ "ability": "Moon Knight\nAt the start of your turn, move up to 2 spaces.\n\nKhonshu\nKhonshu adds +2 to the value of his attack cards. He does not take damage from effects other than combat damage.\n\nMr. Knight\nMr. Knight adds +1 to all his defense values.\n\nAt the end of your turn, change to your next identity (In order, Moon Knight -> Khonshu -> Mr. Knight, repeating).",
+ "sidekicks": [],
+ "forms": {
+  "counter": "identity",
+  "cycle": [
+   "Moon Knight",
+   "Khonshu",
+   "Mr. Knight"
+  ]
+ },
+ "counters": {},
+ "triggers": [],
+ "passives": [
+  {
+   "id": "khonshu_attack",
+   "form": "Khonshu",
+   "effect": "attack_bonus",
+   "n": 2,
+   "fighter": "hero"
+  },
+  {
+   "id": "khonshu_effect_immunity",
+   "form": "Khonshu",
+   "effect": "effect_damage_immunity",
+   "fighter": "hero"
+  },
+  {
+   "id": "mr_knight_defense",
+   "form": "Mr. Knight",
+   "effect": "defense_bonus",
+   "n": 1,
+   "fighter": "hero"
+  }
+ ],
+ "deck": {
+  "card_base": 55000,
+  "sheet": 550,
+  "cards": [
+   {
+    "idx": 0,
+    "title": "I'm Not Real",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: You may change to your next identity.",
+    "tags": []
+   },
+   {
+    "idx": 1,
+    "title": "I'm Not Real",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: You may change to your next identity.",
+    "tags": []
+   },
+   {
+    "idx": 2,
+    "title": "I'm Not Real",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: You may change to your next identity.",
+    "tags": []
+   },
+   {
+    "idx": 3,
+    "title": "That's Why I Always Win",
+    "fighter": "any",
+    "type": "attack",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this attack.",
+    "tags": []
+   },
+   {
+    "idx": 4,
+    "title": "That's Why I Always Win",
+    "fighter": "any",
+    "type": "attack",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this attack.",
+    "tags": []
+   },
+   {
+    "idx": 5,
+    "title": "That's Why I Always Win",
+    "fighter": "any",
+    "type": "attack",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: You may BOOST this attack.",
+    "tags": []
+   },
+   {
+    "idx": 6,
+    "title": "That's The Part I Like",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, you may look at the top 3 cards of your opponent's deck and discard one of them. Place the other 2 back in any order.",
+    "tags": []
+   },
+   {
+    "idx": 7,
+    "title": "That's The Part I Like",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, you may look at the top 3 cards of your opponent's deck and discard one of them. Place the other 2 back in any order.",
+    "tags": []
+   },
+   {
+    "idx": 8,
+    "title": "Let Your Insanity Guide You",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 1,
+    "boost": 2,
+    "text": "AFTER COMBAT: Discard the top card of your deck. Draw cards equal to that card's BOOST value.",
+    "tags": []
+   },
+   {
+    "idx": 9,
+    "title": "Let Your Insanity Guide You",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 1,
+    "boost": 2,
+    "text": "AFTER COMBAT: Discard the top card of your deck. Draw cards equal to that card's BOOST value.",
+    "tags": []
+   },
+   {
+    "idx": 10,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may deal 2 damage to both fighters in the combat.",
+    "tags": []
+   },
+   {
+    "idx": 11,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may deal 2 damage to both fighters in the combat.",
+    "tags": []
+   },
+   {
+    "idx": 12,
+    "title": "A Totally Sane Thing To Do",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may deal 2 damage to both fighters in the combat.",
+    "tags": []
+   },
+   {
+    "idx": 13,
+    "title": "Feint",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card.",
+    "tags": []
+   },
+   {
+    "idx": 14,
+    "title": "Feint",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card.",
+    "tags": []
+   },
+   {
+    "idx": 15,
+    "title": "Feint",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 1,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card.",
+    "tags": []
+   },
+   {
+    "idx": 16,
+    "title": "Fist of Khonshu",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, move the opposing fighter up to 4 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 17,
+    "title": "Fist of Khonshu",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, move the opposing fighter up to 4 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 18,
+    "title": "Good Enough For Us",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 4,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may draw 2 cards. If you do, take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 19,
+    "title": "Good Enough For Us",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 4,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may draw 2 cards. If you do, take 2 damage.",
+    "tags": []
+   },
+   {
+    "idx": 20,
+    "title": "Past and Present Intermingle",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add the BOOST value of the top card of your discard pile to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 21,
+    "title": "Past and Present Intermingle",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add the BOOST value of the top card of your discard pile to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 22,
+    "title": "Past and Present Intermingle",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add the BOOST value of the top card of your discard pile to this card's value.",
+    "tags": []
+   },
+   {
+    "idx": 23,
+    "title": "We're All In This Together",
+    "fighter": "any",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 24,
+    "title": "We're All In This Together",
+    "fighter": "any",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 25,
+    "title": "We're All In This Together",
+    "fighter": "any",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 26,
+    "title": "Madness Will Keep You Alive",
+    "fighter": "any",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Recover 2 health. If you started your turn in a different space, gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 27,
+    "title": "Madness Will Keep You Alive",
+    "fighter": "any",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Recover 2 health. If you started your turn in a different space, gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 28,
+    "title": "Travelers of The Night",
+    "fighter": "any",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Move your fighter up to 4 spaces. They may move through opposing fighters. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 29,
+    "title": "Travelers of The Night",
+    "fighter": "any",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Move your fighter up to 4 spaces. They may move through opposing fighters. Gain 1 action.",
+    "tags": []
+   }
+  ]
+ },
+ "ai_profile": {
+  "moonknight": {
+   "name": "Moon Knight",
+   "hero": true,
+   "count": 1,
+   "max_hp": 16,
+   "move": 3,
+   "ranged": false,
+   "role": "hero",
+   "attack": {
+    "cards": 23,
+    "mean": 2.65,
+    "max": 4
+   },
+   "exclusive": []
+  }
+ },
+ "_notes": [
+  "Sheet 550 of the tournament savegame (8x4, FaceURL 11084329770486730771), read card by card from the image on 2026-12-03: CardID = 55000 + idx. Every card is band ANY (Moon Knight has no sidekick). Order on the sheet: I'm Not Real 0-2, That's Why I Always Win 3-5, That's The Part I Like 6-7, Let Your Insanity Guide You 8-9, A Totally Sane Thing To Do 10-12, Feint 13-15, Fist of Khonshu 16-17, Good Enough For Us 18-19, Past and Present Intermingle 20-22, We're All In This Together 23-25, Madness Will Keep You Alive 26-27, Travelers of The Night 28-29.",
+  "Titles, types, printed values, BOOSTs, copies (30 cards) and texts agree with unmatched-memory. The sidekick entry of unmatched-memory is an empty slip (no sidekick), ignored by the importer.",
+  "Identity (the hero card): a cycle Moon Knight -> Khonshu -> Mr. Knight -> Moon Knight, changed at the END of his turn. The engine keeps the position in the ability counter `identity` (fx.counters), which is NOT a card counter; `forms.cycle` lists the names and Game.form returns the current one. Moon Knight is the first identity and the one he starts in (the save's miniature and ID card start in state 1 = Moon Knight). Passives: attack_bonus +2 in Khonshu (the same engine path as Hellboy's ANUNG UN RAMA), defense_bonus +1 in Mr. Knight; the rest (move 2 at the start of the turn as Moon Knight, immunity to effect damage as Khonshu, the change at the end of the turn) is in the effects file.",
+  "Feint (13-15, 2 / BOOST 1) is word for word Robin Hood's, Bigfoot's and Pandora's Feint, but sheet 550 is his alone (no other hero shares it), so no tag is needed."
+ ]
+}

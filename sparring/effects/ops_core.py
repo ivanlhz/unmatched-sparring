@@ -799,6 +799,7 @@ from . import plugins_achilles  # noqa: E402,F401  (registers achilles:replace_c
 from . import plugins_mary  # noqa: E402,F401  (registers mary:out_of_the_mirror)
 from . import plugins_elektra  # noqa: E402,F401  (registers elektra:flip, elektra:replace_combatant)
 from . import plugins_leshen  # noqa: E402,F401  (registers leshen:mill, leshen:vanish, leshen:return)
+from . import plugins_moonknight  # noqa: E402,F401  (registers moonknight:next_identity, past_and_present, insanity, part_i_like)
 from . import plugins_pandora  # noqa: E402,F401  (registers pandora:reveal, pandora:look, pandora:close, pandora:shuffle, pandora:fates)
 from . import plugins_blackbeard  # noqa: E402,F401  (registers blackbeard:random_discard, blackbeard:queens_revenge)
 from . import plugins_little_red  # noqa: E402,F401  (registers the test red:basket and red:stones)

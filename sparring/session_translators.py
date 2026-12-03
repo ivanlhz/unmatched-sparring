@@ -685,6 +685,8 @@ def _token_taken(session, op, intent: dict, ctx: Ctx) -> None:
 def _form_head(session, now: str) -> str:
     g, bot = session.game, session.bot
     forms = g.hero_def(bot).forms
+    if forms.cycle:
+        return t("tr.identity_head", hero=session._name(g.hero(bot)), form=now)
     return t("tr.form_head", hero=session._name(g.hero(bot)), form=now, n=g.counter(bot, forms.counter), counter=forms.counter)
 
 
@@ -705,11 +707,11 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
     name, head = session._name(hero), _form_head(session, now)
     table = hero_table(session)
     pieces = list(table.fighters[hero.fid].pieces) if table and hero.fid in table.fighters else []
-    state = 1 if now == forms.below else 2
-    if len(pieces) < 2 or state > len(pieces):
+    state = forms.cycle.index(now) + 1 if forms.cycle else (1 if now == forms.below else 2)     # the miniature's state: Hellboy's two forms, Moon Knight's three identities
+    if len(pieces) < (len(forms.cycle) or 2) or state > len(pieces):
         return _form_human(session, intent, ctx)
     info = session._table_pieces().get(hero.fid) or {}
-    current = info["guid"] if info.get("found") else pieces[0 if state == 2 else 1]
+    current = info["guid"] if info.get("found") else pieces[(state - 2) % len(pieces)]
     token = table.tokens.get(ABILITY_TOKEN)
     op_state = session._w(lua.set_state(current, state), DOMAIN)
     op_token = session._w(lua.flip_token(token), DOMAIN) if token else None
@@ -723,6 +725,24 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
         if op_token is not None and not result_of(op_token).get("flipped"):
             session.say(t("tr.form_fail_token", name=name), ChatKind.WARNING)
     return [check]
+
+
+def _identity_mode(session, intent: dict) -> str | None:
+    return HUMAN if intent["player"] == session.human else None      # the bot's own change is the `form` the diff sees
+
+
+def _identity_human(session, intent: dict, ctx: Ctx) -> list[Check]:
+    """The human's Moon Knight changed identity (the end of their turn, I'm Not Real): they turn their miniature (the key the miniature's
+    description names: its state number); the session reads it back at the start of their next turn (`session_moonknight`)."""
+    g, human = session.game, session.human
+    session.say(t("tr.identity_human", hero=session._name(g.hero(human)), form=intent["form"], key=intent["position"] + 1), ChatKind.ABILITY)
+    return []
+
+
+@register("identity", mode=_identity_mode, human=_identity_human)
+def _identity_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
+    """Never chosen for the bot's own change (the `form` the diff sees turns its miniature); kept so every op has both variants."""
+    return _identity_human(session, intent, ctx)
 
 
 # ---------------------------------------------------------------- ongoing (a scheme enters play)

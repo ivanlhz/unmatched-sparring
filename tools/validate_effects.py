@@ -229,7 +229,7 @@ class Semantics:
             self.counters |= set(hero.get("counters") or {})
             self.fighter_names = {hero["name"], *(s["name"] for s in hero.get("sidekicks") or ())}
             f = hero.get("forms")
-            self.forms = {f["below"], f["at_or_above"]} if f else set()
+            self.forms = (set(f["cycle"]) if f.get("cycle") else {f["below"], f["at_or_above"]}) if f else set()
         else:
             self.fighter_names = self.forms = None
 

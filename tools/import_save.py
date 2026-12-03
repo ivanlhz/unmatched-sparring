@@ -333,7 +333,7 @@ def expected_token_keys(raw_hero: dict) -> set[str]:
     (`effects_bridge.token_source`), so a stray token must not invent one."""
     keys = {t["token"] for t in [*(raw_hero.get("triggers") or ()), *(raw_hero.get("passives") or ())]
             if t.get("token")}
-    if raw_hero.get("forms"):
+    if raw_hero.get("forms") and not raw_hero["forms"].get("cycle"):     # a cycle of identities (Moon Knight) is the miniature's state: no token
         keys.add("ability")
     keys.update((raw_hero.get("token_names") or {}).values())
     return keys
