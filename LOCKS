@@ -1,3 +1,7 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
 sparring/search/adapter.py  shredder  foot in signature  2026-12-03 11:00Z
 sparring/tts/lua.py  shredder  allow & in lua_str  2026-12-03 11:05Z
+README.md  tesla  nikola-tesla docs, features and README lines  2026-12-03 10:47Z
+features.json  tesla  nikola-tesla docs, features and README lines  2026-12-03 10:47Z
+docs/live-checklist.md  tesla  nikola-tesla docs, features and README lines  2026-12-03 10:47Z
+docs/effects-dsl.md  tesla  nikola-tesla docs, features and README lines  2026-12-03 10:47Z
