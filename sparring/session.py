@@ -57,7 +57,7 @@ from . import session_counters
 from . import session_moonknight
 from . import session_sinbad
 from . import session_tracks, tracks
-from . import session_archers, session_blackbeard, session_box, session_little_red, session_pandora, session_rosie, session_tesla
+from . import session_archers, session_blackbeard, session_box, session_foot, session_little_red, session_pandora, session_rosie, session_tesla
 from . import session_sleight as sleight
 from . import session_translators as translators
 from .session_choices import panel_text
@@ -4431,6 +4431,7 @@ class Session:
         form = g.form(self.human)
         self.say(t("turn.yours") if g.hero_def(self.human).forms is None else t("turn.yours_form", form=form), ChatKind.YOUR_TURN)
         session_moonknight.check_miniature(self)      # the identity the miniature shows is the one the engine says (Moon Knight's)
+        session_foot.turn_hint(self)
         self.ability_wait = human_effects.start_of_turn_ability(self)
         if self.ability_wait is not None:
             self.say(t("turn.ability_wait", wait=self.ability_wait), ChatKind.YOUR_TURN)
@@ -6061,6 +6062,7 @@ class Session:
     def sync_positions(self) -> None:
         self.illegal_hand_moves, self._illegal_fresh = {}, set()
         session_tracks.sync(self)                 # John Henry's track tokens first: they decide what his walk cost and which spaces are his paths
+        session_foot.sync(self)                   # Shredder's Foot soldier tokens: the paths the human laid or took off
         pieces = self._table_pieces()
         if self._adopt_placed_tokens(pieces):
             pieces = self._table_pieces()         # read again with the GUIDs the fids now follow
