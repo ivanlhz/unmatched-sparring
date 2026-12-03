@@ -1,0 +1,448 @@
+{
+ "_source": {
+  "memory": "unmatched-memory/data/heroes/ancient-leshen.json",
+  "overlay": "data/heroes/overlay/the-ancient-leshen.json",
+  "generator": "tools/import_hero.py"
+ },
+ "slug": "the-ancient-leshen",
+ "name": "Ancient Leshen",
+ "fid": "leshen",
+ "hp": 13,
+ "move": 1,
+ "attack": "range",
+ "set": "the-witcher-steel-silver",
+ "ability": "HEART OF THE FOREST\nAdd +3 to the value of the Leshen's attacks if it already attacked this turn.\nYour Wolves have a move value of 3.",
+ "sidekicks": [
+  {
+   "name": "Wolf",
+   "hp": 1,
+   "move": 3,
+   "attack": "melee",
+   "count": 2,
+   "fid": "wolf"
+  }
+ ],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [
+  {
+   "id": "heart_of_the_forest",
+   "effect": "repeat_attack_bonus",
+   "counter": "attacked",
+   "n": 3
+  }
+ ],
+ "deck": {
+  "card_base": 17600,
+  "sheet": 176,
+  "cards": [
+   {
+    "idx": 0,
+    "title": "Flock of Birds",
+    "fighter": "Ancient Leshen",
+    "type": "attack",
+    "value": 5,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may place the Leshen in any space.",
+    "tags": []
+   },
+   {
+    "idx": 1,
+    "title": "Flock of Birds",
+    "fighter": "Ancient Leshen",
+    "type": "attack",
+    "value": 5,
+    "boost": 1,
+    "text": "AFTER COMBAT: You may place the Leshen in any space.",
+    "tags": []
+   },
+   {
+    "idx": 2,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: Summon a Wolf in the Leshen's zone. Then, move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 3,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: Summon a Wolf in the Leshen's zone. Then, move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 4,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "type": "attack",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: Summon a Wolf in the Leshen's zone. Then, move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 5,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "type": "attack",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 6,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "type": "attack",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 7,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "type": "attack",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 8,
+    "title": "Command the Forest",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, your opponent discards 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 9,
+    "title": "Command the Forest",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, your opponent discards 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 10,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "type": "attack",
+    "value": 1,
+    "boost": 1,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 11,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "type": "attack",
+    "value": 1,
+    "boost": 1,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 12,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "type": "attack",
+    "value": 1,
+    "boost": 1,
+    "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. Gain 1 action.",
+    "tags": []
+   },
+   {
+    "idx": 13,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: If your fighter hasn't left their space this turn, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 14,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: If your fighter hasn't left their space this turn, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 15,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 4,
+    "boost": 3,
+    "text": "AFTER COMBAT: If your fighter hasn't left their space this turn, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 16,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to your fighter.",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 17,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to your fighter.",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 18,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to your fighter.",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 19,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add +2 to this card's value for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 20,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add +2 to this card's value for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 21,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "DURING COMBAT: Add +2 to this card's value for each of your fighters adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 22,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "type": "defense",
+    "value": 5,
+    "boost": 2,
+    "text": "DURING COMBAT: Your opponent discards the top card of their deck. Add its BOOST value to their card's value. AFTER COMBAT: Move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 23,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "type": "defense",
+    "value": 5,
+    "boost": 2,
+    "text": "DURING COMBAT: Your opponent discards the top card of their deck. Add its BOOST value to their card's value. AFTER COMBAT: Move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 24,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "type": "defense",
+    "value": 5,
+    "boost": 2,
+    "text": "DURING COMBAT: Your opponent discards the top card of their deck. Add its BOOST value to their card's value. AFTER COMBAT: Move each Wolf up to 3 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 25,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "type": "scheme",
+    "value": null,
+    "boost": 1,
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.",
+    "tags": []
+   },
+   {
+    "idx": 26,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "type": "scheme",
+    "value": null,
+    "boost": 1,
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.",
+    "tags": []
+   },
+   {
+    "idx": 27,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "type": "scheme",
+    "value": null,
+    "boost": 1,
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.",
+    "tags": []
+   },
+   {
+    "idx": 28,
+    "title": "Vanish into Murder",
+    "fighter": "Ancient Leshen",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Deal 1 damage to each opposing fighter in the Leshen's zone. Remove the Leshen from the board.\nAt the start of your next turn, place the Leshen in any space. Then, draw 1 card.",
+    "tags": []
+   },
+   {
+    "idx": 29,
+    "title": "Vanish into Murder",
+    "fighter": "Ancient Leshen",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Deal 1 damage to each opposing fighter in the Leshen's zone. Remove the Leshen from the board.\nAt the start of your next turn, place the Leshen in any space. Then, draw 1 card.",
+    "tags": []
+   }
+  ]
+ },
+ "tts": {
+  "bag_name": "The Ancient Leshen"
+ },
+ "ai_profile": {
+  "leshen": {
+   "name": "Ancient Leshen",
+   "hero": true,
+   "count": 1,
+   "max_hp": 13,
+   "move": 1,
+   "ranged": true,
+   "role": "hero",
+   "attack": {
+    "cards": 16,
+    "mean": 3.56,
+    "max": 5
+   },
+   "exclusive": [
+    {
+     "title": "Flock of Birds",
+     "type": "attack",
+     "copies": 2,
+     "impact": 1.24
+    },
+    {
+     "title": "Primeval Slam",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.39
+    },
+    {
+     "title": "Primeval Guardian",
+     "type": "defense",
+     "copies": 3,
+     "impact": 1.71
+    },
+    {
+     "title": "Strength of the Pack",
+     "type": "scheme",
+     "copies": 3,
+     "impact": 0.81
+    },
+    {
+     "title": "Vanish into Murder",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 2.0
+    }
+   ]
+  },
+  "wolf": {
+   "name": "Wolf",
+   "hero": false,
+   "count": 2,
+   "max_hp": 1,
+   "move": 3,
+   "ranged": false,
+   "role": "keep_away",
+   "attack": {
+    "cards": 17,
+    "mean": 2.59,
+    "max": 4
+   },
+   "exclusive": [
+    {
+     "title": "Disturbing Howls",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.23
+    },
+    {
+     "title": "Harrying Strike",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 0.78
+    }
+   ],
+   "requires_alive": [
+    {
+     "source": "Primeval Slam",
+     "kind": "card",
+     "copies": 3,
+     "impact": 0.18
+    },
+    {
+     "source": "Primeval Guardian",
+     "kind": "card",
+     "copies": 3,
+     "impact": 0.18
+    }
+   ]
+  }
+ },
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4, CardIDs 17600-17629; the same sheet number as Medusa's, Sun Wukong's and the rest: only deck.identity tells the decks apart, docs/card-identity.md), read card by card from the image on 2026-12-03. The deck object (6f6441) holds 31 cards: the 30 and the character card 342 (sheet 3, 10x7, index 42). Order on the sheet: Flock of Birds 0-1, Primeval Slam 2-4, Nature Abounds 5-7, Command the Forest 8-9, Disturbing Howls 10-12, Planted Feet 13-15, Wily Fighting 16-18, Harrying Strike 19-21, Primeval Guardian 22-24, Strength of the Pack 25-27, Vanish into Murder 28-29.",
+  "Restriction bands read from the card backs: LESHEN (Flock of Birds, Primeval Slam, Primeval Guardian, Strength of the Pack, Vanish into Murder), WOLF (Disturbing Howls, Harrying Strike), ANY (Nature Abounds, Command the Forest, Planted Feet, Wily Fighting). The hero is called 'Ancient Leshen' (the hero card) and the band says LESHEN: the sheet's `fighter` is the hero's name.",
+  "Hero card (read from the image): ANCIENT LESHEN, RANGED, START HEALTH 13, MOVE 1; HEART OF THE FOREST; sidekick WOLVES, MELEE, START HEALTH 1, x2 (the card prints no move for them: the ability says 'Your Wolves have a move value of 3'). The card does NOT say that the Wolves start off the board, so both start on the board like any sidekick.",
+  "Text differs from unmatched-memory on Strength of the Pack: the card has an ONGOING ('At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.') that unmatched-memory lacks; the card wins (`text`). Titles are spelled as printed (memory_title where unmatched-memory writes sentence case). Values, boosts, copies and types agree with the images.",
+  "Wily Fighting (band ANY) is word for word Sun Wukong's, and idx 18 has the same CardID as his idx 18, so the three Wily Fighting carry the tag `leshen` (two equal `Card` values in two decks would break the rule of docs/card-identity.md)."
+ ]
+}

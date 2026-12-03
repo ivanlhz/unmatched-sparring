@@ -1,0 +1,600 @@
+{
+ "schema": 1,
+ "hero": "the-ancient-leshen",
+ "notes": [
+  "Texts read from the card images of sheet 176 of the tournament savegame on 2026-12-03 (the hero card is 342 on sheet 3, index 42). Sheet 176 is also Medusa's, Sun Wukong's and the rest's DeckID: only the deck image tells the decks apart (docs/card-identity.md). Design: docs/heroes/the-ancient-leshen.md.",
+  "The Wolves are the sidekick group `wolf` (`wolf1`, `wolf2`): both START ON THE BOARD; 'Summon a Wolf' is Blackbeard's reading (a defeated Wolf returns, else the owner may reposition one; Ivan BB2 2026-11-22), written the same way."
+ ],
+ "ability": {
+  "text": "HEART OF THE FOREST\nAdd +3 to the value of the Leshen's attacks if it already attacked this turn.\nYour Wolves have a move value of 3.",
+  "counters": {
+   "attacked": {
+    "min": 0,
+    "max": 1,
+    "start": 0
+   },
+   "vanished": {
+    "min": 0,
+    "max": 1,
+    "start": 0
+   }
+  },
+  "triggers": [
+   {
+    "id": "heart_of_the_forest",
+    "when": {
+     "event": "after_attack",
+     "fighter": "hero"
+    },
+    "ops": [
+     {
+      "op": "counter",
+      "name": "attacked",
+      "set": 1
+     }
+    ],
+    "notes": "After each attack of the LESHEN (never a Wolf's) the counter `attacked` is 1 until the end of his owner's turn. The +3 itself is the HeroDef passive `repeat_attack_bonus` (sparring/heart.py), read by Game.attack_bonus_parts (the combat) and Game.attack_bonus (the AI's estimates)."
+   },
+   {
+    "id": "heart_rests",
+    "when": {
+     "event": "end_of_turn",
+     "player": "owner"
+    },
+    "ops": [
+     {
+      "op": "counter",
+      "name": "attacked",
+      "set": 0
+     }
+    ]
+   },
+   {
+    "id": "reappear",
+    "when": {
+     "event": "start_of_turn",
+     "player": "owner"
+    },
+    "condition": {
+     "test": "counter",
+     "name": "vanished",
+     "min": 1
+    },
+    "ops": [
+     {
+      "op": "plugin",
+      "id": "leshen:return"
+     },
+     {
+      "op": "revive",
+      "target": {
+       "role": "hero",
+       "state": "defeated"
+      },
+      "where": {
+       "any": true
+      },
+      "hp": {
+       "stat": "hp",
+       "fighter": "hero"
+      },
+      "chooser": "owner"
+     },
+     {
+      "op": "draw",
+      "player": "owner",
+      "amount": 1
+     }
+    ],
+    "notes": "Vanish into Murder's second half. The Leshen comes back on any empty space with the health he left with."
+   }
+  ],
+  "passives": [],
+  "notes": "Only the Leshen's own attacks count ('it'), never a Wolf's; a defense never gets the +3. The Wolves' move 3 is the sidekick's move in the HeroDef."
+ },
+ "cards": [
+  {
+   "title": "Flock of Birds",
+   "copies": 2,
+   "text": "AFTER COMBAT: You may place the Leshen in any space.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "optional",
+      "ops": [
+       {
+        "op": "place",
+        "target": "hero",
+        "where": {
+         "any": true
+        },
+        "chooser": "owner"
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 5 / boost 1, LESHEN. After the combat the owner may place the Leshen on any empty space (the printed words say 'any space', read as an empty one)."
+  },
+  {
+   "title": "Primeval Slam",
+   "copies": 3,
+   "text": "AFTER COMBAT: Summon a Wolf in the Leshen's zone. Then, move each Wolf up to 3 spaces.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "exists",
+       "fighters": {
+        "role": "hero"
+       }
+      },
+      "then": [
+       {
+        "op": "if",
+        "condition": {
+         "test": "exists",
+         "fighters": {
+          "side": "own",
+          "name": "Wolf",
+          "state": "defeated"
+         }
+        },
+        "then": [
+         {
+          "op": "if",
+          "condition": {
+           "test": "exists",
+           "space": {
+            "zone_of": "hero"
+           }
+          },
+          "then": [
+           {
+            "op": "revive",
+            "target": {
+             "side": "own",
+             "name": "Wolf",
+             "state": "defeated"
+            },
+            "where": {
+             "zone_of": "hero"
+            },
+            "hp": 1
+           }
+          ],
+          "else": [
+           {
+            "op": "notice",
+            "text": "wolf_no_space"
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "op": "optional",
+          "ops": [
+           {
+            "op": "place",
+            "target": {
+             "side": "own",
+             "name": "Wolf"
+            },
+            "where": {
+             "zone_of": "hero"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "move",
+      "target": {
+       "side": "own",
+       "name": "Wolf",
+       "pick": "all"
+      },
+      "amount": 3,
+      "up_to": true,
+      "chooser": "owner"
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 4 / boost 3, LESHEN. Summon a Wolf (Blackbeard's reading of 'summon', see docs/heroes/the-ancient-leshen.md) into an empty space of the Leshen's zone, then every Wolf on the board moves up to 3 spaces (the Wolf that came in too)."
+  },
+  {
+   "title": "Nature Abounds",
+   "copies": 3,
+   "text": "AFTER COMBAT: Draw 1 card for each of your fighters adjacent to the opposing fighter.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "draw",
+      "player": "owner",
+      "amount": {
+       "count": {
+        "side": "own",
+        "where": {
+         "adjacent_to": "opposing"
+        }
+       }
+      }
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 2 / boost 2, ANY. Counted when the AFTER resolves: every fighter of yours (the one that played the card too, when it is next to the opposing fighter) adjacent to the opposing fighter; an opposing fighter the combat just defeated has no space, so nothing is adjacent to it."
+  },
+  {
+   "title": "Command the Forest",
+   "copies": 2,
+   "text": "AFTER COMBAT: If you won the combat, your opponent discards 1 card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "discard",
+        "cards": {
+         "zone": "hand",
+         "player": "opponent",
+         "amount": 1,
+         "chooser": "opponent"
+        }
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 4 / boost 2, ANY. The opponent chooses the card they discard. 'Won the combat' is the engine's reading (who took the combat damage; the card's own combat)."
+  },
+  {
+   "title": "Disturbing Howls",
+   "copies": 3,
+   "text": "AFTER COMBAT: Move the opposing fighter up to 2 spaces. Gain 1 action.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "move",
+      "target": "opposing",
+      "amount": 2,
+      "up_to": true,
+      "chooser": "owner"
+     },
+     {
+      "op": "gain_action",
+      "amount": 1
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Attack 1 / boost 1, WOLF only. The owner moves the opposing fighter (their choice of destination) up to 2 spaces; the action is gained whatever happens (also if the opposing fighter was defeated)."
+  },
+  {
+   "title": "Planted Feet",
+   "copies": 3,
+   "text": "AFTER COMBAT: If your fighter hasn't left their space this turn, draw 1 card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "not": {
+        "test": "moved_this_turn",
+        "fighter": "this"
+       }
+      },
+      "then": [
+       {
+        "op": "draw",
+        "player": "owner",
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 4 / boost 3, ANY. 'Your fighter' is the one that played the card. Read as 'did not start the turn elsewhere' (`moved_this_turn`), so a fighter that stepped away and came back counts as moved only if it ended elsewhere."
+  },
+  {
+   "title": "Wily Fighting",
+   "copies": 3,
+   "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to your fighter.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "damage",
+      "target": {
+       "side": "enemy",
+       "where": {
+        "adjacent_to": "this"
+       },
+       "pick": "all"
+      },
+      "amount": 1
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 3 / boost 1, ANY. 'Your fighter' is the one that played the card; every opposing fighter next to it takes 1 effect damage (the combat's own opponent included, if it is still there)."
+  },
+  {
+   "title": "Harrying Strike",
+   "copies": 3,
+   "text": "DURING COMBAT: Add +2 to this card's value for each of your fighters adjacent to the opposing fighter.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "modify_value",
+      "card": "this",
+      "amount": {
+       "count": {
+        "side": "own",
+        "where": {
+         "adjacent_to": "opposing"
+        }
+       },
+       "times": 2
+      }
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Versatile 2 / boost 2, WOLF only. Every fighter of yours adjacent to the opposing fighter counts, the Wolf that plays it included when it is next to it (the printed words do not say 'other'; Pending Ivan)."
+  },
+  {
+   "title": "Primeval Guardian",
+   "copies": 3,
+   "text": "DURING COMBAT: Your opponent discards the top card of their deck. Add its BOOST value to their card's value. AFTER COMBAT: Move each Wolf up to 3 spaces.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "plugin",
+      "id": "leshen:mill",
+      "args": {
+       "as": "milled"
+      }
+     },
+     {
+      "op": "modify_value",
+      "card": "opponent_card",
+      "amount": {
+       "attr": "boost",
+       "of": "$milled"
+      }
+     }
+    ],
+    "after": [
+     {
+      "op": "move",
+      "target": {
+       "side": "own",
+       "name": "Wolf",
+       "pick": "all"
+      },
+      "amount": 3,
+      "up_to": true,
+      "chooser": "owner"
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Defense 5 / boost 2, LESHEN. The top card of the opponent's deck goes to their pile (the bot's deck is the engine's; the human's is on the table, Lady Justice's machinery) and its BOOST is added to THEIR card; with an empty deck nothing is added. AFTER: every Wolf moves up to 3 spaces."
+  },
+  {
+   "title": "Strength of the Pack",
+   "copies": 3,
+   "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "exists",
+       "fighters": {
+        "role": "hero"
+       }
+      },
+      "then": [
+       {
+        "op": "if",
+        "condition": {
+         "test": "exists",
+         "fighters": {
+          "side": "own",
+          "name": "Wolf",
+          "state": "defeated"
+         }
+        },
+        "then": [
+         {
+          "op": "if",
+          "condition": {
+           "test": "exists",
+           "space": {
+            "zone_of": "hero"
+           }
+          },
+          "then": [
+           {
+            "op": "revive",
+            "target": {
+             "side": "own",
+             "name": "Wolf",
+             "state": "defeated"
+            },
+            "where": {
+             "zone_of": "hero"
+            },
+            "hp": 1
+           }
+          ],
+          "else": [
+           {
+            "op": "notice",
+            "text": "wolf_no_space"
+           }
+          ]
+         }
+        ],
+        "else": [
+         {
+          "op": "optional",
+          "ops": [
+           {
+            "op": "place",
+            "target": {
+             "side": "own",
+             "name": "Wolf"
+            },
+            "where": {
+             "zone_of": "hero"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme, boost 1, LESHEN (unmatched-memory leaves the ONGOING out; read from the card). The Wolf comes in first, then the card stays in play: at the start of each of its owner's turns the Leshen recovers 1 health, and at the end of the owner's turn it is discarded if no Wolf shares the Leshen's zone.",
+   "ongoing": {
+    "modifiers": [],
+    "triggers": [
+     {
+      "id": "pack_heals",
+      "when": {
+       "event": "start_of_turn",
+       "player": "owner"
+      },
+      "ops": [
+       {
+        "op": "heal",
+        "target": "hero",
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "until": {
+     "event": "end_of_turn",
+     "player": "owner"
+    },
+    "until_condition": {
+     "not": {
+      "test": "exists",
+      "fighters": {
+       "side": "own",
+       "name": "Wolf",
+       "where": {
+        "zone_of": "hero"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "title": "Vanish into Murder",
+   "copies": 2,
+   "text": "Deal 1 damage to each opposing fighter in the Leshen's zone. Remove the Leshen from the board.\nAt the start of your next turn, place the Leshen in any space. Then, draw 1 card.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "damage",
+      "target": {
+       "side": "enemy",
+       "where": {
+        "zone_of": "hero"
+       },
+       "pick": "all"
+      },
+      "amount": 1
+     },
+     {
+      "op": "plugin",
+      "id": "leshen:vanish"
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme, boost 3, LESHEN. 1 effect damage to every opposing fighter in his zone, then he leaves the board (not defeated: `Fighter.off_board`, counter `vanished` 1). At the start of his owner's next turn the trigger `reappear` puts him on any empty space with the health he had and draws 1 card."
+  }
+ ],
+ "plugins": [
+  {
+   "id": "leshen:mill",
+   "why": "Primeval Guardian: discard the top card of the OPPONENT's deck and bind it (She-Hulk's Lady Justice machinery: the human's deck is on the table and the bot moves its real top card)."
+  },
+  {
+   "id": "leshen:vanish",
+   "why": "Vanish into Murder: take the Leshen off the board without defeating him (Elektra's off-board state, `Fighter.off_board`); no op does that."
+  },
+  {
+   "id": "leshen:return",
+   "why": "Vanish into Murder, at the start of his next turn: the off-board Leshen becomes returnable so that `revive` can place him (Elektra's release)."
+  }
+ ],
+ "hidden_info": [
+  {
+   "card": "Primeval Guardian",
+   "rule": "The top card of the opponent's deck is discarded face up, so it is public the moment it lands on their pile; the bot never reads any other card of the hidden deck."
+  },
+  {
+   "card": "Command the Forest",
+   "rule": "The opponent chooses the card to discard from their own hand; the bot never reads a human's hand."
+  }
+ ],
+ "open_questions": [
+  "See docs/heroes/the-ancient-leshen.md, Pending Ivan."
+ ]
+}

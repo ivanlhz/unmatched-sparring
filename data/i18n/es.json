@@ -1464,6 +1464,7 @@
  "choice.ransom.summon": "Blackbeard recupera un Sea Dog (o mueve uno)",
  "choice.ransom.generic": "el efecto ocurre",
  "narr.notice.seadog_no_space": "sin efecto: no hay casillas libres en la zona de Blackbeard",
+ "narr.notice.wolf_no_space": "sin efecto: no hay casillas libres en la zona del Leshen",
  "narr.coins.out": "Blackbeard paga {n} al Tesoro (tiene {held}, el Tesoro {treasury})",
  "narr.coins.in": "Blackbeard recibe {n} del Tesoro (tiene {held}, el Tesoro {treasury})",
  "narr.ransom.paid": "{who} paga {n} del Tesoro para que no se aplique: {line} ({boss} tiene {held}, el Tesoro {treasury})",

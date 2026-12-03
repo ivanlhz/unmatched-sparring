@@ -1,0 +1,232 @@
+{
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4, CardIDs 17600-17629; the same sheet number as Medusa's, Sun Wukong's and the rest: only deck.identity tells the decks apart, docs/card-identity.md), read card by card from the image on 2026-12-03. The deck object (6f6441) holds 31 cards: the 30 and the character card 342 (sheet 3, 10x7, index 42). Order on the sheet: Flock of Birds 0-1, Primeval Slam 2-4, Nature Abounds 5-7, Command the Forest 8-9, Disturbing Howls 10-12, Planted Feet 13-15, Wily Fighting 16-18, Harrying Strike 19-21, Primeval Guardian 22-24, Strength of the Pack 25-27, Vanish into Murder 28-29.",
+  "Restriction bands read from the card backs: LESHEN (Flock of Birds, Primeval Slam, Primeval Guardian, Strength of the Pack, Vanish into Murder), WOLF (Disturbing Howls, Harrying Strike), ANY (Nature Abounds, Command the Forest, Planted Feet, Wily Fighting). The hero is called 'Ancient Leshen' (the hero card) and the band says LESHEN: the sheet's `fighter` is the hero's name.",
+  "Hero card (read from the image): ANCIENT LESHEN, RANGED, START HEALTH 13, MOVE 1; HEART OF THE FOREST; sidekick WOLVES, MELEE, START HEALTH 1, x2 (the card prints no move for them: the ability says 'Your Wolves have a move value of 3'). The card does NOT say that the Wolves start off the board, so both start on the board like any sidekick.",
+  "Text differs from unmatched-memory on Strength of the Pack: the card has an ONGOING ('At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone.') that unmatched-memory lacks; the card wins (`text`). Titles are spelled as printed (memory_title where unmatched-memory writes sentence case). Values, boosts, copies and types agree with the images.",
+  "Wily Fighting (band ANY) is word for word Sun Wukong's, and idx 18 has the same CardID as his idx 18, so the three Wily Fighting carry the tag `leshen` (two equal `Card` values in two decks would break the rule of docs/card-identity.md)."
+ ],
+ "memory_slug": "ancient-leshen",
+ "name": "Ancient Leshen",
+ "fid": "leshen",
+ "sidekicks": [
+  {
+   "fid": "wolf",
+   "name": "Wolf",
+   "count": 2,
+   "hp": 1,
+   "move": 3,
+   "attack": "melee"
+  }
+ ],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [
+  {
+   "id": "heart_of_the_forest",
+   "effect": "repeat_attack_bonus",
+   "counter": "attacked",
+   "n": 3
+  }
+ ],
+ "deck": {
+  "card_base": 17600,
+  "sheet_id": 176,
+  "hero_card_id": 342,
+  "sheet": [
+   {
+    "idx": 0,
+    "title": "Flock of Birds",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Flock of birds"
+   },
+   {
+    "idx": 1,
+    "title": "Flock of Birds",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Flock of birds"
+   },
+   {
+    "idx": 2,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval slam"
+   },
+   {
+    "idx": 3,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval slam"
+   },
+   {
+    "idx": 4,
+    "title": "Primeval Slam",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval slam"
+   },
+   {
+    "idx": 5,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "memory_title": "Nature abounds"
+   },
+   {
+    "idx": 6,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "memory_title": "Nature abounds"
+   },
+   {
+    "idx": 7,
+    "title": "Nature Abounds",
+    "fighter": "any",
+    "memory_title": "Nature abounds"
+   },
+   {
+    "idx": 8,
+    "title": "Command the Forest",
+    "fighter": "any",
+    "memory_title": "Command the forest"
+   },
+   {
+    "idx": 9,
+    "title": "Command the Forest",
+    "fighter": "any",
+    "memory_title": "Command the forest"
+   },
+   {
+    "idx": 10,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "memory_title": "Disturbing howls"
+   },
+   {
+    "idx": 11,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "memory_title": "Disturbing howls"
+   },
+   {
+    "idx": 12,
+    "title": "Disturbing Howls",
+    "fighter": "Wolf",
+    "memory_title": "Disturbing howls"
+   },
+   {
+    "idx": 13,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "memory_title": "Planted feet"
+   },
+   {
+    "idx": 14,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "memory_title": "Planted feet"
+   },
+   {
+    "idx": 15,
+    "title": "Planted Feet",
+    "fighter": "any",
+    "memory_title": "Planted feet"
+   },
+   {
+    "idx": 16,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 17,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 18,
+    "title": "Wily Fighting",
+    "fighter": "any",
+    "tags": [
+     "leshen"
+    ]
+   },
+   {
+    "idx": 19,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "memory_title": "Harrying strike"
+   },
+   {
+    "idx": 20,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "memory_title": "Harrying strike"
+   },
+   {
+    "idx": 21,
+    "title": "Harrying Strike",
+    "fighter": "Wolf",
+    "memory_title": "Harrying strike"
+   },
+   {
+    "idx": 22,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval guardian"
+   },
+   {
+    "idx": 23,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval guardian"
+   },
+   {
+    "idx": 24,
+    "title": "Primeval Guardian",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Primeval guardian"
+   },
+   {
+    "idx": 25,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Strength of the pack",
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone."
+   },
+   {
+    "idx": 26,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Strength of the pack",
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone."
+   },
+   {
+    "idx": 27,
+    "title": "Strength of the Pack",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Strength of the pack",
+    "text": "Summon a Wolf in the Leshen's zone. ONGOING: At the start of your turn, the Leshen recovers 1 health. Discard this card at the end of your turn if there are no Wolves in the Leshen's zone."
+   },
+   {
+    "idx": 28,
+    "title": "Vanish into Murder",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Vanish into murder"
+   },
+   {
+    "idx": 29,
+    "title": "Vanish into Murder",
+    "fighter": "Ancient Leshen",
+    "memory_title": "Vanish into murder"
+   }
+  ]
+ },
+ "tts": {
+  "bag_name": "The Ancient Leshen"
+ }
+}

@@ -1464,6 +1464,7 @@
  "choice.ransom.summon": "Blackbeard gets a Sea Dog back (or moves one)",
  "choice.ransom.generic": "the effect happens",
  "narr.notice.seadog_no_space": "no effect: there is no free space in Blackbeard's zone",
+ "narr.notice.wolf_no_space": "no effect: there is no free space in the Leshen's zone",
  "narr.coins.out": "Blackbeard pays {n} to the Treasury (he holds {held}, the Treasury {treasury})",
  "narr.coins.in": "Blackbeard receives {n} from the Treasury (he holds {held}, the Treasury {treasury})",
  "narr.ransom.paid": "{who} pays {n} from the Treasury so this does not apply: {line} ({boss} holds {held}, the Treasury {treasury})",

@@ -1,0 +1,36 @@
+{
+ "slug": "the-ancient-leshen",
+ "bag": {
+  "guid": "16d9b6",
+  "inner": "755a85"
+ },
+ "deck": {
+  "guid": "6f6441",
+  "card_ids": [
+   17600,
+   17629
+  ],
+  "character_card_id": 342,
+  "identity": [
+   {
+    "face": "https://steamusercontent-a.akamaihd.net/ugc/10729877782519118124/FB6D72E6AC29C99706AEAB7C0624ABB2DF5FA809/",
+    "back": "https://steamusercontent-a.akamaihd.net/ugc/14042271406521780434/ECB9427C37622E2DE2125C7F25B938D92E4627DE/"
+   }
+  ]
+ },
+ "fighters": {
+  "leshen": {
+   "piece": "0ce772",
+   "dial": "3014f8",
+   "dial_max": 13
+  },
+  "wolf1": {
+   "piece": "0121c2"
+  },
+  "wolf2": {
+   "piece": "950fed"
+  }
+ },
+ "tokens": {},
+ "counter_dials": {}
+}
