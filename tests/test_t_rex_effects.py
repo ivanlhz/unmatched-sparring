@@ -225,14 +225,16 @@ def test_closer_than_she_appears_moves_her_a_space_draws_and_gains_an_action(bpr
 def test_65_million_years_returns_another_card_of_the_discard_but_not_itself(bprd):
     g = mk(bprd)
     rex, sh = scene(g)
-    lost = give(g, 0, "Commanding Impact")
-    g.players[0].hand.remove(lost)
-    g.players[0].discard.append(lost)
+    lost, other = give(g, 0, "Commanding Impact"), give(g, 0, "Thrash")
+    for c in (lost, other):
+        g.players[0].hand.remove(c)
+        g.players[0].discard.append(c)
     g.controllers[0].queue = [[lost.card_id]]
     g.actions_left = 2
     scheme = give(g, 0, "65 Million Years of Gut Instinct")
     g.play_scheme(0, rex, scheme)
     assert lost in g.players[0].hand and scheme in g.players[0].discard
+    assert sorted(g.controllers[0].requests[-1].options) == sorted([lost.card_id, other.card_id])      # a choice between the two, never the scheme itself
 
 
 def test_ripples_places_her_in_her_zone_and_the_rival_discards_when_one_is_next_to_her(bprd):
