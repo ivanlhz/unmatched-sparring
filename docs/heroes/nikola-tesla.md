@@ -16,7 +16,7 @@ His deck is sheet 176 like Medusa's and every other hero's: CardIDs 17600-17629,
 ## The coils (engine)
 - The two coils are **one ability counter `coils`** (0 to 2, `start` 1) of the effects file. Which physical coil is charged never matters, only how many. The start value is read by `effects.select.counter_value` (the raw `fx.counter_value` defaults to 0 for a counter nobody has written yet).
 - "You may discharge coils: 1 Coil: ... 2 Coils: ..." is one `choose_effect` with `tag: "discharge"` per card: option 0 "Do not discharge", option 1 and option 2 with `condition: counter >= 1 / >= 2` and a `counter` op of -1 / -2 first. A tier the coils cannot pay is not offered; with nothing but "Do not discharge" open nothing is asked.
-- "Instead" (Death Ray, Lightning Storm, Intense Experimentation) replaces the 1-coil effect by the 2-coil one. "Also" (7 Hertz, Repulsion Blast, X-Ray Radiation, Polyphase Coils) is read as cumulative: 2 coils do the 1-coil effect AND the extra one (Pending Ivan).
+- "Instead" (Death Ray, Lightning Storm, Intense Experimentation) replaces the 1-coil effect by the 2-coil one. "Also" (7 Hertz, Repulsion Blast, X-Ray Radiation, Polyphase Coils) is read as cumulative: 2 coils do the 1-coil effect AND the extra one (settled, Ivan 2026-12-03).
 - Two plugins (`sparring/effects/plugins_tesla.py`): `tesla:reveal_top` (X-Ray Radiation's reveal, Jill Trent's `top_cards` / `show`) and `tesla:mill` (the discard of that card: She-Hulk's `shehulk:mill` under Tesla's fid, which the validator wants).
 - Engine additions outside the data: `plugins_tesla` imported in `effects/ops_core.py`; `electrical_overflow` in `table.ENGINE_RUN_TRIGGERS` (see Table); the tag `discharge` in the panel prompt (`session_choices.py`).
 
@@ -64,8 +64,10 @@ The engine does not price a coil and the effect simulation of `EffectAI._effect`
 ## Tests
 `tests/test_hero_nikola_tesla_data.py` (data, card identity, detection), `tests/test_nikola_tesla_effects.py` (ability and every card tier by tier on the engine), `tests/test_nikola_tesla_ai.py` (the pick, the values, whole games with both AIs), `tests/test_nikola_tesla_human.py` (panel, tokens, chat, both seats), `tests/test_nikola_tesla_matrix.py` (full session games against every other hero in both seats). The matrices of the other heroes meet Tesla too: the shared fake table answers `set_token_face` and `tests/test_tmnt_matrix.py` lays the cards of a mill (`lay_the_milled_cards`).
 
+## Settled (Ivan 2026-12-03, RULINGS-batch5.md NT1, NT2)
+- ELECTRICAL OVERFLOW does NOT discharge the coils: with both charged it fires at the start of every turn. Matches the implementation.
+- The "Also" at 2 coils is cumulative (7 Hertz, Repulsion Blast, X-Ray Radiation, Polyphase Coils). Matches the implementation. (X-Ray Radiation could also have meant "add its BOOST without discarding"; the ruling reads it as cumulative.)
+
 ## Pending Ivan
-1. Does ELECTRICAL OVERFLOW's start-of-turn effect discharge the coils? (Implemented: no, as written.)
-2. Is "Also" at 2 coils cumulative (7 Hertz, Repulsion Blast, X-Ray Radiation, Polyphase Coils)? (Implemented: yes, the 2-coil tier includes the 1-coil effect.) X-Ray Radiation could also mean "add its BOOST without discarding".
-3. Is the physical coil convention right (lightning side up = charged, the first coil is charged first)? Not verified live.
-4. May a player discharge only one coil when two are charged for a "1 Coil" tier? (Implemented: yes, the tiers are alternatives.)
+1. Is the physical coil convention right (lightning side up = charged, the first coil is charged first)? Not verified live.
+2. May a player discharge only one coil when two are charged for a "1 Coil" tier? (Implemented: yes, the tiers are alternatives.)
