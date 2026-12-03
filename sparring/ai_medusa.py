@@ -71,7 +71,7 @@ from .guard import guard_dest, hero_shielded, path_steps
 from .effects.model import walk_ops
 from .effects.modifiers import boost_limit, card_effects, defers_defeat, is_uncancelable
 from .ai_profile import FINISHER_BOOSTS, STYLE_HIT_AND_RUN, derive_style
-from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_elektra, ai_loki, ai_mary, ai_pandora_cards, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
+from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_elektra, ai_leshen, ai_loki, ai_mary, ai_pandora_cards, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
 from .ai_sinbad import own_value as sinbad_own_value, voyage_count, voyage_extra
 from .effects.select import defeated
 from .state import ANUNG, EXHAUST_DAMAGE, Fighter, Game
@@ -712,7 +712,9 @@ def protect_factor(game: Game, f: Fighter) -> float:
 
 def scheme_fighter(game: Game, me: int, card) -> Fighter | None:
     """The fighter that plays a scheme: the hero if the card lets him, else the first living fighter it does (Houdini's Set
-    the Stage is Bess's). None when nobody can."""
+    the Stage is Bess's). None when nobody can (the Leshen's Vanish into Murder, while it would leave actions to plan: `ai_leshen.holds_back`)."""
+    if ai_leshen.holds_back(game, card):
+        return None
     return next((f for f in sorted(game.own(me), key=lambda f: (not f.hero, f.fid)) if card.usable_by(f.name)), None)
 
 
@@ -936,7 +938,7 @@ class MedusaAI(Controller):
             g1 = self.apply_expected(game, a1)
             if g1.winner is not None:
                 second = self.outcome(g1)
-            elif not g1.own(self.me):         # the first action took every fighter off the board (Elektra's first defeat): no second action
+            elif not g1.own(self.me) or not g1.hero(self.me).alive:     # the first action took every fighter, or the hero alone (the Leshen's Vanish into Murder), off the board: no second action
                 second = 0.0
             else:       # what the first action did with the hero's blow goes on counting for the second one
                 rest = self.candidates(g1, model, walked_out=blow and self.walks_out(game, a1),

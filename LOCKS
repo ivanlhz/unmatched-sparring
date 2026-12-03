@@ -1,7 +1,5 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
 sparring/session_jill.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
-sparring/ai_medusa.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
-sparring/effects/table.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
 sparring/session.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/search/adapter.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/guard.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
