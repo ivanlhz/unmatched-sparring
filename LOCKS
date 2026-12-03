@@ -1,1 +1,10 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
+sparring/state.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+sparring/effects/state.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+sparring/effects/ops_core.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+tests/test_heroes.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+tests/test_card_identity.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+tests/test_d1_bot_cards.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+tests/test_effects_schema.py  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+data/i18n/en.json  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
+data/i18n/es.json  leshen  registration + HEART hook + i18n  2026-12-03 10:14Z
