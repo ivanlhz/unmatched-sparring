@@ -8,13 +8,33 @@ AI, and both heroes start worn down (HERO_HP) so a game ends in a few dozen step
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from sparring.heroes import available_heroes
 from sparring.tts.ui import Event
 from test_d3_table_effects import build, set_hand
 from test_donatello_session import SPOTS, AsideTable
-from test_tmnt_matrix import HERO_HP, MAX_STEPS, AttackDriver, human_step
+from test_e2_human_cards import press
+from test_tmnt_matrix import HERO_HP, MAX_STEPS, AttackDriver
+from test_tmnt_matrix import human_step as plain_step
+
+
+def human_step(session, table, game) -> list[str]:
+    """One click of the scripted human. A human Nikola Tesla pushes the bot's fighters at the start of the turn (ELECTRICAL OVERFLOW): the scripted human
+    moves no miniature, so it presses "No mover" for each."""
+    run = session.effect_run
+    if run is not None and run.awaiting is not None and run.awaiting.kind == "space" and session._paused() is not None:
+        return press(session, table, "No mover")
+    return plain_step(session, table, game)
+
+
+class CoilTable(AsideTable):
+    """The aside table that also answers the bot turning one of Tesla's coil tokens (the face is not tracked)."""
+
+    def do_set_token_face(self, s):
+        return {"rot_z": float(re.search(r"local want = ([\d.]+) % 360", s).group(1)), "flipped": True}
 
 OTHERS = [h for h in available_heroes() if h != "shredder"]
 PAIRS = [("shredder", h) for h in OTHERS] + [(b, "shredder") for b in OTHERS]
@@ -22,7 +42,7 @@ IDS = [f"{b}-vs-{h}" for b, h in PAIRS]
 
 
 def play_to_the_end(tmp_path, bot: str, human: str):
-    session, table, game, fake, cfg, client = build(tmp_path, bot, human, (), table_cls=AsideTable, **SPOTS)
+    session, table, game, fake, cfg, client = build(tmp_path, bot, human, (), table_cls=CoilTable, **SPOTS)
     try:
         for player in (0, 1):
             hero = game.hero(player)
@@ -53,7 +73,7 @@ def test_a_full_session_game_reaches_game_over(tmp_path, bot, human):
 def test_a_game_where_the_human_attacks_every_turn_reaches_game_over(tmp_path, bot, human):
     """The human walks up to the bot's hero and attacks with a card of their own deck each turn (so the CardIDs the table
     reports for the combat are resolved against the human's deck, never the bot's) and discards to the hand limit."""
-    session, table, game, fake, cfg, client = build(tmp_path, bot, human, (), table_cls=AsideTable, **SPOTS)
+    session, table, game, fake, cfg, client = build(tmp_path, bot, human, (), table_cls=CoilTable, **SPOTS)
     try:
         set_hand(session, table, game, *[c.title for c in game.players[0].deck[:game.start_hand(0)]])
         table.human_count = game.start_hand(1)
