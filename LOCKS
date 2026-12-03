@@ -7,3 +7,10 @@ sparring/search/adapter.py  moon-knight  identity AI pricing and human read-back
 sparring/guard.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/ai_effects.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/heroes.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
+sparring/effects/state.py  trex  register T. Rex, place op for large fighters  10:28Z
+sparring/effects/ops_core.py  trex  register T. Rex, place op for large fighters  10:28Z
+tests/test_heroes.py  trex  register T. Rex, place op for large fighters  10:28Z
+tests/test_d1_bot_cards.py  trex  register T. Rex, place op for large fighters  10:28Z
+tests/test_effects_schema.py  trex  register T. Rex, place op for large fighters  10:28Z
+tests/test_card_identity.py  trex  register T. Rex, place op for large fighters  10:28Z
+tests/test_tts_translators.py  trex  register T. Rex, place op for large fighters  10:28Z
