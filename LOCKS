@@ -1,1 +1,3 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
+tests/test_tmnt_matrix.py  tesla  nikola-tesla shared fake-table helpers for the matrices  2026-12-03 10:49Z
+tests/test_d3_table_effects.py  tesla  nikola-tesla shared fake-table helpers for the matrices  2026-12-03 10:49Z
