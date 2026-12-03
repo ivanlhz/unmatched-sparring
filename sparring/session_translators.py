@@ -1027,3 +1027,6 @@ def _track_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
         else:
             _track_human(session, intent, ctx)
     return [check]
+
+
+from . import session_foot  # noqa: E402,F401  (registers the translators foot and foot_remove: Shredder's Foot soldiers)
