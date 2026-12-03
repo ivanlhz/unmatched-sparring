@@ -814,3 +814,20 @@ Where it should be on this table (config/table.json): bot (Green, seat at +x): h
 - [ ] **Shuffle (B and H)**: at the end of every Pandora turn the whole pile goes back into the Box (face down, nothing left loose) and it is shuffled (the next turn's first card is another one); the pile of the turn is empty again. Your own cards, and Houdini's character card if he is on the table, are never touched. The Box is also shuffled once at set-up (both seats), never on a resume. **CardIDs**: before the first test, read the Box's CardIDs (they should be 17800-17806, or whatever TTS gave): the bot must deal and shuffle it anyway.
 - [ ] **Edge cases (B)**: the deck down to its last card (a loose Card, not a Deck: does the bot still find and lift it?); the deck GUID changing after a take (it is found inside its own zone, face up or down); no deck on the table: the bot says once that it cannot find it and goes on with the chat alone.
 - [ ] **Resume** in the middle of the Box (some Miseries face up on the pile): the end of that turn still puts them back and shuffles; the question that was pending shows the buttons (it is not dealt again by itself).
+
+### T. Rex (Jurassic Park: Sattler vs. T-Rex, a large fighter on two spaces)
+
+Nothing of T. Rex has been seen on a real table. Her deck is sheet 176 (CardIDs 17600-17629, character card 327), one miniature `T. Rex Hero` (66036b) and a health dial (14f5f9). The engine rules are in `docs/heroes/t-rex.md`; every line below is a guess about the table the code could not check.
+- [ ] **Detection (auto)**: with her deck at one spot and any other hero's at the other, the start-up line names T. Rex.
+- [ ] **Which way is her head (calibration, H/B)**: lay the miniature across two adjacent spaces with the head on a space you know. The bot reads the head as the space the model FACES (rotation Y, 0 = +Z) and the tail as the other one. If it reads them the wrong way round, change `LARGE_HEAD_YAW` in `sparring/tts/lua.py` (180 if the model faces backwards); if the centre of the model is not between her two spaces, the read `dist` is large and the chat says the piece is off the board.
+- [ ] **Setup (B)**: the bot lays her on her starting space and the nearest free neighbour (same zone first): centre between the two anchors, turned to the head; the check reads head and tail back.
+- [ ] **Setup (H)**: the bot lays your T. Rex the same way on your starting spaces; you only place nothing else (she has no sidekick).
+- [ ] **The bot's move (B)**: a Maneuver (move 1, or more with a boost) lays the miniature on the new head and the space the head left; check it faces forward after a turn-round (head into the old tail space).
+- [ ] **Your move by hand (H)**: pick her up by the head or by the tail's side and put the head on a new space with the tail on the space the head left; the bot accepts it (the chat says where she is). Rotate her in place by hand: the bot takes it as a placement of the tail (no move).
+- [ ] **A wrong tail**: put the two spaces not next to each other (or the tail on someone): the bot keeps the engine's tail (or says what is wrong when an effect asked for the move).
+- [ ] **Reach**: the bot (or you) attacks her from a space next to her TAIL; and she attacks two spaces away over a fighter in between.
+- [ ] **Ripples in the Water (H)**: the chat says to place her in any space of her zone and the tail goes to the nearest free neighbour; put her miniature across the two spaces you choose. **(B)**: the bot lays her; the rival discards one random card when one of its fighters is next to either of her spaces.
+- [ ] **Closer Than She Appears (H)**: the move up to 1 space by hand (head and tail), then the bot draws and gives the action.
+- [ ] **Terrifying Roar**: nobody (she included) leaves its space until the end of the turn; the chat says so.
+- [ ] **End of her turn**: the bot's T. Rex draws a card with no question; for the human it is the bot's chat line plus the real card taken from your deck by you.
+- [ ] **Maps**: the T. Rex Paddock and Pandemonium (its hazard edges 16-13, 5-4, 27-2, 13-14 are charged like any hazard from the space she set off from).

@@ -1331,6 +1331,20 @@
       "note": "Rules decisions and open questions for Ivan: docs/heroes/elektra.md (Pending Ivan). Engine notes: docs/effects-dsl.md, section Elektra. Live test pending."
     },
     {
+      "id": "HERO-T-REX",
+      "title": "T. Rex (Jurassic Park: Sattler vs. T-Rex, a large fighter on two spaces that attacks up to 2 spaces away and draws at the end of her turn) playable by the bot and by the human against every hero",
+      "status": "in-progress",
+      "criteria": [
+        "data/heroes/overlay/t-rex.json, data/heroes/t-rex.json, data/heroes/effects/t-rex.json and data/tts/t-rex.json generated and validated (import_hero, validate_effects, import_save); the 30 cards read from the image of sheet 176 (the printed wording wins over unmatched-memory in six texts)",
+        "A new engine state, generic and behind HeroDef.large: Fighter.tail is the second space (pos stays the head); occupancy, reach, zones, adjacency, movement (set off from either space, the tail follows into the space the head left, no one-way arrows, no secret passages), placement and the DSL selectors count both spaces (tests/test_large_fighter.py, docs/heroes/t-rex.md)",
+        "All 11 cards and the end-of-turn draw on the interpreter for both seats (tests/test_t_rex_effects.py)",
+        "On the table: one miniature read as head and tail from its two nearest spaces and the way it faces (lua.piece_spaces_by_guid large=, LARGE_HEAD_YAW to calibrate live), laid by move_large_piece on the middle of its two spaces, tail seated at the setup, a move by hand read with its tail (tests/test_t_rex_lua.py, tests/test_t_rex_human.py)",
+        "The search moves her by head with the canonical tail and plays complete games against the heuristic on bprd-hq, t-rex-paddock and pandemonium without fallbacks (tools/ai_duel.py)",
+        "Verified live by Ivan (docs/live-checklist.md, section T. Rex)"
+      ],
+      "note": "Rules decisions and open questions for Ivan: docs/heroes/t-rex.md (Pending Ivan). Live test pending."
+    },
+    {
       "id": "F-PANDORA-AI-CARDS",
       "title": "Pandora's bot plays her cards that grow with the revealed Miseries (Ivan 29/11/2026)",
       "status": "in-progress",

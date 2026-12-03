@@ -5,9 +5,6 @@ sparring/search/adapter.py  moon-knight  identity AI pricing and human read-back
 sparring/guard.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/ai_effects.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/heroes.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
-README.md  trex  T. Rex docs and roster lines  10:35Z
-features.json  trex  T. Rex docs and roster lines  10:35Z
-docs/live-checklist.md  trex  T. Rex docs and roster lines  10:35Z
 docs/card-identity.md  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z
 docs/effects-dsl.md  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z
 config/table.json  leshen  Leshen docs, config comment, trigger titles  2026-12-03 10:36Z

@@ -46,10 +46,39 @@ distance along the printed adjacency, measured from every pair of spaces. Attack
 `can_attack`, `attack_card_reaches` and `check_attack_target` use `reaches` / `next_to`.
 
 ## Limits of the first engine step (kept honest)
-- The DSL selectors (`sparring/effects/select.py`), the heuristic AIs and the search still read `pos` (the head) for "adjacent",
-  "in the zone" and distances; the hero's own cards fix this where they need it (see the card steps below).
+- The DSL selectors (`sparring/effects/select.py`: `zone_of`, `no_zone_of`, `adjacent_to`, `space_of`, `where`, `within`,
+  `is_or_adjacent_to`, `adjacent_to_any`, and the free-space rule for a placement) count both spaces. `nearest_to`,
+  `next_to_nearest_foe` and the "nearest" distances, the heuristic AIs and the guard still read `pos` (the head).
+- `swap` with a large fighter is not supported (no card needs it).
 - Pandemonium's T-Rex edges (16-13, 5-4, 27-2, 13-14): the map file only has them as hazard edges; no rule text in the data says how a
   large fighter straddles them, so they are charged like any hazard from the space she set off from. Pending Ivan.
 
-## Cards, table story, AI
-Written as each step lands (see the sections below as they appear).
+## Cards, table story, AI (below)
+
+## The cards (data/heroes/effects/t-rex.json, tests/test_t_rex_effects.py)
+
+All 30 read from the image of sheet 176 (idx 0-29: When Dinosaurs Ruled the Earth x4, Reckless Lunge x3, Commanding Impact x3, 15,000 Pounds of Muscle x2, Momentous Shift x3, Terrifying Roar x2, Thrash x3, You're Just Making Her Angry x2, Closer Than She Appears x3, 65 Million Years of Gut Instinct x2, Ripples in the Water x3). Titles, types, values, boosts and copies agree with unmatched-memory; six texts differ in wording only and the printed card wins (Reckless Lunge: "Take 3 damage."; "Move T. Rex"; "add it to your hand"; "their space"; "T. Rex's zone").
+No new DSL op and no plugin. The reading of each card:
+- **Reckless Lunge**: 3 effect damage to the opposing fighter, then 3 effect damage to herself, in that order (both are dealt even if the first defeats the opponent).
+- **15,000 Pounds of Muscle**: `set_value ignore` on the opponent's card; 2 damage to herself after the combat.
+- **When Dinosaurs Ruled the Earth** (may BOOST): if she won, draw 1, gain 1 action, take 2 damage. **Thrash** (may BOOST): if she won, 1 damage to each opposing fighter in her zone (a zone either of her two spaces is in). **You're Just Making Her Angry** (may BOOST): if she won the combat (took no combat damage), it returns to her hand.
+- **Momentous Shift**: 5 if she started the turn on another head space (the turn-start bookkeeping keeps one space per fighter, the head). **Terrifying Roar**: every living fighter, she included, gets `cannot_leave_space` until the end of the turn.
+- **Closer Than She Appears**: move up to 1 space (a large move: either space to start from), draw 1, gain 1 action. **65 Million Years of Gut Instinct**: put any other card of her discard pile into her hand. **Ripples in the Water**: place her (head on any free space of her zone, the tail on a free neighbour), then if any opposing fighter is adjacent to either of her spaces the opponent discards 1 random card.
+- **Ability**: a trigger at the end of her turn draws 1 card (mandatory; before the hand limit, like Bigfoot's draw).
+
+## Table story (both seats)
+
+One miniature, one health dial. Reading: `lua.piece_spaces_by_guid(..., large=)` and the snapshot give a large piece the two anchors nearest to its centre; the head is the one it faces (rotation Y, `LARGE_HEAD_YAW` to calibrate live), `dist` is measured to the middle of the two. `Session._table_pieces` returns `space` (head) and `tail`; a tail that is not next to the head is not trusted. `sync_positions` applies a head move with the table's tail (`Game.walk(..., tail=)`, the hazard charged from the space she set off from), a tail alone as a placement. The bot's own T. Rex (setup, Maneuver, a place or move effect) is laid by `lua.move_large_piece`: the centre on the middle of the two anchors, turned to face the head. The human's move by an effect is read by hand like any other (`session_moves.hand_move_legal` uses the two-space walk). At setup `Session._seat_tail` gives her the nearest free neighbour (head's zone first).
+
+## AI
+
+The search (ISMCTS) moves her by head: a Maneuver names the head space and the engine picks the tail (`Game.large_end`: set off from the head first, then the lowest tail), so it cannot choose which tail it leaves; every attack is checked by the engine over both spaces, and the cache `search.adapter.reach` uses `Game.legal_moves` for her. The heuristic strike-spot helpers and the guard read the head only (an opponent next to her tail alone is not seen as "in reach" by those helpers, only by the engine's attack check). Measured with `tools/ai_duel.py` (ismcts 30 iterations against the heuristic, 6-8 games each, 0 search fallbacks): bprd-hq vs Sinbad, t-rex-paddock and pandemonium vs She-Hulk and Sinbad all finish (17-20 turns).
+
+## Pending Ivan
+1. **Pandemonium's T-Rex edges** (16-13, 5-4, 27-2, 13-14): the data only has them as hazard edges and the brief says a large fighter cannot straddle them. No rule text is in the data. Today: charged like any hazard from the space she set off from, and nothing stops her straddling them. How should they work?
+2. **Turning round**: head into the old tail space (a 1-step move that swaps head and tail) is allowed. Right?
+3. **"Started this turn in a different space"** (Momentous Shift): the head's space. If she only turned round (head and tail swapped), the head changed, so it counts.
+4. **Which tail** the bot leaves when two are possible: canonical (set off from the head first, lowest tail id). The search cannot pick it.
+5. **Rotating her in place by hand** is read as a placement of the tail (nothing is charged), not a move.
+6. **Moving through own fighters / swaps** with a large fighter are not defined by the rules text (she has no sidekick); `swap` with a large fighter is not supported.
+7. **Head direction of the model** (`LARGE_HEAD_YAW`): to calibrate live (docs/live-checklist.md).
