@@ -5,3 +5,5 @@ sparring/search/adapter.py  moon-knight  identity AI pricing and human read-back
 sparring/guard.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/ai_effects.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 sparring/heroes.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
+data/i18n/en.json  shredder  Foot soldier tags  10:43Z
+data/i18n/es.json  shredder  Foot soldier tags  10:43Z
