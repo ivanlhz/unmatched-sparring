@@ -1360,6 +1360,20 @@
       "note": "Rules decisions and open questions for Ivan: docs/heroes/t-rex.md (Pending Ivan). Live test pending."
     },
     {
+      "id": "HERO-NIKOLA-TESLA",
+      "title": "Nikola Tesla (Adventures: Tales to Amaze, two coils charged and discharged for tiered effects) playable by the bot and by the human against every hero",
+      "status": "in-progress",
+      "criteria": [
+        "data/heroes/overlay/nikola-tesla.json, data/heroes/nikola-tesla.json, data/heroes/effects/nikola-tesla.json and data/tts/nikola-tesla.json generated and validated (import_hero, validate_effects, import_save); the 11 titles (30 cards, sheet 176, character card 347) read from the face image of the save and checked against unmatched-memory (tests/test_hero_nikola_tesla_data.py)",
+        "The two coils are one ability counter `coils` (0..2, start 1); every 'you may discharge coils' is a choose_effect (tag discharge) with one option per tier, shown only when the coils can pay it; ELECTRICAL OVERFLOW is two triggers (start of turn: damage and a move of every adjacent rival while both coils are charged; end of turn: charge one coil) and a `damage` plus a `move` on the same selector (a for_each over several fighters asks an order the panel cannot show)",
+        "All 11 cards and the ability on the interpreter for both seats (tests/test_nikola_tesla_effects.py, test_nikola_tesla_human.py); X-Ray Radiation reuses Jill Trent's top-card reading and She-Hulk's mill of the human deck",
+        "On the table: the two coils are two-faced Custom_Tokens (7b524a, 9925c7; charged = Z rotation 180, the glued child with the lightning, discharged = 0); the engine is the authority and the bot turns the tokens of either seat when the count changes and says it in the chat (sparring/session_tesla.py); a token the human turns by hand is not read",
+        "The bot prices every tier of coils by the card's text minus 0.5 per coil (sparring/ai_tesla.py), the same pick live and in the search's rollouts; whole games with the heuristic and with make_bot_ai ismcts in both seats against every hero (tests/test_nikola_tesla_ai.py, test_nikola_tesla_matrix.py)",
+        "Verified live by Ivan (docs/live-checklist.md, section Nikola Tesla)"
+      ],
+      "note": "Rules decisions and open questions for Ivan: docs/heroes/nikola-tesla.md (Pending Ivan). Engine notes: docs/effects-dsl.md, section Nikola Tesla. Live test pending."
+    },
+    {
       "id": "F-PANDORA-AI-CARDS",
       "title": "Pandora's bot plays her cards that grow with the revealed Miseries (Ivan 29/11/2026)",
       "status": "in-progress",
