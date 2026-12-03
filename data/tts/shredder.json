@@ -1,0 +1,49 @@
+{
+ "slug": "shredder",
+ "_notes": [
+  "The 24 Foot soldiers are ONE Custom_Token_Stack (ac5973, no nickname, Number 24, Stackable) in the inner bag: a token is taken from it with takeObject and laid on a path (the line between two spaces); its picture ends 6E20BFA79EB6D556A2B065FFE550FDDCA62C3E25, which is how a token taken out of the stack is recognised on the table (nickname and GUID change). Bebop & Rocksteady is ONE Custom_Token (819162) with its own life dial 45adc0 (max 7).",
+  "Never seen live: token_sources.foot and the board read of a token lying on a path are verify_live (docs/heroes/shredder.md, Table)."
+ ],
+ "bag": {
+  "guid": "2968ae",
+  "inner": "cfddb8"
+ },
+ "deck": {
+  "guid": "22b2a1",
+  "card_ids": [
+   17600,
+   17629
+  ],
+  "character_card_id": 367,
+  "identity": [
+   {
+    "face": "https://steamusercontent-a.akamaihd.net/ugc/11538067297896590976/427C32BED577EDB8C75F2BD44952AC9EB8C3181E/",
+    "back": "https://steamusercontent-a.akamaihd.net/ugc/10056585558807104473/86DEE71EBE68666D7F568594682E2A960765B4A2/"
+   }
+  ]
+ },
+ "fighters": {
+  "shredder": {
+   "piece": "0775b2",
+   "dial": "facfe3",
+   "dial_max": 15
+  },
+  "bebop": {
+   "piece": "819162",
+   "dial": "45adc0",
+   "dial_max": 7
+  }
+ },
+ "tokens": {
+  "foot": "ac5973"
+ },
+ "token_sources": {
+  "foot": {
+   "verify_live": true,
+   "mode": "auto",
+   "image": "https://steamusercontent-a.akamaihd.net/ugc/16969407356198313125/6E20BFA79EB6D556A2B065FFE550FDDCA62C3E25/",
+   "note": "Another Foot soldier comes from the stack with takeObject (it holds 24: the whole supply). Confirm the stack type and that a taken token keeps the image with --read-only."
+  }
+ },
+ "counter_dials": {}
+}

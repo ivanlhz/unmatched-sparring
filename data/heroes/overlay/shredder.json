@@ -1,0 +1,187 @@
+{
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4), read card by card from the image on 2026-12-03. CardID = 17600 + idx; 367 = character card (sheet 3, 10x7, index 66). Sheet 176 is also Medusa's, the turtles', Sun Wukong's and the rest: only deck.identity (data/tts/shredder.json) tells the decks apart (docs/card-identity.md).",
+  "Restrictions read from the images (the banner): Swarming Strike, Perplexing Tactics, Master of the Foot, Disrupting Strike, Masterful Defense, All According to Plan, Obedient Subjects and Back to Work! are SHREDDER; Gruff Escort, Gang Up and Think Hard are BEBOP & ROCKSTEADY; Savagery and Long Shot are ANY. unmatched-memory does not carry the restrictions.",
+  "Slips of unmatched-memory: Long Shot's text has a leading space; the sidekick is ONE fighter (one token, one life dial of 7), not two. The Foot soldiers are a stack of 24 tokens in the bag, not sidekicks: they are board state (docs/heroes/shredder.md)."
+ ],
+ "fid": "shredder",
+ "sidekicks": [
+  {
+   "fid": "bebop",
+   "name": "Bebop & Rocksteady",
+   "count": 1,
+   "hp": 7,
+   "move": 3,
+   "attack": "melee"
+  }
+ ],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [],
+ "deck": {
+  "card_base": 17600,
+  "sheet_id": 176,
+  "hero_card_id": 367,
+  "sheet": [
+   {
+    "idx": 0,
+    "title": "Swarming Strike",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 1,
+    "title": "Swarming Strike",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 2,
+    "title": "Swarming Strike",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 3,
+    "title": "Savagery",
+    "fighter": "any"
+   },
+   {
+    "idx": 4,
+    "title": "Savagery",
+    "fighter": "any"
+   },
+   {
+    "idx": 5,
+    "title": "Savagery",
+    "fighter": "any"
+   },
+   {
+    "idx": 6,
+    "title": "Gruff Escort",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 7,
+    "title": "Gruff Escort",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 8,
+    "title": "Gang Up",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 9,
+    "title": "Gang Up",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 10,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 11,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 12,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 13,
+    "title": "Master of the Foot",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 14,
+    "title": "Master of the Foot",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 15,
+    "title": "Disrupting Strike",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 16,
+    "title": "Disrupting Strike",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 17,
+    "title": "Long Shot",
+    "fighter": "any",
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead."
+   },
+   {
+    "idx": 18,
+    "title": "Long Shot",
+    "fighter": "any",
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead."
+   },
+   {
+    "idx": 19,
+    "title": "Long Shot",
+    "fighter": "any",
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead."
+   },
+   {
+    "idx": 20,
+    "title": "Think Hard",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 21,
+    "title": "Think Hard",
+    "fighter": "Bebop & Rocksteady"
+   },
+   {
+    "idx": 22,
+    "title": "Masterful Defense",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 23,
+    "title": "Masterful Defense",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 24,
+    "title": "All According to Plan",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 25,
+    "title": "All According to Plan",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 26,
+    "title": "Obedient Subjects",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 27,
+    "title": "Obedient Subjects",
+    "fighter": "Shredder"
+   },
+   {
+    "idx": 28,
+    "title": "Back to Work!",
+    "fighter": "Shredder",
+    "memory_title": "Back to work!"
+   },
+   {
+    "idx": 29,
+    "title": "Back to Work!",
+    "fighter": "Shredder",
+    "memory_title": "Back to work!"
+   }
+  ]
+ },
+ "token_names": {
+  "ac5973": "foot"
+ }
+}

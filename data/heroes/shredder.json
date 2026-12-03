@@ -1,0 +1,444 @@
+{
+ "_source": {
+  "memory": "unmatched-memory/data/heroes/shredder.json",
+  "overlay": "data/heroes/overlay/shredder.json",
+  "generator": "tools/import_hero.py"
+ },
+ "slug": "shredder",
+ "name": "Shredder",
+ "fid": "shredder",
+ "hp": 15,
+ "move": 3,
+ "attack": "melee",
+ "set": "tmnt-shredder-vs-krang",
+ "ability": "MASTER OF THE CLAN\nAt the start of your turn, deploy a Foot soldier to a path adjacent to a friendly fighter.\n\nYou may attack opposing fighters adjacent to Foot soldiers.\n\nIf an opponents boosts their maneuver, they may remove any Foot soldier their hero moves through.",
+ "sidekicks": [
+  {
+   "name": "Bebop & Rocksteady",
+   "hp": 7,
+   "move": 3,
+   "attack": "melee",
+   "count": 1,
+   "fid": "bebop"
+  }
+ ],
+ "forms": null,
+ "counters": {},
+ "triggers": [],
+ "passives": [],
+ "deck": {
+  "card_base": 17600,
+  "sheet": 176,
+  "cards": [
+   {
+    "idx": 0,
+    "title": "Swarming Strike",
+    "fighter": "Shredder",
+    "type": "attack",
+    "value": 5,
+    "boost": 3,
+    "text": "DURING COMBAT: Add +1 to this card's value for each adjacent Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 1,
+    "title": "Swarming Strike",
+    "fighter": "Shredder",
+    "type": "attack",
+    "value": 5,
+    "boost": 3,
+    "text": "DURING COMBAT: Add +1 to this card's value for each adjacent Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 2,
+    "title": "Swarming Strike",
+    "fighter": "Shredder",
+    "type": "attack",
+    "value": 5,
+    "boost": 3,
+    "text": "DURING COMBAT: Add +1 to this card's value for each adjacent Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 3,
+    "title": "Savagery",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, deal 1 damage to each fighter adjacent to your fighter.",
+    "tags": []
+   },
+   {
+    "idx": 4,
+    "title": "Savagery",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, deal 1 damage to each fighter adjacent to your fighter.",
+    "tags": []
+   },
+   {
+    "idx": 5,
+    "title": "Savagery",
+    "fighter": "any",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: If you won the combat, deal 1 damage to each fighter adjacent to your fighter.",
+    "tags": []
+   },
+   {
+    "idx": 6,
+    "title": "Gruff Escort",
+    "fighter": "Bebop & Rocksteady",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: Deploy 2 Foot soldiers anywhere. Move Shredder up to 2 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 7,
+    "title": "Gruff Escort",
+    "fighter": "Bebop & Rocksteady",
+    "type": "attack",
+    "value": 4,
+    "boost": 2,
+    "text": "AFTER COMBAT: Deploy 2 Foot soldiers anywhere. Move Shredder up to 2 spaces.",
+    "tags": []
+   },
+   {
+    "idx": 8,
+    "title": "Gang Up",
+    "fighter": "Bebop & Rocksteady",
+    "type": "attack",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: If the opposing fighter is adjacent to 2 or more Foot soldiers, this card's value is 6 instead.",
+    "tags": []
+   },
+   {
+    "idx": 9,
+    "title": "Gang Up",
+    "fighter": "Bebop & Rocksteady",
+    "type": "attack",
+    "value": 3,
+    "boost": 2,
+    "text": "DURING COMBAT: If the opposing fighter is adjacent to 2 or more Foot soldiers, this card's value is 6 instead.",
+    "tags": []
+   },
+   {
+    "idx": 10,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 2,
+    "boost": 3,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card. If 10 or more Foot soldiers are deployed, also ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 11,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 2,
+    "boost": 3,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card. If 10 or more Foot soldiers are deployed, also ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 12,
+    "title": "Perplexing Tactics",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 2,
+    "boost": 3,
+    "text": "IMMEDIATELY: Cancel all effects on your opponent's card. If 10 or more Foot soldiers are deployed, also ignore that card's value.",
+    "tags": []
+   },
+   {
+    "idx": 13,
+    "title": "Master of the Foot",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to a Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 14,
+    "title": "Master of the Foot",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 2,
+    "boost": 2,
+    "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to a Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 15,
+    "title": "Disrupting Strike",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "IMMEDIATELY: The value of your opponent's card is equal to its printed value and cannot be changed.",
+    "tags": []
+   },
+   {
+    "idx": 16,
+    "title": "Disrupting Strike",
+    "fighter": "Shredder",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "IMMEDIATELY: The value of your opponent's card is equal to its printed value and cannot be changed.",
+    "tags": []
+   },
+   {
+    "idx": 17,
+    "title": "Long Shot",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 18,
+    "title": "Long Shot",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 19,
+    "title": "Long Shot",
+    "fighter": "any",
+    "type": "versatile",
+    "value": 3,
+    "boost": 1,
+    "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead.",
+    "tags": []
+   },
+   {
+    "idx": 20,
+    "title": "Think Hard",
+    "fighter": "Bebop & Rocksteady",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card for each Foot soldier adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 21,
+    "title": "Think Hard",
+    "fighter": "Bebop & Rocksteady",
+    "type": "versatile",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Draw 1 card for each Foot soldier adjacent to the opposing fighter.",
+    "tags": []
+   },
+   {
+    "idx": 22,
+    "title": "Masterful Defense",
+    "fighter": "Shredder",
+    "type": "defense",
+    "value": 2,
+    "boost": 3,
+    "text": "AFTER COMBAT: Shredder recovers 1 health for each adjacent Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 23,
+    "title": "Masterful Defense",
+    "fighter": "Shredder",
+    "type": "defense",
+    "value": 2,
+    "boost": 3,
+    "text": "AFTER COMBAT: Shredder recovers 1 health for each adjacent Foot soldier.",
+    "tags": []
+   },
+   {
+    "idx": 24,
+    "title": "All According to Plan",
+    "fighter": "Shredder",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Your opponent gains 1 action. At the end of this turn, if they didn't play a scheme, they discard 2 cards.",
+    "tags": []
+   },
+   {
+    "idx": 25,
+    "title": "All According to Plan",
+    "fighter": "Shredder",
+    "type": "defense",
+    "value": 3,
+    "boost": 2,
+    "text": "AFTER COMBAT: Your opponent gains 1 action. At the end of this turn, if they didn't play a scheme, they discard 2 cards.",
+    "tags": []
+   },
+   {
+    "idx": 26,
+    "title": "Obedient Subjects",
+    "fighter": "Shredder",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Gain 1 action for each Foot soldier adjacent to Shredder.",
+    "tags": []
+   },
+   {
+    "idx": 27,
+    "title": "Obedient Subjects",
+    "fighter": "Shredder",
+    "type": "scheme",
+    "value": null,
+    "boost": 3,
+    "text": "Gain 1 action for each Foot soldier adjacent to Shredder.",
+    "tags": []
+   },
+   {
+    "idx": 28,
+    "title": "Back to Work!",
+    "fighter": "Shredder",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Bebop & Rocksteady recover 3 health, even if they are defeated. Place them in a space as close as possible to Shredder.",
+    "tags": []
+   },
+   {
+    "idx": 29,
+    "title": "Back to Work!",
+    "fighter": "Shredder",
+    "type": "scheme",
+    "value": null,
+    "boost": 2,
+    "text": "Bebop & Rocksteady recover 3 health, even if they are defeated. Place them in a space as close as possible to Shredder.",
+    "tags": []
+   }
+  ]
+ },
+ "token_names": {
+  "ac5973": "foot"
+ },
+ "ai_profile": {
+  "shredder": {
+   "name": "Shredder",
+   "hero": true,
+   "count": 1,
+   "max_hp": 15,
+   "move": 3,
+   "ranged": false,
+   "role": "hero",
+   "attack": {
+    "cards": 16,
+    "mean": 3.25,
+    "max": 5
+   },
+   "exclusive": [
+    {
+     "title": "Swarming Strike",
+     "type": "attack",
+     "copies": 3,
+     "impact": 1.35
+    },
+    {
+     "title": "Perplexing Tactics",
+     "type": "versatile",
+     "copies": 3,
+     "impact": 1.41
+    },
+    {
+     "title": "Master of the Foot",
+     "type": "versatile",
+     "copies": 2,
+     "impact": 0.9
+    },
+    {
+     "title": "Disrupting Strike",
+     "type": "versatile",
+     "copies": 2,
+     "impact": 0.75
+    },
+    {
+     "title": "Masterful Defense",
+     "type": "defense",
+     "copies": 2,
+     "impact": 0.9
+    },
+    {
+     "title": "All According to Plan",
+     "type": "defense",
+     "copies": 2,
+     "impact": 1.65
+    },
+    {
+     "title": "Obedient Subjects",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 0.8
+    },
+    {
+     "title": "Back to Work!",
+     "type": "scheme",
+     "copies": 2,
+     "impact": 2.39
+    }
+   ]
+  },
+  "bebop": {
+   "name": "Bebop & Rocksteady",
+   "hero": false,
+   "count": 1,
+   "max_hp": 7,
+   "move": 3,
+   "ranged": false,
+   "role": "striker",
+   "attack": {
+    "cards": 12,
+    "mean": 3.42,
+    "max": 4
+   },
+   "exclusive": [
+    {
+     "title": "Gruff Escort",
+     "type": "attack",
+     "copies": 2,
+     "impact": 1.38
+    },
+    {
+     "title": "Gang Up",
+     "type": "attack",
+     "copies": 2,
+     "impact": 0.96
+    },
+    {
+     "title": "Think Hard",
+     "type": "versatile",
+     "copies": 2,
+     "impact": 1.05
+    }
+   ],
+   "requires_alive": []
+  }
+ },
+ "_notes": [
+  "Sheet 176 of the tournament savegame (8x4), read card by card from the image on 2026-12-03. CardID = 17600 + idx; 367 = character card (sheet 3, 10x7, index 66). Sheet 176 is also Medusa's, the turtles', Sun Wukong's and the rest: only deck.identity (data/tts/shredder.json) tells the decks apart (docs/card-identity.md).",
+  "Restrictions read from the images (the banner): Swarming Strike, Perplexing Tactics, Master of the Foot, Disrupting Strike, Masterful Defense, All According to Plan, Obedient Subjects and Back to Work! are SHREDDER; Gruff Escort, Gang Up and Think Hard are BEBOP & ROCKSTEADY; Savagery and Long Shot are ANY. unmatched-memory does not carry the restrictions.",
+  "Slips of unmatched-memory: Long Shot's text has a leading space; the sidekick is ONE fighter (one token, one life dial of 7), not two. The Foot soldiers are a stack of 24 tokens in the bag, not sidekicks: they are board state (docs/heroes/shredder.md)."
+ ]
+}

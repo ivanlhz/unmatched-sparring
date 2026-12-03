@@ -1,0 +1,484 @@
+{
+ "schema": 1,
+ "hero": "shredder",
+ "notes": [
+  "Texts read from sheet 176 of the tournament savegame (card images) on 2026-12-03 and compared with unmatched-memory: only the restrictions (which the memory does not carry) and Long Shot's leading space differ. The character card is 367 (sheet 3, index 66). Sheet 176 is also Medusa's and the turtles' DeckID: only the deck image tells the decks apart (docs/card-identity.md).",
+  "The Foot soldiers are board state, `fx.foot` (sparring/foot.py): edges (paths) between spaces, at most 24, one per path, never fighters, never blocking (docs/heroes/shredder.md, 'What a Foot soldier is'). Everything that counts them is a plugin (effects/plugins_shredder.py); every other effect of the deck is an op of the DSL.",
+  "Rules decisions taken without an official ruling are listed in docs/heroes/shredder.md, 'Pending Ivan'."
+ ],
+ "ability": {
+  "text": "MASTER OF THE CLAN\nAt the start of your turn, deploy a Foot soldier to a path adjacent to a friendly fighter.\n\nYou may attack opposing fighters adjacent to Foot soldiers.\n\nIf an opponents boosts their maneuver, they may remove any Foot soldier their hero moves through.",
+  "triggers": [
+   {
+    "id": "foot_deploy",
+    "when": {
+     "event": "start_of_turn",
+     "player": "owner"
+    },
+    "ops": [
+     {
+      "op": "plugin",
+      "id": "shredder:deploy",
+      "args": {
+       "amount": 1,
+       "where": "adjacent"
+      }
+     }
+    ],
+    "notes": "Mandatory: one Foot soldier on a path with no soldier that touches the space of a friendly fighter. Nothing happens without such a path or with all 24 deployed. The bot's engine picks the path and the session lays the token; the human lays theirs by hand (the panel waits for End action)."
+   },
+   {
+    "id": "plan_scheme",
+    "when": {
+     "event": "after_scheme",
+     "player": "opponent"
+    },
+    "ops": [
+     {
+      "op": "plugin",
+      "id": "shredder:plan",
+      "args": {
+       "key": "scheme"
+      }
+     }
+    ],
+    "notes": "All According to Plan: the opponent played a scheme this turn (whether before or after the card)."
+   },
+   {
+    "id": "plan_due",
+    "when": {
+     "event": "end_of_turn",
+     "player": "any"
+    },
+    "ops": [
+     {
+      "op": "plugin",
+      "id": "shredder:plan",
+      "args": {
+       "key": "due"
+      }
+     }
+    ],
+    "notes": "All According to Plan: at the end of the opponent's turn the card that armed the check makes them discard 2 cards if no scheme was played; every turn's end clears both marks."
+   }
+  ],
+  "passives": [],
+  "notes": "The permission to attack opposing fighters adjacent to Foot soldiers is read by `Game.reaches` (sparring/foot.py `exposed`), not written as a passive: a passive cannot change who may be targeted. The boosted-Maneuver removal is `Game.maneuver` (the bot) and the table (the human)."
+ },
+ "cards": [
+  {
+   "title": "Swarming Strike",
+   "copies": 3,
+   "text": "DURING COMBAT: Add +1 to this card's value for each adjacent Foot soldier.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "plugin",
+      "id": "shredder:swarm"
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "DURING: +1 to the value for each Foot soldier adjacent to the fighter that plays it (the plugin counts them when DURING runs)."
+  },
+  {
+   "title": "Savagery",
+   "copies": 3,
+   "text": "AFTER COMBAT: If you won the combat, deal 1 damage to each fighter adjacent to your fighter.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "combat_result",
+       "result": "won"
+      },
+      "then": [
+       {
+        "op": "damage",
+        "target": {
+         "side": "any",
+         "where": {
+          "adjacent_to": "this"
+         },
+         "other": true,
+         "pick": "all"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Any fighter. AFTER, only if its owner won the combat: 1 damage to EACH fighter adjacent to the fighter that played it, friendly ones too (the text says 'each fighter', not 'opposing')."
+  },
+  {
+   "title": "Gruff Escort",
+   "copies": 2,
+   "text": "AFTER COMBAT: Deploy 2 Foot soldiers anywhere. Move Shredder up to 2 spaces.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "plugin",
+      "id": "shredder:deploy",
+      "args": {
+       "amount": 2,
+       "where": "anywhere"
+      }
+     },
+     {
+      "op": "move",
+      "target": "hero",
+      "amount": 2,
+      "up_to": true
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Bebop & Rocksteady only. AFTER: two Foot soldiers on any paths without one (the bot chooses; the human lays them by hand), then SHREDDER (not the fighter that played it) moves up to 2 spaces."
+  },
+  {
+   "title": "Gang Up",
+   "copies": 2,
+   "text": "DURING COMBAT: If the opposing fighter is adjacent to 2 or more Foot soldiers, this card's value is 6 instead.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "plugin",
+       "id": "shredder:foot",
+       "key": "opposing_two"
+      },
+      "then": [
+       {
+        "op": "set_value",
+        "card": "this",
+        "amount": 6
+       }
+      ]
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Bebop & Rocksteady only. DURING: if the opposing fighter is adjacent to 2 or more Foot soldiers the printed value becomes 6."
+  },
+  {
+   "title": "Perplexing Tactics",
+   "copies": 3,
+   "text": "IMMEDIATELY: Cancel all effects on your opponent's card. If 10 or more Foot soldiers are deployed, also ignore that card's value.",
+   "effects": {
+    "immediately": [
+     {
+      "op": "cancel_effects",
+      "card": "opponent_card"
+     },
+     {
+      "op": "if",
+      "condition": {
+       "test": "plugin",
+       "id": "shredder:foot",
+       "key": "ten"
+      },
+      "then": [
+       {
+        "op": "set_value",
+        "card": "opponent_card",
+        "ignore": true
+       }
+      ]
+     }
+    ],
+    "during": [],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "IMMEDIATELY: cancel every effect of the rival's card; with 10 or more Foot soldiers deployed its value is also ignored (it counts for 0)."
+  },
+  {
+   "title": "Master of the Foot",
+   "copies": 2,
+   "text": "AFTER COMBAT: Deal 1 damage to each opposing fighter adjacent to a Foot soldier.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "plugin",
+      "id": "shredder:master"
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "AFTER: 1 effect damage to each opposing fighter adjacent to a Foot soldier, the combat's target or not."
+  },
+  {
+   "title": "Disrupting Strike",
+   "copies": 2,
+   "text": "IMMEDIATELY: The value of your opponent's card is equal to its printed value and cannot be changed.",
+   "effects": {
+    "immediately": [
+     {
+      "op": "lock_value",
+      "card": "opponent_card"
+     }
+    ],
+    "during": [],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "IMMEDIATELY: the value of the rival's card is its printed value and nothing changes it for the rest of the combat (Jill Trent's Stasis Diffuser)."
+  },
+  {
+   "title": "Long Shot",
+   "copies": 3,
+   "text": "DURING COMBAT: If the opposing fighter is not adjacent to your fighter, this card's value is 5 instead.",
+   "effects": {
+    "immediately": [],
+    "during": [
+     {
+      "op": "if",
+      "condition": {
+       "not": {
+        "test": "exists",
+        "fighters": {
+         "role": "opposing",
+         "where": {
+          "adjacent_to": "this"
+         }
+        }
+       }
+      },
+      "then": [
+       {
+        "op": "set_value",
+        "card": "this",
+        "amount": 5
+       }
+      ]
+     }
+    ],
+    "after": [],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "DURING: if the opposing fighter is NOT adjacent to the fighter that plays it, the printed value becomes 5."
+  },
+  {
+   "title": "Think Hard",
+   "copies": 2,
+   "text": "AFTER COMBAT: Draw 1 card for each Foot soldier adjacent to the opposing fighter.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "plugin",
+      "id": "shredder:think_hard"
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "Bebop & Rocksteady only. AFTER: 1 card for each Foot soldier adjacent to the opposing fighter, counted when the effect resolves."
+  },
+  {
+   "title": "Masterful Defense",
+   "copies": 2,
+   "text": "AFTER COMBAT: Shredder recovers 1 health for each adjacent Foot soldier.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "plugin",
+      "id": "shredder:masterful"
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "AFTER: Shredder recovers 1 health for each Foot soldier adjacent to him."
+  },
+  {
+   "title": "All According to Plan",
+   "copies": 2,
+   "text": "AFTER COMBAT: Your opponent gains 1 action. At the end of this turn, if they didn't play a scheme, they discard 2 cards.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [
+     {
+      "op": "gain_action",
+      "amount": 1,
+      "player": "opponent"
+     },
+     {
+      "op": "plugin",
+      "id": "shredder:plan",
+      "args": {
+       "key": "arm"
+      }
+     }
+    ],
+    "scheme": [],
+    "boost": []
+   },
+   "notes": "AFTER: the opponent gains 1 action and the card arms the end-of-turn check (`plan_due`): when the turn ends, if the opponent played no scheme in it, they discard 2 cards of their choice."
+  },
+  {
+   "title": "Obedient Subjects",
+   "copies": 2,
+   "text": "Gain 1 action for each Foot soldier adjacent to Shredder.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "plugin",
+      "id": "shredder:obedient"
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme: one action for each Foot soldier adjacent to Shredder (the scheme's own action is spent as always)."
+  },
+  {
+   "title": "Back to Work!",
+   "copies": 2,
+   "text": "Bebop & Rocksteady recover 3 health, even if they are defeated. Place them in a space as close as possible to Shredder.",
+   "effects": {
+    "immediately": [],
+    "during": [],
+    "after": [],
+    "scheme": [
+     {
+      "op": "if",
+      "condition": {
+       "test": "exists",
+       "fighters": {
+        "side": "own",
+        "name": "Bebop & Rocksteady",
+        "state": "defeated"
+       }
+      },
+      "then": [
+       {
+        "op": "revive",
+        "target": {
+         "side": "own",
+         "name": "Bebop & Rocksteady",
+         "state": "defeated"
+        },
+        "where": {
+         "nearest_to": "hero"
+        },
+        "hp": 3,
+        "chooser": "owner"
+       }
+      ],
+      "else": [
+       {
+        "op": "heal",
+        "target": {
+         "side": "own",
+         "name": "Bebop & Rocksteady"
+        },
+        "amount": 3
+       },
+       {
+        "op": "if",
+        "condition": {
+         "not": {
+          "test": "exists",
+          "fighters": {
+           "side": "own",
+           "name": "Bebop & Rocksteady",
+           "where": {
+            "adjacent_to": "hero"
+           }
+          }
+         }
+        },
+        "then": [
+         {
+          "op": "place",
+          "target": {
+           "side": "own",
+           "name": "Bebop & Rocksteady"
+          },
+          "where": {
+           "nearest_to": "hero"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "boost": []
+   },
+   "notes": "Scheme. A defeated Bebop & Rocksteady comes back with 3 life; a living one recovers 3 (up to 7). Either way they are placed on the empty space nearest to Shredder; a living one already adjacent to him stays."
+  }
+ ],
+ "plugins": [
+  {
+   "id": "shredder:deploy",
+   "why": "Foot soldiers are tokens on paths: there is no op that creates a board token on an edge (docs/effects-dsl.md, section 9); the plugin adds the edges to `fx.foot`, bounded by the 24 of the supply."
+  },
+  {
+   "id": "shredder:swarm",
+   "why": "+1 to the card's value for each adjacent Foot soldier: an Amount cannot count tokens on paths."
+  },
+  {
+   "id": "shredder:obedient",
+   "why": "1 action for each Foot soldier adjacent to Shredder: an Amount cannot count tokens on paths."
+  },
+  {
+   "id": "shredder:master",
+   "why": "1 damage to each opposing fighter adjacent to a Foot soldier: a FighterSel cannot select by the tokens on the paths."
+  },
+  {
+   "id": "shredder:think_hard",
+   "why": "1 card for each Foot soldier adjacent to the opposing fighter: an Amount cannot count tokens on paths."
+  },
+  {
+   "id": "shredder:masterful",
+   "why": "1 health for each adjacent Foot soldier: an Amount cannot count tokens on paths."
+  },
+  {
+   "id": "shredder:plan",
+   "why": "All According to Plan: a mark armed by the card, a mark set by the opponent's scheme and the discard at the end of the turn, kept in two ability counters of the owner."
+  },
+  {
+   "id": "shredder:foot",
+   "why": "Tests on the Foot soldiers: the opposing fighter is adjacent to 2 or more (Gang Up), 10 or more are deployed (Perplexing Tactics)."
+  }
+ ],
+ "hidden_info": [],
+ "open_questions": [
+  "Do Foot soldiers block movement? Implemented: no.",
+  "All 24 deployed: nothing more is deployed.",
+  "One Foot soldier per path.",
+  "All According to Plan: a scheme played earlier in the same turn counts as 'played a scheme'.",
+  "Savagery hits friendly fighters adjacent to the fighter too."
+ ],
+ "discrepancies": []
+}
