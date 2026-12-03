@@ -1,5 +1,3 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
-sparring/session.py  tesla  nikola-tesla session coil tokens and discharge pick hook  2026-12-03 10:44Z
-sparring/ai_effects.py  tesla  nikola-tesla session coil tokens and discharge pick hook  2026-12-03 10:44Z
 sparring/search/adapter.py  shredder  foot in signature  2026-12-03 11:00Z
 sparring/tts/lua.py  shredder  allow & in lua_str  2026-12-03 11:05Z

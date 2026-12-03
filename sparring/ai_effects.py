@@ -31,7 +31,7 @@ import random
 from functools import lru_cache
 from itertools import combinations
 
-from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_moonknight, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
+from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_moonknight, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_tesla, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
                         W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, hera_keep, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
@@ -638,6 +638,8 @@ class EffectAI:
             return [self._gadget(game, req)]
         if req.extra.get("tag") == "showdown":      # Wyatt Earp: draw, a free action to attack or a step, by what each is worth now
             return [ai_wyatt.pick_showdown(self.medusa(req.player), game, req.player, list(req.options), req.extra.get("attacker"))]
+        if req.extra.get("tag") == "discharge" and (tier := ai_tesla.pick_discharge(game, req)) is not None:      # Nikola Tesla: the tier of coils worth paying (ai_tesla)
+            return [tier]
         if req.extra.get("tag") == "zone":
             return [self._zone(game, req)]
         if req.extra.get("tag") == "broken_glass":      # Bloody Mary: make the two totals match when a step of 1 can, else a point more

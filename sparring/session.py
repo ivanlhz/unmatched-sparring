@@ -57,7 +57,7 @@ from . import session_counters
 from . import session_moonknight
 from . import session_sinbad
 from . import session_tracks, tracks
-from . import session_archers, session_blackbeard, session_box, session_little_red, session_pandora, session_rosie
+from . import session_archers, session_blackbeard, session_box, session_little_red, session_pandora, session_rosie, session_tesla
 from . import session_sleight as sleight
 from . import session_translators as translators
 from .session_choices import panel_text
@@ -583,6 +583,7 @@ class Session:
         self._track_intuition(announce=True)
         gadget_token.track(self)
         session_rosie.track(self, announce=True)
+        session_tesla.track(self, announce=True)
         session_archers.track(self, announce=True)
         session_blackbeard.forget(self)           # a restart: the game's own count is laid, whatever the last one left on the chest
         session_blackbeard.track(self, announce=True)
@@ -659,6 +660,7 @@ class Session:
         self._track_intuition(announce=True)
         gadget_token.track(self)
         session_rosie.track(self, announce=True)
+        session_tesla.track(self, announce=True)
         session_archers.track(self, announce=True)
         session_blackbeard.track(self, announce=True)
         self._write_dials(post=True)              # the table already shows the engine's life, not the one from before the cut
@@ -1013,10 +1015,12 @@ class Session:
         self.say(t("setup.done"))
         self._intuition_said = None               # the setup's silent first look must not hide the starting count
         session_rosie.forget(self)
+        session_tesla.forget(self)
         session_blackbeard.forget(self)
         self._track_intuition(announce=True)
         gadget_token.track(self)
         session_rosie.track(self, announce=True)
+        session_tesla.track(self, announce=True)
         session_archers.track(self, announce=True)
         session_blackbeard.track(self, announce=True)
         self._start_first_turn()
@@ -1120,6 +1124,7 @@ class Session:
         self._track_intuition()
         gadget_token.track(self)
         session_rosie.track(self)
+        session_tesla.track(self)
         session_archers.track(self)
         session_blackbeard.track(self)
         hidden.after_step(self)                   # a look of the human at the bot's hand: the row rides this script
@@ -4261,6 +4266,7 @@ class Session:
         fin_fx, self.fx_unprojected = self._project_effects(self.fx_unprojected), None
         gadget_token.track(self)                  # the token moves in the same flush as the gadget announcement
         session_rosie.track(self)
+        session_tesla.track(self)
         session_archers.track(self)
         session_blackbeard.track(self)
         if scene is None:
