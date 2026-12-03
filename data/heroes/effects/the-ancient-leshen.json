@@ -173,7 +173,8 @@
             "where": {
              "zone_of": "hero"
             },
-            "hp": 1
+            "hp": 1,
+            "await_destination": true
            }
           ],
           "else": [
@@ -196,7 +197,8 @@
             },
             "where": {
              "zone_of": "hero"
-            }
+            },
+            "await_destination": true
            }
           ]
          }
@@ -213,6 +215,7 @@
       },
       "amount": 3,
       "up_to": true,
+      "await_destination": true,
       "chooser": "owner"
      }
     ],
@@ -419,6 +422,7 @@
       },
       "amount": 3,
       "up_to": true,
+      "await_destination": true,
       "chooser": "owner"
      }
     ],
@@ -475,7 +479,8 @@
             "where": {
              "zone_of": "hero"
             },
-            "hp": 1
+            "hp": 1,
+            "await_destination": true
            }
           ],
           "else": [
@@ -498,7 +503,8 @@
             },
             "where": {
              "zone_of": "hero"
-            }
+            },
+            "await_destination": true
            }
           ]
          }

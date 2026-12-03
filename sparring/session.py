@@ -393,6 +393,8 @@ class Session:
         self._illegal_fresh: set[str] = set()           # refusals the last sync_positions has just said
         self.illegal_hand_moves: dict[str, str] = {}    # fid -> why the table's position breaks the effect's move (set by sync_positions)
         self.table_stale: dict[str, int] = {}         # fid -> space the table still shows for a miniature the bot failed to move: the engine keeps its space until the human puts it there
+        self.answered_card: int | None = None
+        self.answered_moves: dict[str, int] = {}      # fid -> space of the pieces the human already moved for the effect still asking for more (session_moves.done)
         self.hand_moved: dict[str, int] = {}          # fid -> space the human put a miniature on by hand (session_moves): not projected again
         self.boost_note: dict | None = None                   # what the bot's Maneuver boost card drew and gained (`_note_boost`)
         self.fx_looked = False                        # a look_hand re-identified the human's virtual hand in this step

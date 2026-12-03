@@ -37,35 +37,76 @@ def free_in_zone(game, fid):
     taken = {f.pos for f in game.fighters.values() if f.alive}
     me = game.fighters[fid].pos
     return [s for s in sorted(game.board.spaces) if s not in taken and game.board.share_zone(me, s)]
+def free_spaces(game):
+    taken = {f.pos for f in game.fighters.values() if f.alive}
+    return [s for s in sorted(game.board.spaces) if s not in taken]
+
+
+def reachable(game, fid, steps=3):
+    return [s for s in sorted(game.legal_moves(game.fighters[fid], steps, False, False)) if s != game.fighters[fid].pos]
+
+
 @with_rig("hellboy", "the-ancient-leshen", *HAND)
-def test_a_wolf_the_slam_summons_is_put_on_the_table_by_the_human_and_read_from_it(rig, monkeypatch):
+def test_primeval_slam_for_the_human_asks_for_the_wolf_then_for_each_wolf_and_measures_each_from_its_own_space(rig, monkeypatch):
+    """Ivan LS7: summon a Wolf, THEN move each Wolf up to 3 spaces from the space THAT Wolf is on; the bot waits for Done each time."""
     session, table, game, fake, cfg = rig
     put_adjacent(game, table, cfg, "leshen", "hellboy")
     bot_defends_with_nothing(session, monkeypatch)
     game.defeat(game.fighters["wolf2"])
     human_hand(table, game, "Primeval Slam")
     msgs = attack(session, table, game, "Primeval Slam")
-    assert said(msgs, "wolf2 vuelve al tablero") and said(msgs, "pon a Wolf 2 en el tablero (la zona de tu heroe") and said(msgs, "mueve a wolf1 hasta 3 casillas"), msgs
-    assert game.placing == {"wolf2"}
-    spot = next(s for s in free_in_zone(game, "leshen") if s != game.fighters["wolf2"].pos and game.board.distance(game.fighters["wolf2"].pos, s) <= 3)
-    table.positions[cfg.nicknames["wolf2"]] = spot            # put down in the zone and walked up to 3 spaces from the spot the chat named
-    click(session, table, Event.END_ACTION)
-    assert game.fighters["wolf2"].alive and game.fighters["wolf2"].pos == spot and game.placing == set()
+    assert session.effect_run is not None and session.effect_run.awaiting.extra["fighter"] == "wolf2", msgs      # waiting for the human: nothing is read yet
+    assert said(msgs, "Pon en el tablero a Wolf 2") and said(msgs, "pulsa Hecho") and game.placing == set()
+    spot = next(s for s in free_in_zone(game, "leshen") if game.board.distance(s, game.fighters["leshen"].pos) >= 2)
+    msgs = by_hand(session, table, cfg, "wolf2", spot)
+    assert game.fighters["wolf2"].alive and game.fighters["wolf2"].pos == spot, msgs
+    wolves = [fid for fid in WOLVES if session.effect_run is not None and session.effect_run.awaiting.extra["fighter"] == fid]
+    assert wolves, "the next request asks the human to move a Wolf"
+    first = session.effect_run.awaiting.extra["fighter"]
+    start = {fid: game.fighters[fid].pos for fid in WOLVES}
+    dest = reachable(game, first)[-1]
+    msgs = by_hand(session, table, cfg, first, dest)
+    second = session.effect_run.awaiting.extra["fighter"]
+    assert second != first and game.fighters[second].pos == start[second]      # each Wolf is asked on its own, from where it stands
+    dest2 = next(s for s in reachable(game, second) if game.board.distance(start[second], s) >= 1)
+    msgs = by_hand(session, table, cfg, second, dest2)
+    assert session.effect_run is None or session.effect_run.awaiting is None, (msgs, first, second, start, dest, dest2)
+    assert game.fighters[second].pos == dest2 and game.fighters[first].pos == dest and start[first] != dest
 
 
 @with_rig("hellboy", "the-ancient-leshen", *HAND)
-def test_a_wolf_put_more_than_three_spaces_from_the_spot_the_chat_named_is_refused(rig, monkeypatch):
+def test_a_wolf_walked_more_than_three_spaces_from_its_own_space_is_refused_and_the_panel_keeps_waiting(rig, monkeypatch):
     session, table, game, fake, cfg = rig
     put_adjacent(game, table, cfg, "leshen", "hellboy")
     bot_defends_with_nothing(session, monkeypatch)
     game.defeat(game.fighters["wolf2"])
     human_hand(table, game, "Primeval Slam")
     attack(session, table, game, "Primeval Slam")
-    named = game.fighters["wolf2"].pos
-    far = next(s for s in sorted(game.board.spaces, reverse=True) if game.board.distance(named, s) > 3 and all(f.pos != s for f in game.fighters.values() if f.alive))
-    table.positions[cfg.nicknames["wolf2"]] = far
-    msgs = click(session, table, Event.END_ACTION)
-    assert said(msgs, "el maximo es 3") and game.fighters["wolf2"].pos == named, msgs
+    by_hand(session, table, cfg, "wolf2", next(s for s in free_in_zone(game, "leshen")))
+    mover = session.effect_run.awaiting.extra["fighter"]
+    here = game.fighters[mover].pos
+    far = next(s for s in sorted(game.board.spaces, reverse=True) if game.board.distance(here, s) > 3 and s in free_spaces(game))
+    msgs = by_hand(session, table, cfg, mover, far)
+    assert said(msgs, "el maximo es 3") and game.fighters[mover].pos == here, msgs
+    assert session.effect_run.awaiting.extra["fighter"] == mover
+
+
+@with_rig("hellboy", "the-ancient-leshen", *HAND)
+def test_a_maneuver_the_human_makes_on_the_table_counts_as_leaving_his_space_for_planted_feet(rig, monkeypatch):
+    """Ivan LS6, read from the table: the Maneuver walks him off his space, so Planted Feet draws nothing for him afterwards even if he walks back
+    (the away-and-back case itself is in tests/test_leshen_effects.py: the record is made when the walk is read, not when the turn ends)."""
+    session, table, game, fake, cfg = rig
+    me = game.fighters["leshen"]
+    home = me.pos
+    bot_defends_with_nothing(session, monkeypatch)
+    human_hand(table, game, "Planted Feet")
+    assert "leshen" not in game.fx.left_space
+    taken = {f.pos for f in game.fighters.values() if f.alive}
+    away = next(s for s in sorted(game.board.adj[home]) if s not in taken)
+    click(session, table, Event.MANEUVER)
+    table.positions[cfg.nicknames["leshen"]] = away
+    click(session, table, Event.END_ACTION)
+    assert me.pos == away and "leshen" in game.fx.left_space
 
 
 @with_rig("hellboy", "the-ancient-leshen", *HAND)

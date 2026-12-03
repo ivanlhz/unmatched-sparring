@@ -434,7 +434,7 @@ def _place(run, game, spec):
     chooser = _chooser(game, run, spec)
     targets = [f for f in pick_fighters(game, run, spec["target"], chooser, op="place")
                if f.alive and game.fx.can_move(f)]
-    for f, spot, by_hand in _plan_spots(game, run, targets, spec["where"], chooser, "place"):
+    for f, spot, by_hand in _plan_spots(game, run, targets, spec["where"], chooser, "place", await_dest=bool(spec.get("await_destination"))):
         if by_hand:
             game.placing.add(f.fid)
             table.note(run, op="place", fid=f.fid, where=_note_where(game, run, spec["where"]))

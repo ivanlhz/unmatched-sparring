@@ -247,6 +247,21 @@ def test_primeval_slam_moves_every_wolf_up_to_three_spaces_after_the_summon(bprd
     assert sorted(r.extra["fighter"] for r in moved) == WOLVES and all(r.extra["steps"] == 3 for r in moved)
 
 
+def test_each_wolf_moves_up_to_three_spaces_from_the_space_it_is_on_not_from_a_common_spot(bprd):
+    """Ivan LS7: "move each Wolf up to 3 spaces" measures from where THAT Wolf stands (two Wolves, two different starts)."""
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    away_from_leshen(g)
+    g.attack(me, foe, give(g, 0, "Primeval Slam"), wall(g))
+    start = {fid: g.fighters[fid].pos for fid in WOLVES}      # the summon repositioned one Wolf; the test controller leaves both where they are after that
+    assert start["wolf1"] != start["wolf2"]
+    asked = {r.extra["fighter"]: r for r in moves_asked(g)}
+    assert sorted(asked) == WOLVES
+    for fid, r in asked.items():
+        assert r.options and all(g.board.distance(start[fid], o) <= 3 for o in r.options), (fid, r.options)
+    assert set(asked["wolf1"].options) != set(asked["wolf2"].options)
+
+
 def test_primeval_guardian_moves_each_wolf_up_to_three_spaces_after_the_combat(bprd):
     g = mk(bprd, turn=1)
     foe, me = pair(g, FOE, "leshen")

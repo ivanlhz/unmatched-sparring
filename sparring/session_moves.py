@@ -185,8 +185,9 @@ def verdict(session, req: ChoiceRequest) -> tuple[int | None, str | None]:
         if other is f or not other.alive or other.pos is None:
             continue
         info = pieces.get(fid) or {}
-        if session._on_board(info) and info.get("space") != other.pos:
-            return None, t("moves.also_moved", other=session._name(other), spot=_spot(session, other.pos, (fid,)))
+        where = session.answered_moves.get(fid, other.pos)    # a piece this same effect already had them move (Leshen's "move each Wolf") stays where they put it
+        if session._on_board(info) and info.get("space") != where:
+            return None, t("moves.also_moved", other=session._name(other), spot=_spot(session, where, (fid,)))
     info = pieces.get(f.fid) or {}
     if not info.get("found"):
         return None, t("moves.not_found", name=name)
@@ -225,13 +226,20 @@ def done(session, paused, req: ChoiceRequest) -> None:
         session.say(why, ChatKind.WARNING)
         return
     fid = req.extra["fighter"]
-    session.hand_moved[fid] = dest              # the table already shows it: the projection must not move it again
+    if session.answered_card != req.card_id:      # another card's request: whatever an abandoned effect left is stale
+        session.answered_moves.clear()
+    session.answered_card = req.card_id
+    session.answered_moves[fid] = dest          # kept until the effect has no more moves to ask (it may ask for several pieces one after another)
+    session.hand_moved.update(session.answered_moves)      # the table already shows them: the projection must not move them again
     mark = len(session.messages)
     session._answer_choice(paused, [dest])
     again = manual_request(session)
     if again is not None and again.key == req.key:     # refused (rolled back): still waiting, nothing moved
         session.hand_moved.pop(fid, None)
+        session.answered_moves.pop(fid, None)
         return
+    if again is None:
+        session.answered_moves.clear()
     f = session.game.fighters[fid]
     session.say(t("moves.lands", name=session._name(f), spot=_spot(session, dest, (fid,))), ChatKind.MOVE)
     session.messages.insert(mark, session.messages.pop())

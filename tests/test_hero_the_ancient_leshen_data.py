@@ -115,7 +115,7 @@ def test_the_ability_is_the_attack_counter_and_the_return_of_the_vanished_hero(e
     assert set(ability["counters"]) == {"attacked", "vanished", "away_hp"}
     by = {t["id"]: t for t in ability["triggers"]}
     assert set(by) == {"heart_of_the_forest", "heart_rests", "reappear"}
-    assert by["heart_of_the_forest"]["when"] == {"event": "after_attack", "fighter": "hero"}
+    assert by["heart_of_the_forest"]["when"] == {"event": "after_attack", "fighter": {"side": "own"}}
     assert by["heart_of_the_forest"]["ops"] == [{"op": "counter", "name": "attacked", "set": 1}]
     assert by["heart_rests"]["when"] == {"event": "end_of_turn", "player": "owner"} and by["heart_rests"]["ops"] == [{"op": "counter", "name": "attacked", "set": 0}]
     assert by["reappear"]["when"] == {"event": "start_of_turn", "player": "owner"}
