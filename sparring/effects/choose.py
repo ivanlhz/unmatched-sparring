@@ -276,6 +276,10 @@ class SyntheticChooser:
         if req.extra.get("tag") == "showdown":      # Wyatt Earp: the ability's choice is not a card's (its key names the combat card)
             from ..ai_wyatt import rollout_showdown
             return [rollout_showdown(game, req.player, list(req.options), self.greedy)]
+        if req.extra.get("tag") == "discharge":     # Nikola Tesla in a rollout: the tier the live rule would pay for
+            from ..ai_tesla import pick_discharge
+            if (tier := pick_discharge(game, req)) is not None:
+                return [tier]
         found = EffectAI._locate(game, req)
         options = found[0].get("options") or [] if found else []
         worth = {k: self._option_worth(game, req.player, options[k]) if k < len(options) else 1 for k in req.options}

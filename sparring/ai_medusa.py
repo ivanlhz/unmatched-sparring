@@ -71,7 +71,7 @@ from .guard import guard_dest, hero_shielded, path_steps
 from .effects.model import walk_ops
 from .effects.modifiers import boost_limit, card_effects, defers_defeat, is_uncancelable
 from .ai_profile import FINISHER_BOOSTS, STYLE_HIT_AND_RUN, derive_style
-from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_elektra, ai_leshen, ai_loki, ai_mary, ai_pandora_cards, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_washington, ai_wyatt, tracks
+from . import ai_achilles, ai_chupacabra as chupa_ai, ai_double, ai_elektra, ai_leshen, ai_loki, ai_mary, ai_pandora_cards, ai_philippa, ai_robin, ai_rosie, ai_sinbad, ai_tesla, ai_washington, ai_wyatt, tracks
 from .ai_sinbad import own_value as sinbad_own_value, voyage_count, voyage_extra
 from .effects.select import defeated
 from .state import ANUNG, EXHAUST_DAMAGE, Fighter, Game
@@ -1171,6 +1171,8 @@ class MedusaAI(Controller):
             return chupa_value        # Chupacabra: The More They Struggle, Ambush, Wounded Beast
         if (robin_value := ai_robin.attack_value(game, f.owner, c)) is not None:
             return robin_value        # Robin Hood: Ambush adds the BOOST of a card of the rival's hand
+        if (tesla_value := ai_tesla.attack_value(game, f.owner, c)) is not None:
+            return tesla_value        # Nikola Tesla: Death Ray at the tier his coils pay for, X-Ray Radiation's BOOST
         if (loki_value := ai_loki.attack_value(game, f.owner, c)) is not None:
             return loki_value         # Loki: Ragnarök per TRICK in their hand, Shapeshifter per card, Underhanded's 6, Laevateinn's revealed BOOST
         if (mary_value := ai_mary.attack_value(game, f.owner, c, f)) is not None:
@@ -1293,6 +1295,7 @@ class MedusaAI(Controller):
         value += chupa_ai.after_value(game, self.me, c, p_win, w, CARD_VALUE, W_MEDUSA_HP, ACTION_VALUE)
         value += ai_loki.after_value(game, self.me, c, p_win, w, CARD_VALUE, W_MEDUSA_HP)
         value += ai_robin.after_value(game, self.me, c, p_win, w, CARD_VALUE, f)
+        value += ai_tesla.after_value(game, self.me, c, p_win, w, CARD_VALUE)
         value += ai_mary.after_value(game, self.me, c, CARD_VALUE, W_MEDUSA_HP)
         value += ai_rosie.after_value(game, self.me, c, p_win, w, CARD_VALUE, W_MEDUSA_HP, t.hp)
         value += ai_washington.after_value(game, self.me, c, p_win, w, CARD_VALUE, W_MEDUSA_HP, t.hp, ACTION_VALUE, HARPY_VALUE)
@@ -2223,6 +2226,7 @@ class MedusaAI(Controller):
             v += chupa_ai.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE, W_MEDUSA_HP, ACTION_VALUE)
             v += ai_loki.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE, W_MEDUSA_HP)
             v += ai_robin.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE, target)
+            v += ai_tesla.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE)
             v += ai_mary.after_value(game, self.me, c, CARD_VALUE, W_MEDUSA_HP)
             v += ai_rosie.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE, W_MEDUSA_HP, attacker.hp)
             v += ai_washington.after_value(game, self.me, c, p_block, weight(attacker), CARD_VALUE, W_MEDUSA_HP, attacker.hp, ACTION_VALUE, HARPY_VALUE)

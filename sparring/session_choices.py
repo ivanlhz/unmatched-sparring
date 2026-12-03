@@ -228,6 +228,8 @@ def prompt_text(game, req: ChoiceRequest) -> str:
         base = _prompt("basket")
     elif req.kind == "effect" and req.extra.get("tag") == "showdown":    # Wyatt Earp: one of the effects not used yet this turn
         base = _prompt("showdown")
+    elif req.kind == "effect" and req.extra.get("tag") == "discharge":   # Nikola Tesla: how many coils to discharge, if any
+        base = _prompt("discharge")
     elif req.kind == "optional" and "bury_rival" in req.extra:           # Better Swear Me In: the rival's top card, revealed
         return t("choice.prompt.bury_rival", title=req.extra.get("title", "?"))
     elif req.kind == "optional" and "trick_deck" in req.extra:           # Loki: the TRICK an opponent discarded is back in his hand
