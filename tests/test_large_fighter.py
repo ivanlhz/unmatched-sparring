@@ -202,3 +202,20 @@ def test_the_search_move_cache_tells_two_tails_apart(tmp_path):
     for order in ((3, 5), (5, 3)):
         ad._moves_cache.clear()
         assert [attacks(t) for t in order] == [(t == 3, t == 3) for t in order]
+
+
+# ---------- the legality of a move walked by hand ----------
+def test_hand_move_legal_measures_from_either_space_and_reads_the_table(tmp_path):
+    from sparring.session_moves import hand_move_legal
+    g, big = game_on(line(tmp_path), 4, 3, 0)
+    up = {"steps": 2, "up_to": True}
+    assert hand_move_legal(g, big, 6, up) and hand_move_legal(g, big, 1, up)       # 2 steps from the head, 2 from the tail
+    assert not hand_move_legal(g, big, 7, up) and not hand_move_legal(g, big, 0, up)
+    exact = {"steps": 2, "up_to": False}
+    assert hand_move_legal(g, big, 6, exact) and hand_move_legal(g, big, 5, exact) and not hand_move_legal(g, big, 3, exact)    # 5 is 2 from the tail, 3 only 1 from the head
+    assert hand_move_legal(g, big, 2, {"steps": 1, "up_to": False})                 # exactly 1 from the tail
+    g.hero(0).pos = 1
+    assert not hand_move_legal(g, big, 0, {"steps": 3, "up_to": True})              # the rival blocks the way
+    assert not hand_move_legal(g, big, 1, up)
+    assert hand_move_legal(g, big, 6, up, {g.hero(0).fid: 1})
+    assert not hand_move_legal(g, big, 6, up, {g.hero(0).fid: 5}), "the table shows the rival on the way, not where the engine has it"

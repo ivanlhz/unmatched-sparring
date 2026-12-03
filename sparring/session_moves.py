@@ -152,11 +152,17 @@ def hand_move_legal(game, f, dest: int, move: dict, table_pos: dict | None = Non
     spaces that crosses a rival only if the card says so, exactly `steps` away when it is not "up to"). The other pieces
     count where the TABLE shows them (`table_pos`): several pieces moved by the same effect may swap or follow each
     other, and only two ending on one space is wrong."""
-    if f.large and f.tail is not None:       # a large fighter: the head's end must be one of the ends its two-space walk allows
-        return dest in {head for head, _ in game.large_moves(f, move["steps"], move.get("through") is True)} and (
-            move.get("up_to", True) or game.board.distance(f.pos, dest) == move["steps"])
     where = table_pos or {}
     spot = lambda o: where.get(o.fid, o.pos)                 # noqa: E731
+    if f.large and f.tail is not None:       # a large fighter: the head's end is one of the ends its two-space walk (from either space) allows
+        rivals = {c for o in game.own(1 - f.owner) for c in ((spot(o),) if o.tail is None else (spot(o), o.tail))}
+        others = rivals | {spot(o) for o in game.own(f.owner) if o is not f}
+        blocked = set() if move.get("through") is True else rivals
+        for cells in ((f.pos, f.tail), (f.tail, f.pos)):
+            for (head, _), origin in game.board.large_moves(cells, move["steps"], blocked, others).items():
+                if head == dest and (move.get("up_to", True) or game.board.spaces_apart(origin, dest) == move["steps"]):
+                    return True
+        return False
     mine = {spot(o) for o in game.own(f.owner) if o is not f}
     rivals = {spot(o) for o in game.own(1 - f.owner)}
     through = move.get("through")
