@@ -182,3 +182,17 @@ def test_a_head_that_moved_with_no_readable_tail_gets_a_tail_next_to_it(rig):
     table.positions[name] = new2
     session.sync_positions()
     assert rex.pos == new2 and game.board.adjacent(rex.pos, rex.tail)
+
+
+@pytest.mark.parametrize("rig", [("the-ancient-leshen", "she-hulk")], indirect=True)
+def test_the_dial_of_a_fighter_away_from_the_board_keeps_its_health(rig, monkeypatch):
+    from sparring.tts import lua
+    session, table, game, cfg = rig
+    leshen = game.hero(0)
+    leshen.hp = 9
+    leshen.alive, leshen.off_board, leshen.pos = False, True, None          # Vanish into Murder: off the board, not defeated
+    written = {}
+    real = lua.set_health_dials
+    monkeypatch.setattr(lua, "set_health_dials", lambda want: written.update(want) or real(want))
+    session._put_dials(False)
+    assert written[session.cfg.dials[leshen.fid]] == 9

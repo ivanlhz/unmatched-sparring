@@ -3367,7 +3367,7 @@ class Session:
             return lambda: True
         g = self.game
         dials = {} if only_destiny else self._live_dials()
-        want = {guid: (max(0, math.ceil(g.fighters[fid].hp)) if g.fighters[fid].alive else 0)
+        want = {guid: (max(0, math.ceil(g.fighters[fid].hp)) if g.fighters[fid].alive or g.fighters[fid].off_board else 0)      # away from the board but not defeated (Leshen): his dial keeps its health
                 for fid, guid in dials.items()}
         label = {guid: self._name(g.fighters[fid]) for fid, guid in dials.items()}
         if self.cfg.destiny_dial:
