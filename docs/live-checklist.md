@@ -834,10 +834,11 @@ Nothing of T. Rex has been seen on a real table. Her deck is sheet 176 (CardIDs 
 
 ### Moon Knight (Marvel: Moon Knight, Khonshu, Mr. Knight)
 
-Nothing of Moon Knight has been seen on a real table. His identity is the state of his miniature (three GUIDs `9b9a07` Moon Knight, `d8b363` Khonshu, `ad857b` Mr. Knight; dial `5b9ad1`).
+Nothing of Moon Knight has been seen on a real table. His identity is the state of his ID card (`d85f35` Moon Knight = state 1, `0923ca` Khonshu = 2, `a8fbae` Mr. Knight = 3; Ivan MK7) and, in step, of his miniature (`9b9a07`, `d8b363`, `ad857b`; dial `5b9ad1`).
 - [ ] **Detection (auto)**: with his deck (sheet 550) at one spot, the start-up line names Moon Knight; the miniature and dial are found by GUID.
-- [ ] **Bot's identity (B)**: at the end of the bot's turn the miniature turns to the next state (Moon Knight -> Khonshu -> Mr. Knight -> Moon Knight) and is pinged; the next turn it is still found.
-- [ ] **Human's identity (H)**: at the end of your turn the chat names the new identity and the key (1, 2, 3); press it on the miniature. If you forget, at the start of your next turn the bot turns it and says so.
+- [ ] **ID card on the table**: after Prepare the card `d85f35` is on the table (state 1). If it is not, the bot says "No he podido girar la carta ID" at its first change and the read-back falls back to the miniature: note the GUID the card really has.
+- [ ] **Bot's identity (B)**: at the end of the bot's turn the ID card and the miniature turn to the next state (Moon Knight -> Khonshu -> Mr. Knight -> Moon Knight); the miniature is pinged; the next turn both are still found.
+- [ ] **Human's identity (H)**: at the end of your turn the chat names the new identity and the key (1, 2, 3); press it on the ID card and on the miniature. If you forget, at the start of your next turn the bot turns what is wrong and says so ("Tu carta ID mostraba ...").
 - [ ] **Khonshu**: +2 on attack cards (the chat shows the bonus); no damage from effects (Good Enough For Us, A Totally Sane Thing To Do) but combat damage lands.
 - [ ] **Mr. Knight**: +1 on each defense value.
 - [ ] **Moon Knight start of turn**: up to 2 free spaces (announced for the bot, by hand for you).

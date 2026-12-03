@@ -130,6 +130,7 @@ def test_table_data_the_identity_is_one_miniature_with_three_guids_one_per_state
     assert tts["tokens"] == {} and tts["counter_dials"] == {}
     table = load_hero_table("moon-knight")
     assert list(table.fighters["moonknight"].pieces) == tts["fighters"]["moonknight"]["piece"]
+    assert table.identity_card == ("d85f35", "0923ca", "a8fbae")       # the ID card's three states, in the order of the cycle (MK7)
 
 
 def test_the_sheets_images_are_his_own_and_no_other_deck_shares_them():

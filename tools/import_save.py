@@ -31,7 +31,7 @@ from sparring.heroes import DECK_SIZE, HeroDef, available_heroes, hero_path, loa
 from sparring.tts.hero_table import TTS_DIR, HeroTableError, parse_hero_table  # noqa: E402
 
 MAX_VALUE_RE = re.compile(r"MAX_VALUE\s*=\s*(\d+)")
-KEPT_FIELDS = ("_notes", "token_faces", "token_sources", "token_slots", "ignored_tokens", "extras", "box", "treasury")
+KEPT_FIELDS = ("_notes", "token_faces", "token_sources", "token_slots", "ignored_tokens", "extras", "box", "treasury", "identity_card")
 
 
 class SaveImportError(Exception):

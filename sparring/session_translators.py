@@ -714,6 +714,8 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
     current = info["guid"] if info.get("found") else pieces[(state - 2) % len(pieces)]
     token = table.tokens.get(ABILITY_TOKEN)
     op_state = session._w(lua.set_state(current, state), DOMAIN)
+    from . import session_moonknight          # imports this module: resolved at call time
+    op_card = session_moonknight.turn_card(session, bot, now) if forms.cycle else None       # Moon Knight's ID card is his identity (MK7)
     op_token = session._w(lua.flip_token(token), DOMAIN) if token else None
     groups = ([[token]] if token else []) + [pieces]
     session._w(lua.ping_objects([session.cfg.bot_seat, session.cfg.human_seat], groups), "misc")
@@ -722,6 +724,8 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
     def check() -> None:
         if not result_of(op_state).get("guid"):
             session.say(t("tr.form_fail_mini", name=name, form=now), ChatKind.WARNING)
+        if forms.cycle and (op_card is None or not result_of(op_card).get("guid")):
+            session.say(t("tr.form_fail_card", name=name, form=now), ChatKind.WARNING)
         if op_token is not None and not result_of(op_token).get("flipped"):
             session.say(t("tr.form_fail_token", name=name), ChatKind.WARNING)
     return [check]

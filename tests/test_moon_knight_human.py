@@ -1,11 +1,13 @@
-"""Moon Knight on the table through the panel (FakeTTS, batch mode), both seats. The table story of the identity (docs/heroes/moon-knight.md): the
-identity is the state of the miniature (three GUIDs, 1 Moon Knight, 2 Khonshu, 3 Mr. Knight).
+"""Moon Knight on the table through the panel (FakeTTS, batch mode), both seats. The table story of the identity (docs/heroes/moon-knight.md,
+Ivan's MK7): the identity is the state of the ID card (one card, three GUIDs, 1 Moon Knight, 2 Khonshu, 3 Mr. Knight), and of the miniature in step.
 
-The bot's Moon Knight: at the end of its turn the bot turns its own miniature to the next identity and pings it; its start-of-turn move is written
-on the table. The human's Moon Knight: the chat says which identity they become and which key turns the miniature (the number of its state), the
-bot reads the miniature back at the start of their next turn and turns it itself, saying so, when it does not show the right identity; their
-start-of-turn move is theirs by hand; I'm Not Real asks Yes / No. The bot's side of the same cards is in tests/test_moon_knight_effects.py."""
+The bot's Moon Knight: at the end of its turn the bot turns its own ID card and miniature to the next identity and pings the miniature. The human's
+Moon Knight: the chat says which identity they become and which key turns the card and the miniature (the number of the state), the bot reads
+the ID card back at the start of their next turn (the miniature when the card is not on the table) and turns what is wrong itself, saying so;
+their start-of-turn move is theirs by hand; I'm Not Real asks Yes / No. The bot's side of the same cards is in tests/test_moon_knight_effects.py."""
 from __future__ import annotations
+
+import re
 
 import pytest
 
@@ -20,12 +22,47 @@ from test_e2_human_cards import press, put_adjacent
 
 TRAINING = "B.P.R.D. Training"
 KEYS = ("9b9a07", "d8b363", "ad857b")
+CARD = ("d85f35", "0923ca", "a8fbae")
+
+
+class MoonTable(StrangeTable):
+    """The fake table with Moon Knight's ID card: one card, three GUIDs, only the one of its current state answers (`card_at`)."""
+
+    card_at = 0
+    card_missing = False
+
+    def do_inspect_objects(self, s):
+        guids = re.findall(r'"(\w+)"', re.search(r"ipairs\(\{(.*?)\}\)", s).group(1))
+        here = None if self.card_missing else CARD[self.card_at]
+        return {g: ({"found": True, "type": "Card", "name": f"ID - {g}", "state_id": self.card_at + 1} if g == here else {"found": False})
+                for g in guids}
+
+    def do_set_state(self, s):
+        guid = re.search(r'getObjectFromGUID\("(\w+)"\)', s).group(1)
+        if guid not in CARD:
+            return super().do_set_state(s)
+        n = int(re.search(r"setState\((\d+)\)", s).group(1)) if "setState(" in s else self.card_at + 1
+        if self.card_missing or guid != CARD[self.card_at]:
+            return {"changed": False}
+        if n - 1 == self.card_at:
+            return {"guid": guid, "state": n, "same": True}
+        self.card_at = n - 1
+        self.states.append((guid, n))
+        return {"guid": CARD[n - 1], "state": n, "moved": CARD[n - 1]}
+
+
+def mini(table):
+    return [x for x in table.states if x[0] in KEYS]
+
+
+def card(table):
+    return [x for x in table.states if x[0] in CARD]
 
 
 @pytest.fixture
 def rig(request, tmp_path):
     bot, human, hand = request.param
-    session, table, game, fake, cfg, client = build(tmp_path, bot, human, hand, table_cls=StrangeTable, **SPOTS)
+    session, table, game, fake, cfg, client = build(tmp_path, bot, human, hand, table_cls=MoonTable, **SPOTS)
     table.human_card_spot = tuple(cfg.session_config().human_card_spot)
     table.human_deck = []
     table.hand_returns = []
@@ -46,13 +83,13 @@ def piece_guids(cfg):
 # ================================================================ the bot plays Moon Knight
 
 @with_rig("Feint", "I'm Not Real")
-def test_the_bot_turns_its_miniature_to_khonshu_at_the_end_of_its_turn(rig):
+def test_the_bot_turns_its_id_card_and_its_miniature_to_khonshu_at_the_end_of_its_turn(rig):
     session, table, game, fake, cfg = rig
     guids = piece_guids(cfg)
     assert len(guids) == 3 and game.form(0) == "Moon Knight"
     msgs = bot_turn(session, table, [])
     assert game.form(0) == "Khonshu" and game.turn == 1
-    assert table.states == [(guids[0], 2)]
+    assert mini(table) == [(guids[0], 2)] and card(table) == [(CARD[0], 2)] and table.card_at == 1
     assert said(msgs, "Moon Knight (bot) pasa a ser Khonshu: cambio su miniatura; ping sobre ella")
 
 
@@ -65,7 +102,7 @@ def test_the_next_end_of_turn_turns_it_again_from_the_guid_it_has_now(rig):
     session.snap = None
     bot_turn(session, table, [])
     assert game.form(0) == "Mr. Knight"
-    assert table.states == [(guids[0], 2), (guids[1], 3)]
+    assert mini(table) == [(guids[0], 2), (guids[1], 3)] and card(table) == [(CARD[0], 2), (CARD[1], 3)]
 
 
 @with_rig("Feint", "I'm Not Real")
@@ -76,10 +113,19 @@ def test_the_bots_miniature_is_found_under_its_new_guid_afterwards(rig):
     assert not said(session.messages, "No encuentro la pieza") and game.fighters["moonknight"].alive
 
 
+@with_rig("Feint", "I'm Not Real")
+def test_a_missing_id_card_of_the_bot_is_said_and_the_game_goes_on(rig):
+    session, table, game, fake, cfg = rig
+    table.card_missing = True
+    msgs = bot_turn(session, table, [])
+    assert game.form(0) == "Khonshu" and mini(table) and not card(table)
+    assert said(msgs, "No he podido girar la carta ID de")
+
+
 # ================================================================ the human plays Moon Knight
 
 @with_rig("Excalibur", TRAINING, bot="hellboy", human="moon-knight")
-def test_the_chat_tells_the_human_which_identity_they_become_and_which_key_turns_the_miniature(rig):
+def test_the_chat_tells_the_human_which_identity_they_become_and_which_key_turns_the_card_and_the_miniature(rig):
     session, table, game, fake, cfg = rig
     assert game.turn == 1 and game.form(1) == "Moon Knight"
     click(session, table, Event.MANEUVER)
@@ -87,21 +133,24 @@ def test_the_chat_tells_the_human_which_identity_they_become_and_which_key_turns
     click(session, table, Event.MANEUVER)
     msgs = click(session, table, Event.END_ACTION)
     assert game.form(1) == "Khonshu"
-    assert said(msgs, "Moon Knight pasa a ser Khonshu: gira tu miniatura a esa identidad (pulsa 2 sobre ella)")
-    assert not table.states                                    # the human's miniature is theirs: the bot only turns its own here
+    assert said(msgs, "Moon Knight pasa a ser Khonshu: gira tu carta ID y tu miniatura a esa identidad (pulsa 2 sobre cada una)")
+    assert not table.states                                    # their card and miniature are theirs: the bot only turns its own
 
 
-def show_state(table, cfg, n):
-    """The table shows state n of the human's miniature (what they get when they press the key)."""
+def show_state(table, cfg, n, miniature=True, id_card=True):
+    """The table shows state n of the human's miniature and ID card (what they get when they press the key)."""
     guids = piece_guids(cfg)
-    table.missing_pieces.update(guids)
-    table.missing_pieces.discard(guids[n])
+    if miniature:
+        table.missing_pieces.update(guids)
+        table.missing_pieces.discard(guids[n])
+    if id_card:
+        table.card_at = n
 
 
 @with_rig("Excalibur", TRAINING, bot="hellboy", human="moon-knight")
-def test_a_miniature_that_shows_the_right_identity_is_left_alone(rig):
+def test_an_identity_that_shows_the_right_state_is_left_alone(rig):
     session, table, game, fake, cfg = rig
-    show_state(table, cfg, 1)                                  # the human turns the miniature to Khonshu (key 2) when told
+    show_state(table, cfg, 1)                                  # the human turns the card and the miniature to Khonshu (key 2) when told
     bot_turn(session, table, [])                               # their turn ends, the bot maneuvers and their next turn starts
     assert game.form(1) == "Khonshu" and game.turn == 1 and not table.states
 
@@ -110,10 +159,40 @@ def test_a_miniature_that_shows_the_right_identity_is_left_alone(rig):
 def test_a_forgotten_key_is_corrected_by_the_bot_at_the_start_of_their_turn(rig):
     session, table, game, fake, cfg = rig
     guids = piece_guids(cfg)
-    msgs = bot_turn(session, table, [])                        # the human never pressed 2: the miniature still shows Moon Knight
+    msgs = bot_turn(session, table, [])                        # the human never pressed 2: card and miniature still show Moon Knight
     assert game.form(1) == "Khonshu"
-    assert table.states == [(guids[0], 2)]
-    assert said(msgs, "Tu miniatura mostraba Moon Knight") and said(msgs, "Khonshu")
+    assert card(table) == [(CARD[0], 2)] and mini(table) == [(guids[0], 2)]
+    assert said(msgs, "Tu carta ID mostraba Moon Knight pero eres Khonshu") and said(msgs, "Tu miniatura mostraba Moon Knight")
+
+
+@with_rig("Excalibur", TRAINING, bot="hellboy", human="moon-knight")
+def test_the_id_card_is_the_source_the_miniature_alone_is_not_enough(rig):
+    """The card says Moon Knight while the miniature already shows Khonshu: the card is wrong, the miniature is left."""
+    session, table, game, fake, cfg = rig
+    show_state(table, cfg, 1, id_card=False)
+    msgs = bot_turn(session, table, [])
+    assert card(table) == [(CARD[0], 2)] and not mini(table)
+    assert said(msgs, "Tu carta ID mostraba Moon Knight") and not said(msgs, "Tu miniatura mostraba")
+
+
+@with_rig("Excalibur", TRAINING, bot="hellboy", human="moon-knight")
+def test_without_the_id_card_on_the_table_the_miniature_is_read_instead(rig):
+    session, table, game, fake, cfg = rig
+    guids = piece_guids(cfg)
+    table.card_missing = True
+    msgs = bot_turn(session, table, [])
+    assert mini(table) == [(guids[0], 2)] and not card(table)
+    assert said(msgs, "Tu miniatura mostraba Moon Knight") and not said(msgs, "Tu carta ID")
+
+
+@with_rig("Excalibur", TRAINING, bot="hellboy", human="moon-knight")
+def test_the_card_is_turned_from_the_state_it_really_has(rig):
+    """The table's card is already in Mr. Knight's state: it is turned from there (a state change by GUID, not a guess from the cycle)."""
+    session, table, game, fake, cfg = rig
+    table.card_at = 2
+    msgs = bot_turn(session, table, [])
+    assert card(table) == [(CARD[2], 2)] and table.card_at == 1
+    assert said(msgs, "Tu carta ID mostraba Mr. Knight pero eres Khonshu")
 
 
 # ================================================================ That's The Part I Like against the human's real deck

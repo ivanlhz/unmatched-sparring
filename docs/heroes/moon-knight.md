@@ -8,7 +8,7 @@ Playable by the bot and by the human, either side, against every other hero. Dat
   - **Moon Knight**: at the start of your turn, move up to 2 spaces.
   - **Khonshu**: +2 to the value of his attack cards; he takes no damage from effects other than combat damage.
   - **Mr. Knight**: +1 to all his defense values.
-- Table: one miniature with three GUIDs (one per state of the same Custom_Assetbundle: `9b9a07` Moon Knight, `d8b363` Khonshu, `ad857b` Mr. Knight), dial `5b9ad1` (max 16). No token, no counter dial.
+- Table: the ID card with three states (`d85f35`, `0923ca`, `a8fbae`) and one miniature with three GUIDs (one per state of the same Custom_Assetbundle: `9b9a07` Moon Knight, `d8b363` Khonshu, `ad857b` Mr. Knight), dial `5b9ad1` (max 16). No token, no counter dial.
 
 ## Cards (as implemented)
 
@@ -33,22 +33,26 @@ Playable by the bot and by the human, either side, against every other hero. Dat
 - **Passives** are read by the engine from the overlay: `attack_bonus` (Khonshu +2, already used by Hellboy's ANUNG), the new `defense_bonus` (`HeroDef.defense_bonuses`, added in `Game.defense_bonus_parts`), the new `effect_damage_immunity` (`HeroDef.effect_immune`, checked in `Game.damage` for source "effect" only, so combat, exhaustion and hazard damage still land) and the new `start_move` (Moon Knight's 2 spaces: the DSL trigger `moon_knight_move` does the move, `HeroDef.start_steps` is what `guard.free_steps` reads for the AI's reach). The `rule` list of the effects schema did not need new entries.
 - **Plugins**: `moonknight:next_identity`, `moonknight:past_and_present`, `moonknight:insanity`, `moonknight:part_i_like` (Jill's `top_cards`/`show`).
 
-## Table story (the identity is the state of the miniature)
-- **Bot's Moon Knight**: at the end of its turn the bot turns its own miniature to the next state (`setState`, the same `form` translator Hellboy uses, generalised: state number = position in the cycle + 1), says so and pings it. The miniature is found under its new GUID afterwards.
-- **Human's Moon Knight**: the chat says "Moon Knight pasa a ser Khonshu: gira tu miniatura a esa identidad (pulsa 2 sobre ella)" (the key is the state number). At the start of their next turn the bot reads which GUID is on the table (`session_moonknight.check_miniature`) and, if it is not the engine's identity, turns the miniature itself and says "Tu miniatura mostraba X pero eres Y: la he girado". The engine is always the truth.
+## Table story (the identity is the state of the ID card, Ivan MK7)
+- The identity is the state of his **ID card**: one card with three states ("ID - Moon Knight" `d85f35` = state 1, "ID - Khonshu" `0923ca` = 2, "ID - Mr. Knight" `a8fbae` = 3; `identity_card` of `data/tts/moon-knight.json`). Changing identity is advancing the state 1 -> 2 -> 3 -> 1 (the top card goes under the others). The card is NOT split into a deck and has no zone of its own. The miniature has the same three states (`9b9a07`, `d8b363`, `ad857b`) and is kept in step as a cosmetic extra (it costs one `setState`).
+- **Bot's Moon Knight**: at the end of its turn (and with I'm Not Real) the bot turns its own ID card (`session_moonknight.turn_card`, found by the GUID that answers, which changes with the state) and its miniature (the generalised `form` translator), pings the miniature and says so. If the card is not on the table the chat says so and the miniature is still turned.
+- **Human's Moon Knight**: the chat says "Moon Knight pasa a ser Khonshu: gira tu carta ID y tu miniatura a esa identidad (pulsa 2 sobre cada una)" (the key is the state number). At the start of their next turn `session_moonknight.check_miniature` reads the state of the ID card (the source of truth) and, if it is not the engine's identity, turns it and says "Tu carta ID mostraba X pero eres Y: la he girado". The miniature is read the same way and corrected too; if the card is not on the table, the miniature alone is read.
 - **I'm Not Real**: asks Yes / No for the human; for the bot `ai_moonknight.change_pays` prices the change in hit points (what each identity is worth for the rest of this turn and for the rival's turn and the next one).
 - **That's The Part I Like** against the human's real deck: the bot reads the real top 3, chooses, puts the discarded card on top (blind reorder) and then lays the top card on the human's discard pile face up (`session_jill._reorder_human_deck`, `discarded` key of the `deck_order` intent). The order of the other two is the bot's secret.
 
 ## The AI
 The search plays the cycle through simulated end/begin of turn. `search.adapter._blows_on` adds the victim's defense bonus passive (Mr. Knight's +1 lowers the threat on him) and `guard.free_steps` adds the start-of-turn move to the reach (as Moon Knight only). Games with the search and the heuristic AI run to the end with 0 fallbacks (`tests/test_moon_knight_ai.py`, `tests/test_moon_knight_matrix.py`).
 
-## Pending Ivan
-1. **First identity**: he starts as Moon Knight (state 1 of the miniature and of the ID card). No source states it explicitly.
-2. **Khonshu's immunity** blocks effect damage only, not map hazard damage. "Good Enough For Us" self-damage is effect damage, so Khonshu takes none of it.
-3. **I'm Not Real** changes the identity mid-turn and the end of the turn changes it again, so that turn skips a step of the cycle (read literally).
-4. **Khonshu's +2** applies to every attack card played as an attack, versatile cards included, not to a boost.
-5. **Mr. Knight's +1** applies to defense cards and versatile cards played as defense, not to a BOOST.
-6. **"Started your turn in a different space"** (Madness Will Keep You Alive) counts the free move at the start of his turn.
-7. The ID character card is not turned by the bot, only the miniature.
-8. At the end of the bot's turn the chat shows "Tu turno ..." before the bot's identity line (cosmetic).
-9. Not verified live: the human's end-of-turn key press, the read-back, and the blind discard + reorder of That's The Part I Like.
+## Settled (Ivan 2026-12-03, RULINGS-batch5 MK0-MK7)
+- The cycle is as printed: change at the END of his turn, Moon Knight -> Khonshu -> Mr. Knight. He starts as Moon Knight.
+- Khonshu's immunity blocks effect damage only (map hazard damage lands); Good Enough For Us self-damage is effect damage, so Khonshu takes none.
+- I'm Not Real changes mid-turn and the end of the turn changes again: that turn skips a step of the cycle.
+- Khonshu's +2 applies to every card played as an attack, versatile cards included, not to BOOST. Mr. Knight's +1 applies to defense and versatile-as-defense values, not to BOOST.
+- "Started your turn in a different space" (Madness Will Keep You Alive) counts the free start-of-turn move.
+- MK7: the identity lives in the ID card's state stack (above).
+
+## Pending live calibration
+1. The GUIDs of the ID card after Prepare / unpack: the three state GUIDs come from the save and from Ivan's live read (`d85f35` is the card on the table); if the card comes out of the hero deck under another GUID the read-back says nothing and falls back to the miniature, and the bot's chat says it could not turn the card.
+2. The bot's `setState` on a Card (instead of the miniature's Figurine) has not been run on a real table.
+3. At the end of the bot's turn the chat shows "Tu turno ..." before the bot's identity line (cosmetic).
+4. Not verified live: the human's key press on card and miniature, the read-back, and the blind discard + reorder of That's The Part I Like.

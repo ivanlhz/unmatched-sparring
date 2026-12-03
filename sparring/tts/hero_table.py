@@ -79,6 +79,7 @@ class HeroTable:
     box: BoxDeck | None = None                                    # the deck of `extras` the bot plays with at the table (Pandora's Misery deck): found by its image and the place of each card in the sheet
     extra_character_card_ids: tuple[int, ...] = ()                # other character cards of the SAME hero riding in the deck (Elektra Resurrected, 341): taken out with the first and laid beside it
     treasury: Treasury | None = None                              # the chest and the doubloons of a hero that keeps a Treasury (Blackbeard): laid by `treasury_layout`, counted by the table
+    identity_card: tuple[str, ...] = ()                           # a hero whose identity is the state of his ID card (Moon Knight): the card's GUID in each state, in the order of the cycle
 
     def unpack_items(self) -> list[tuple[str, tuple[str, ...]]]:
         """(kind, GUID of each state) of everything that has to be taken out of the inner bag to play with the hero.
@@ -151,7 +152,8 @@ def parse_hero_table(raw: dict, hero: HeroDef, where: str = "tts") -> HeroTable:
                           tuple(_guid_list(raw["extras"], f"{where}: extras")) if raw.get("extras") else (),
                           _parse_box(raw["box"]) if raw.get("box") else None,
                           tuple(int(c) for c in deck.get("extra_character_card_ids") or ()),
-                          _parse_treasury(raw["treasury"]) if raw.get("treasury") else None)
+                          _parse_treasury(raw["treasury"]) if raw.get("treasury") else None,
+                          tuple(_guid_list(raw["identity_card"], f"{where}: identity_card")) if raw.get("identity_card") else ())
     except (KeyError, TypeError, ValueError, IndexError) as e:
         raise HeroTableError(f"{where}: invalid TTS data ({e!r})") from None
     _validate(table, hero, where)
