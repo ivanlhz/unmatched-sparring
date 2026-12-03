@@ -17,6 +17,11 @@
     "min": 0,
     "max": 1,
     "start": 0
+   },
+   "away_hp": {
+    "min": 0,
+    "max": 13,
+    "start": 0
    }
   },
   "triggers": [
@@ -75,11 +80,7 @@
        "any": true
       },
       "hp": {
-       "stat": "hp",
-       "fighter": {
-        "role": "hero",
-        "state": "defeated"
-       }
+       "counter": "away_hp"
       },
       "chooser": "owner"
      },
@@ -89,7 +90,7 @@
       "amount": 1
      }
     ],
-    "notes": "Vanish into Murder's second half. The Leshen comes back on any empty space with the health he left with."
+    "notes": "Vanish into Murder's second half. The Leshen comes back on any empty space with the health he left with (the counter `away_hp`, set by `leshen:vanish`: a defeated-looking fighter has no `hp` stat the DSL can read)."
    }
   ],
   "passives": [],

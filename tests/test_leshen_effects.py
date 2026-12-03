@@ -527,3 +527,22 @@ def test_primeval_guardian_with_an_empty_deck_adds_nothing(bprd):
     g.players[1].deck.clear()
     res = g.attack(foe, me, katana(g), give(g, 0, "Primeval Guardian"))
     assert res.atk_value == 6
+
+
+def test_a_save_while_he_is_away_keeps_him_away_and_he_still_comes_back_with_his_health(bprd):
+    from sparring import persist
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    me.hp = 9
+    g.play_scheme(0, me, give(g, 0, "Vanish into Murder"))
+    d = persist.game_to_dict(g)
+    g2 = Game.new(bprd, 99, controllers={0: Answers(), 1: Answers()}, heroes=("the-ancient-leshen", FOE), bot_player=0)
+    persist.apply_game(g2, d)
+    back = g2.fighters["leshen"]
+    assert (back.alive, back.pos, back.off_board, g2.winner) == (False, None, True, None) and counter_value(g2, 0, "vanished") == 1
+    g2.turn, g2.turn_no = 1, 3
+    g2.end_turn()
+    where = spaces_free(g2)[-1]
+    g2.controllers[0].queue = [[where]]
+    g2.begin_turn()
+    assert back.alive and back.pos == where and back.hp == 9
