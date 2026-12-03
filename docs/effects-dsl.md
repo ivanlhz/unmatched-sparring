@@ -1506,3 +1506,13 @@ Everything is in docs/heroes/the-ancient-leshen.md; no new op and no new schema 
 - **Plugins** (`plugins_tesla.py`): `tesla:reveal_top` (Jill Trent's `top_cards` and `show`) and `tesla:mill` (`shehulk:mill` under his fid).
 - **AI** (`sparring/ai_tesla.py`): the tag `discharge` is answered by `ai_tesla.pick_discharge` in `EffectAI._effect` and in `SyntheticChooser._effect` (rollouts); `attack_value` and `after_value` are read by `MedusaAI`.
 - **Table** (`sparring/session_tesla.py`, called next to `session_rosie` in the session): the engine's count is mirrored on the two-faced coil tokens of either seat (`token_faces`: discharged 0, charged 180) and said in the chat.
+
+## Shredder: Foot soldiers are board state, the attack permission and the rival's removal live in the engine, the counting cards are plugins
+
+No new op, no new schema field (docs/heroes/shredder.md).
+
+- **Foot soldiers** (`sparring/foot.py`): `fx.foot[player]` is the list of paths (edges `(low, high)`) holding a soldier of that player; saved and cloned with the game. 24 in the supply, one per path, not fighters, they block nothing. A fighter is adjacent to one when it covers an end of the path.
+- **MASTER OF THE CLAN**: `Game.reaches` adds `foot.exposed` (a rival next to a soldier of the attacker's owner is attackable from anywhere); `Game.maneuver` removes, when the rival's hero BOOSTED, the soldiers on the best walk (`foot.maneuver_removed`, intent `foot_remove`). The start-of-turn deploy is `shredder:deploy` (`where` adjacent or anywhere); for a human it is a physical action (`table.note`), the table is read afterwards.
+- **Plugins** (`plugins_shredder.py`): `shredder:deploy`, `swarm`, `obedient`, `master`, `think_hard`, `masterful`, `plan`, and the test `shredder:foot` (keys `opposing_two`, `ten`). All According to Plan is two ability counters (`plan`, `plan_scheme`) and the triggers `plan_scheme` (after_scheme, opponent) and `plan_due` (end_of_turn, any), no start-of-turn trigger: a plugin op there would make a human trigger "physical".
+- **AI**: `ai_shredder.pick_foot_edges` (a rival hero 2, a rival sidekick 1, own hero 1.5, own sidekick 0.5, +1 when a rival soldier is already next to it); `adapter._signature` holds `fx.foot`.
+- **Table** (`session_foot.py`, `tts/lua_foot.py`): intents `foot` and `foot_remove` (in `DIRECT_OPS`); `sync` reads the tokens by their picture; the bot's Shredder only adopts removals of paths it had laid.

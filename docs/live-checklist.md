@@ -856,3 +856,14 @@ Nothing of Nikola Tesla has been seen on a real table. His deck is sheet 176 (Ca
 - [ ] **Repulsion Blast at 2 coils (B)**: the bot names a position of your hand for the random discard and you lay that card on your pile (Robin Hood's Ambush flow).
 - [ ] **Remote Control (H)**: the panel asks, fighter by fighter, where each of the bot's fighters goes (up to 2); move them by hand and press Done. **(B)**: the bot moves your fighters itself, up to 2 spaces each, as any rival move, and says where; then it has its extra action.
 - [ ] **A token turned by hand**: turn a coil token yourself: the bot does not notice; the next change of the count turns the pair again (the chat count is the right one).
+
+### Shredder (TMNT: Shredder vs Krang, sidekick Bebop & Rocksteady)
+
+Not played live yet. His deck is sheet 176 like Medusa's and the turtles'; his Foot soldiers are tokens from a stack of 24 in his bag (`ac5973`), laid on PATHS (the line between two spaces). Marks: (H) you play Shredder, (B) the bot plays him.
+
+- [ ] **Detection (auto)**: the start-up line names Shredder; the bag `2968ae` holds a deck of 31 cards (character card 367). Pieces: miniature `0775b2`, dial `facfe3` (15), Bebop & Rocksteady `819162` with dial `45adc0` (7); its dial is also Rosie's and Wyatt Earp's, so the dial name decides.
+- [ ] **MASTER OF THE CLAN (H)**: at the start of your turn (the first one too) the chat asks you to lay a Foot soldier on a path next to one of your fighters and press End action; the bot reads the token (nearest path middle) and says which path it took. Two tokens on one path count once; more than 24 are warned.
+- [ ] **MASTER OF THE CLAN (B)**: the bot takes a token from the stack and lays it at the middle of a path; the chat says between which spaces. If the stack gives nothing the chat asks you to lay it.
+- [ ] **Attack from afar**: a rival fighter next to one of the owner's soldiers can be attacked from any distance (the bot's Shredder does it; yours too).
+- [ ] **Boosted Maneuver of the rival**: the chat says (once) that you may take off every soldier your hero crossed; take the tokens off by hand and the bot forgets them at the next read. **(H)**: when the bot boosts a Maneuver the chat says which soldier of yours it removes and the token leaves the table.
+- [ ] Swarming Strike (+1 per adjacent soldier), Gang Up (6 against a rival next to 2 soldiers), Master of the Foot (1 damage to each rival next to a soldier), Gruff Escort (2 soldiers anywhere, Shredder moves 2; **(H)**: lay them by hand), Obedient Subjects, Masterful Defense, Think Hard, Perplexing Tactics (10 or more soldiers ignores the value), All According to Plan (the opponent gains an action; no scheme this turn: they discard 2 at the end), Back to Work! (revives Bebop & Rocksteady with 3 near Shredder).

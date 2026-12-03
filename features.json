@@ -1239,6 +1239,20 @@
       "note": "Rules decisions and open questions for Iván: docs/heroes/sun-wukong.md (Pending Ivan). Engine notes: docs/effects-dsl.md section 48. Live test pending."
     },
     {
+      "id": "HERO-SHREDDER",
+      "title": "Shredder (TMNT: Shredder vs Krang, sidekick Bebop & Rocksteady, 24 Foot soldiers on the paths) playable by the bot and by the human against every hero",
+      "status": "in-progress",
+      "criteria": [
+        "data/heroes/overlay/shredder.json, data/heroes/shredder.json, data/heroes/effects/shredder.json and data/tts/shredder.json generated and validated; the 13 titles (30 cards, sheet 176, character card 367) read from the card images; Bebop & Rocksteady is ONE fighter with its own dial of 7; his deck is told apart from the other decks of sheet 176 by image and owner (tests/test_hero_shredder_data.py, tests/test_card_identity.py)",
+        "Foot soldiers are board state (fx.foot, one per path, 24 in the supply, not fighters, they block nothing): MASTER OF THE CLAN deploys one at the start of the turn next to a friendly fighter, lets his fighters attack a rival next to a soldier from anywhere (Game.reaches) and lets a rival that boosts its Maneuver remove the soldiers its hero crossed (Game.maneuver); the bot places them by ai_shredder and the search memo key holds them",
+        "All 13 cards on the interpreter for both seats (plugins shredder:deploy, swarm, obedient, master, think_hard, masterful, plan; All According to Plan with ability counters and triggers)",
+        "Table: the bot lays its soldier tokens from the stack at the middle of the path; the human lays theirs by hand and presses End action, and the session reads them by their picture (session_foot, lua_foot); a soldier the human takes off after a boosted Maneuver is forgotten (tests/test_shredder_human.py, tests/test_shredder_lua.py)",
+        "Shredder against every other hero in both seats reaches game over on FakeTTS (passive and attacking human) and in the simulator (tests/test_shredder_matrix.py)",
+        "Verified live by Iván (docs/live-checklist.md, section Shredder)"
+      ],
+      "note": "Rules decisions and open questions for Iván: docs/heroes/shredder.md (Pending Ivan). Engine notes: docs/effects-dsl.md, Shredder section. His life dials facfe3 and 45adc0 are also Rosie's and Wyatt Earp's (tests/test_piece_identity.py). Live test pending."
+    },
+    {
       "id": "HERO-PANDORA",
       "title": "Pandora (Battle of Legends, Volume Three, two Kakodaemons that start off the board, Pandora's Box) playable by the bot and by the human against every hero",
       "status": "in-progress",
