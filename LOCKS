@@ -19,3 +19,6 @@ tests/test_effects_schema.py  moon-knight  hero lists, identity op registry  202
 tests/test_heroes.py  moon-knight  hero lists, identity op registry  2026-12-03 10:23Z
 tests/test_tts_translators.py  moon-knight  hero lists, identity op registry  2026-12-03 10:23Z
 tests/test_piece_identity.py  moon-knight  hero lists, identity op registry  2026-12-03 10:23Z
+sparring/ai_medusa.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
+sparring/effects/table.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
+sparring/search/adapter.py  leshen  off-board hero guards, reappear trigger, AI pricing  2026-12-03 10:23Z
