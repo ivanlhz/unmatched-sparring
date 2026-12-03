@@ -156,7 +156,7 @@
   }
  ],
  "plugins": [
-  {"id": "moonknight:next_identity", "why": "The identity cycle: advances the ability counter `identity` and leaves the intent the table reads (the bot turns its miniature, the human is told to turn theirs)."},
+  {"id": "moonknight:next_identity", "why": "The identity cycle: advances the ability counter `identity` and leaves the intent the table reads (the bot changes the state of the ID card and of the miniature, its own and the human's: setState, Ivan MK8)."},
   {"id": "moonknight:past_and_present", "why": "Reads the BOOST of the top card of the owner's discard pile, which the declarative amounts cannot address."},
   {"id": "moonknight:insanity", "why": "Take A Knee's discard of the top card of the owner's deck: the real top card of the human's deck is moved by the bot."},
   {"id": "moonknight:part_i_like", "why": "Look at the top 3 cards of the opponent's deck, discard one and reorder the rest: the human's real deck is reordered blind by the bot, the bot's deck is restacked by the human."}

@@ -35,24 +35,26 @@ Playable by the bot and by the human, either side, against every other hero. Dat
 
 ## Table story (the identity is the state of the ID card, Ivan MK7)
 - The identity is the state of his **ID card**: one card with three states ("ID - Moon Knight" `d85f35` = state 1, "ID - Khonshu" `0923ca` = 2, "ID - Mr. Knight" `a8fbae` = 3; `identity_card` of `data/tts/moon-knight.json`). Changing identity is advancing the state 1 -> 2 -> 3 -> 1 (the top card goes under the others). The card is NOT split into a deck and has no zone of its own. The miniature has the same three states (`9b9a07`, `d8b363`, `ad857b`) and is kept in step as a cosmetic extra (it costs one `setState`).
-- **Bot's Moon Knight**: at the end of its turn (and with I'm Not Real) the bot turns its own ID card (`session_moonknight.turn_card`, found by the GUID that answers, which changes with the state) and its miniature (the generalised `form` translator), pings the miniature and says so. If the card is not on the table the chat says so and the miniature is still turned.
-- **Human's Moon Knight**: the chat says "Moon Knight pasa a ser Khonshu: gira tu carta ID y tu miniatura a esa identidad (pulsa 2 sobre cada una)" (the key is the state number). At the start of their next turn `session_moonknight.check_miniature` reads the state of the ID card (the source of truth) and, if it is not the engine's identity, turns it and says "Tu carta ID mostraba X pero eres Y: la he girado". The miniature is read the same way and corrected too; if the card is not on the table, the miniature alone is read.
+- Nothing is rotated or flipped: the bot only ever calls `setState` on the card and on the miniature.
+- **Bot's Moon Knight**: at the end of its turn (and with I'm Not Real) the bot changes the state of its own ID card (`session_moonknight.set_card_state`, found by the GUID that answers, which changes with the state) and of its miniature (the generalised `form` translator), pings the miniature and says so ("cambio el estado de su carta ID y de su miniatura"). If the card is not on the table the chat says so and the miniature is still changed.
+- **Human's Moon Knight (Ivan 2026-12-03, MK8)**: the change on the table is AUTOMATIC, like the bot's. At the end of their turn, and with I'm Not Real after they say Yes, the `identity` translator (`session_moonknight.set_identity_state`) changes the state of their ID card and of their miniature and the chat only informs: "Moon Knight pasa a ser Khonshu: he cambiado el estado de tu carta ID y de tu miniatura". What is not on the table is reported ("Tu carta ID no está en Khonshu: cámbiale el estado tú (pulsa 2 sobre ella)"); with neither on the table the human is asked to change both by hand. As a safety net, at the start of their next turn `session_moonknight.check_miniature` reads the state of the ID card (the source of truth) and, if it is not the engine's identity (the human changed it by hand), says "Tu carta ID estaba en X pero eres Y: he cambiado su estado" and changes it back. The miniature is read the same way; if the card is not on the table, the miniature alone is read.
 - **I'm Not Real**: asks Yes / No for the human; for the bot `ai_moonknight.change_pays` prices the change in hit points (what each identity is worth for the rest of this turn and for the rival's turn and the next one).
 - **That's The Part I Like** against the human's real deck: the bot reads the real top 3, chooses, puts the discarded card on top (blind reorder) and then lays the top card on the human's discard pile face up (`session_jill._reorder_human_deck`, `discarded` key of the `deck_order` intent). The order of the other two is the bot's secret.
 
 ## The AI
 The search plays the cycle through simulated end/begin of turn. `search.adapter._blows_on` adds the victim's defense bonus passive (Mr. Knight's +1 lowers the threat on him) and `guard.free_steps` adds the start-of-turn move to the reach (as Moon Knight only). Games with the search and the heuristic AI run to the end with 0 fallbacks (`tests/test_moon_knight_ai.py`, `tests/test_moon_knight_matrix.py`).
 
-## Settled (Ivan 2026-12-03, RULINGS-batch5 MK0-MK7)
+## Settled (Ivan 2026-12-03, RULINGS-batch5 MK0-MK8)
 - The cycle is as printed: change at the END of his turn, Moon Knight -> Khonshu -> Mr. Knight. He starts as Moon Knight.
 - Khonshu's immunity blocks effect damage only (map hazard damage lands); Good Enough For Us self-damage is effect damage, so Khonshu takes none.
 - I'm Not Real changes mid-turn and the end of the turn changes again: that turn skips a step of the cycle.
 - Khonshu's +2 applies to every card played as an attack, versatile cards included, not to BOOST. Mr. Knight's +1 applies to defense and versatile-as-defense values, not to BOOST.
 - "Started your turn in a different space" (Madness Will Keep You Alive) counts the free start-of-turn move.
 - MK7: the identity lives in the ID card's state stack (above).
+- MK8: the bot changes the human's card and miniature state for them (no key press); it is `setState` only, nothing is rotated or flipped.
 
 ## Pending live calibration
-1. The GUIDs of the ID card after Prepare / unpack: the three state GUIDs come from the save and from Ivan's live read (`d85f35` is the card on the table); if the card comes out of the hero deck under another GUID the read-back says nothing and falls back to the miniature, and the bot's chat says it could not turn the card.
+1. The GUIDs of the ID card after Prepare / unpack: the three state GUIDs come from the save and from Ivan's live read (`d85f35` is the card on the table); if the card comes out of the hero deck under another GUID the read-back says nothing and falls back to the miniature, and the bot's chat says it could not change the card's state.
 2. The bot's `setState` on a Card (instead of the miniature's Figurine) has not been run on a real table.
 3. At the end of the bot's turn the chat shows "Tu turno ..." before the bot's identity line (cosmetic).
 4. Not verified live: the human's key press on card and miniature, the read-back, and the blind discard + reorder of That's The Part I Like.

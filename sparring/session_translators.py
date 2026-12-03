@@ -578,7 +578,7 @@ def _put_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
         if i not in guids:
             session.say(t("tr.not_loose", title=title), ChatKind.WARNING)
             continue
-        op = session._w(lua.return_card_to_hand(guids[i], cfg.bot_seat), DOMAIN)
+        op = session._w(lua.reset_card_state_to_hand(guids[i], cfg.bot_seat), DOMAIN)
         checks.append(lambda op=op, i=i: None if result_of(op).get("returned") else _put_human(
             session, {**intent, "cards": [i]}, ctx))
     return checks
@@ -715,11 +715,11 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
     token = table.tokens.get(ABILITY_TOKEN)
     op_state = session._w(lua.set_state(current, state), DOMAIN)
     from . import session_moonknight          # imports this module: resolved at call time
-    op_card = session_moonknight.turn_card(session, bot, now) if forms.cycle else None       # Moon Knight's ID card is his identity (MK7)
+    op_card = session_moonknight.set_card_state(session, bot, now) if forms.cycle else None       # Moon Knight's ID card is his identity (MK7)
     op_token = session._w(lua.flip_token(token), DOMAIN) if token else None
     groups = ([[token]] if token else []) + [pieces]
     session._w(lua.ping_objects([session.cfg.bot_seat, session.cfg.human_seat], groups), "misc")
-    session.say(t("tr.form_both" if token else "tr.form_one", head=head), ChatKind.ABILITY)
+    session.say(t("tr.form_both" if token else "tr.form_state" if forms.cycle else "tr.form_one", head=head), ChatKind.ABILITY)
 
     def check() -> None:
         if not result_of(op_state).get("guid"):
@@ -732,12 +732,12 @@ def _form_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
 
 
 def _identity_mode(session, intent: dict) -> str | None:
-    return HUMAN if intent["player"] == session.human else None      # the bot's own change is the `form` the diff sees
+    return BOT if intent["player"] == session.human else None      # the bot changes the human's card and miniature state too (Ivan MK8); its own change is the `form` the diff sees
 
 
 def _identity_human(session, intent: dict, ctx: Ctx) -> list[Check]:
-    """The human's Moon Knight changed identity (the end of their turn, I'm Not Real): they turn their miniature (the key the miniature's
-    description names: its state number); the session reads it back at the start of their next turn (`session_moonknight`)."""
+    """The human's Moon Knight changed identity and the bot could not change anything on the table (neither the ID card nor the miniature
+    answers): they change the states (the key is the state number); the session reads them back at the start of their next turn (`session_moonknight`)."""
     g, human = session.game, session.human
     session.say(t("tr.identity_human", hero=session._name(g.hero(human)), form=intent["form"], key=intent["position"] + 1), ChatKind.ABILITY)
     return []
@@ -745,8 +745,24 @@ def _identity_human(session, intent: dict, ctx: Ctx) -> list[Check]:
 
 @register("identity", mode=_identity_mode, human=_identity_human)
 def _identity_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
-    """Never chosen for the bot's own change (the `form` the diff sees turns its miniature); kept so every op has both variants."""
-    return _identity_human(session, intent, ctx)
+    """The human's Moon Knight changed identity (the end of their turn, I'm Not Real): the bot changes the state of their ID card and miniature itself (Ivan
+    2026-12-03, MK8) and says so; what it cannot find it tells them to change, and with neither on the table it asks for both. The bot's own change
+    is the `form` the diff sees."""
+    from . import session_moonknight          # imports this module: resolved at call time
+    g, human, now = session.game, session.human, intent["form"]
+    ops, missing = session_moonknight.set_identity_state(session, human, now)
+    if not ops:
+        return _identity_human(session, intent, ctx)
+    session.say(t("tr.identity_done", hero=session._name(g.hero(human)), form=now), ChatKind.ABILITY)
+    key = intent["position"] + 1
+    for what in missing:
+        session.say(t("tr.identity_check_fail", what=t(f"tr.identity_{what}"), form=now, key=key), ChatKind.WARNING)
+
+    def check() -> None:
+        for what, op in ops:
+            if not result_of(op).get("guid"):
+                session.say(t("tr.identity_check_fail", what=t(f"tr.identity_{what}"), form=now, key=key), ChatKind.WARNING)
+    return [check]
 
 
 # ---------------------------------------------------------------- ongoing (a scheme enters play)

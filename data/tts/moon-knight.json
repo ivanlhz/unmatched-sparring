@@ -3,7 +3,7 @@
  "_notes": [
   "Read from the tournament savegame: infinite bag b840b3 > bag 21541f (the second infinite bag ca53bb 'Moon Knight Cards and Mini' is a loose copy with the miniature and three cards, not the one the bot uses).",
   "The identity is the STATE of the ID card ('ID - Moon Knight' d85f35 = state 1, 'ID - Khonshu' 0923ca = state 2, 'ID - Mr. Knight' a8fbae = state 3; Ivan read it live on 2026-12-03, MK7) and of the miniature: the Custom_Assetbundle 9b9a07 (Moon Knight, state 1) has States {2: d8b363 Khonshu, 3: ad857b Mr. Knight}; the piece lists the three GUIDs in state order (state index = position + 1), like Hellboy's two. `identity_card` lists the card's three GUIDs the same way. The miniature's description says: press 1 / 2 / 3 on it to switch to Moon Knight / Khonshu / Mr. Knight.",
-  "There is no ability token and no counter dial: the bot turns its own ID card and miniature (setState), the human is told which identity to turn theirs to and the session reads the ID card back (the miniature only if the card is not found), docs/heroes/moon-knight.md."
+  "There is no ability token and no counter dial: the bot changes the state (setState) of its own ID card and miniature and of the human's too (Ivan 2026-12-03, MK8), and the session reads the human's ID card back (the miniature only if the card is not found), docs/heroes/moon-knight.md."
  ],
  "bag": {
   "guid": "b840b3",
