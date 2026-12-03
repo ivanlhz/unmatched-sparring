@@ -7,7 +7,7 @@ from typing import Callable
 from .board import Board
 from .cards import Card, can_be_boost
 from .controller import Controller
-from . import enraged, heart, off_board, pack, tracks, tricks, vengeance
+from . import enraged, foot, heart, off_board, pack, tracks, tricks, vengeance
 from .effects import inventions, ongoing, table
 from .effects.state import EffectState, default_dsl_heroes
 from .heroes import DEFAULT_HAND_LIMIT, DEFAULT_START_HAND, HeroDef, load_hero
@@ -408,8 +408,9 @@ class Game:
 
     def reaches(self, attacker: Fighter, target: Fighter) -> bool:
         """`attacker` is in reach of `target`: from any space either covers (a large fighter hits and is hit through head or tail)."""
-        return any(self.board.can_reach_target(a, b, attacker.ranged, attacker.reach)
-                   for a in self.cells(attacker) for b in self.cells(target))
+        return (any(self.board.can_reach_target(a, b, attacker.ranged, attacker.reach)
+                    for a in self.cells(attacker) for b in self.cells(target))
+                or foot.exposed(self, attacker.owner, target))        # Shredder: a rival fighter next to one of his Foot soldiers is a target from anywhere
 
     def shares_zone(self, a: Fighter, b: Fighter) -> bool:
         """The two fighters stand in a common zone, counting both spaces of a large one."""
@@ -906,7 +907,10 @@ class Game:
             if placing and f.hero:
                 self.place_fighter(f, dest)       # ESCAPE ARTIST: boosting, the hero goes to any space instead of moving
             else:
-                self.move_fighter(f, dest, f.move + extra + self.maneuver_bonus(player))
+                origin, steps = f.pos, f.move + extra + self.maneuver_bonus(player)
+                self.move_fighter(f, dest, steps)
+                for edge in foot.maneuver_removed(self, f, origin, f.pos, steps, boost_card is not None):      # MASTER OF THE CLAN: a boosted Maneuver removes the Foot soldiers its hero crossed
+                    table.intent(self, op="foot_remove", edge=list(edge))
         self.fx.emit("after_maneuver", player)
 
     def play_scheme(self, player: int, fighter: Fighter, card: Card, target: Fighter | None = None,

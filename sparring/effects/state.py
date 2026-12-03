@@ -13,7 +13,7 @@ from .. import upgrades
 # Heroes whose cards and ability the interpreter resolves by default, whoever plays them (C5: Medusa; D1 the Hellboy
 # box for the bot, E2 for the human too, in table mode: effects/table.py). `Game` derives `fx.dsl_heroes` from the
 # heroes in play and persist omits the set when it is this default, so old saves load unchanged.
-INTERPRETED_HEROES = frozenset({"medusa", "hellboy", "abe-sapien", "baba-yaga", "liz-sherman", "leonardo", "donatello", "michelangelo", "raphael", "doctor-strange", "houdini", "bigfoot", "daredevil", "luke-cage", "bullseye", "golden-bat", "jill-trent", "she-hulk", "tomoe-gozen", "yennefer-triss", "triss-yennefer", "sinbad", "chupacabra", "eredin", "ciri", "rosie-the-riveter", "philippa", "raptors", "john-henry", "wyatt-earp", "george-washington", "achilles", "bloody-mary", "sun-wukong", "yennenga", "blackbeard", "pandora", "loki", "robin-hood", "sherlock-holmes", "little-red-riding-hood", "elektra", "the-ancient-leshen", "moon-knight", "t-rex"})
+INTERPRETED_HEROES = frozenset({"medusa", "hellboy", "abe-sapien", "baba-yaga", "liz-sherman", "leonardo", "donatello", "michelangelo", "raphael", "doctor-strange", "houdini", "bigfoot", "daredevil", "luke-cage", "bullseye", "golden-bat", "jill-trent", "she-hulk", "tomoe-gozen", "yennefer-triss", "triss-yennefer", "sinbad", "chupacabra", "eredin", "ciri", "rosie-the-riveter", "philippa", "raptors", "john-henry", "wyatt-earp", "george-washington", "achilles", "bloody-mary", "sun-wukong", "yennenga", "blackbeard", "pandora", "loki", "robin-hood", "sherlock-holmes", "little-red-riding-hood", "elektra", "the-ancient-leshen", "moon-knight", "t-rex", "shredder"})
 
 
 def interpreted(slugs: Iterable[str]) -> set[str]:
@@ -27,7 +27,7 @@ def default_dsl_heroes(game) -> set[str]:
 
 class EffectState:
     __slots__ = ("statuses", "ongoing", "counters", "modifiers", "dsl_heroes", "turn_start_pos", "attacked", "taken",
-                 "maneuvers", "acting", "parked", "choosers", "said", "intents", "deck_discarded", "whole_hand", "random_notice", "played", "lost", "won", "tracks", "paths",
+                 "maneuvers", "acting", "parked", "choosers", "said", "intents", "deck_discarded", "whole_hand", "random_notice", "played", "lost", "won", "tracks", "paths", "foot",
                  "attack_credit", "pile_unsure", "_game_ref")
 
     def __init__(self) -> None:
@@ -44,6 +44,7 @@ class EffectState:
         self.lost = [0, 0]                               # combats each player lost this turn (Raphael's ANGER ISSUES, Payback time!)
         self.won = [0, 0]                                # combats each player won this turn (Bullseye: "if you already won a combat this turn")
         self.tracks: list[list[int]] = [[], []]          # spaces of each player's track tokens (John Henry's STEEL-DRIVING MAN; sparring/tracks.py)
+        self.foot: list[list[tuple[int, int]]] = [[], []]  # paths (edges, (low, high)) of each player's Foot soldiers (Shredder's MASTER OF THE CLAN; sparring/foot.py)
         self.paths: list[tuple[int, int]] = []           # the paths (edges, (low, high)) John Henry crossed this turn: his "different paths"
         self.attack_credit = 0                           # extra actions of the current turn that only an attack may spend (John Henry's Hear That Cold Steel Ring)
         self.pile_unsure: list[list[int]] = [[], []]     # Little Red's player: CardIDs that landed on their pile together (the table does not say which is on top); the next line that reads the basket asks
@@ -256,7 +257,7 @@ class EffectState:
     def is_empty(self) -> bool:
         return not (self.statuses or any(self.ongoing) or any(self.counters) or self.modifiers or self.dsl_heroes
                     or self.turn_start_pos or self.attacked or self.taken or self.maneuvers or any(self.played) or any(self.lost) or any(self.won)
-                    or any(self.tracks) or self.paths or self.attack_credit or any(self.pile_unsure))
+                    or any(self.tracks) or any(self.foot) or self.paths or self.attack_credit or any(self.pile_unsure))
 
     def copy(self) -> "EffectState":
         """The state a clone (search, simulation) starts from. `choosers` and `parked` stay with the live game: a
@@ -277,6 +278,7 @@ class EffectState:
         c.lost = list(self.lost)
         c.won = list(self.won)
         c.tracks = [list(side) for side in self.tracks]
+        c.foot = [list(side) for side in self.foot]
         c.paths = list(self.paths)
         c.attack_credit = self.attack_credit
         c.pile_unsure = [list(side) for side in self.pile_unsure]
@@ -312,6 +314,8 @@ class EffectState:
             out["won"] = list(self.won)
         if any(self.tracks):
             out["tracks"] = [list(side) for side in self.tracks]
+        if any(self.foot):
+            out["foot"] = [[list(e) for e in side] for side in self.foot]
         if self.paths:
             out["paths"] = [list(e) for e in self.paths]
         if self.attack_credit:
@@ -339,6 +343,7 @@ class EffectState:
         fx.lost = [int(n) for n in raw.get("lost", [0, 0])]
         fx.won = [int(n) for n in raw.get("won", [0, 0])]
         fx.tracks = [[int(n) for n in side] for side in raw.get("tracks", [[], []])]
+        fx.foot = [[(int(e[0]), int(e[1])) for e in side] for side in raw.get("foot", [[], []])]
         fx.paths = [(int(e[0]), int(e[1])) for e in raw.get("paths", []) if isinstance(e, (list, tuple)) and len(e) == 2]   # an old save's track spaces are dropped
         fx.attack_credit = int(raw.get("attack_credit", 0))
         fx.pile_unsure = [[int(n) for n in side] for side in raw.get("pile_unsure", [[], []])]
