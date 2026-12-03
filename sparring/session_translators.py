@@ -578,7 +578,7 @@ def _put_bot(session, intent: dict, ctx: Ctx) -> list[Check]:
         if i not in guids:
             session.say(t("tr.not_loose", title=title), ChatKind.WARNING)
             continue
-        op = session._w(lua.reset_card_state_to_hand(guids[i], cfg.bot_seat), DOMAIN)
+        op = session._w(lua.return_card_to_hand(guids[i], cfg.bot_seat), DOMAIN)
         checks.append(lambda op=op, i=i: None if result_of(op).get("returned") else _put_human(
             session, {**intent, "cards": [i]}, ctx))
     return checks

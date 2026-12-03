@@ -15,7 +15,19 @@ from sparring.heroes import available_heroes
 from sparring.tts.ui import Event
 from test_d3_table_effects import build, set_hand
 from test_donatello_session import SPOTS, AsideTable
-from test_tmnt_matrix import HERO_HP, MAX_STEPS, AttackDriver, human_step
+from test_e2_human_cards import press
+from test_tmnt_matrix import HERO_HP, MAX_STEPS, AttackDriver
+from test_tmnt_matrix import human_step as plain_step
+
+
+def human_step(session, table, game) -> list[str]:
+    """One click of the scripted human. A human Nikola Tesla pushes the bot's fighters at the start of the turn (ELECTRICAL OVERFLOW): the scripted human
+    moves no miniature, so it presses "No mover" for each (as tests/test_shredder_matrix.py does)."""
+    run = session.effect_run
+    if run is not None and run.awaiting is not None and run.awaiting.kind == "space" and session._paused() is not None:
+        return press(session, table, "No mover")
+    return plain_step(session, table, game)
+
 
 OTHERS = [h for h in available_heroes() if h != "the-ancient-leshen"]
 PAIRS = [("the-ancient-leshen", h) for h in OTHERS] + [(b, "the-ancient-leshen") for b in OTHERS]
