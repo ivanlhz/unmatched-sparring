@@ -1539,5 +1539,18 @@
  "lr.basket_choose": "There are several new cards in your discard and none alone on the Basket: put the one you want on top on the Basket. Until then I ask you which it is.",
  "lr.basket_several": "If you discard several at once: put the one you want on top on the Basket and the rest on your pile.",
  "hp.away": "{name} is away from the board, not defeated: her health and her Hand come back together at her Resurrect, so I do not change them by one.",
- "elektra.spread": "Elektra's Resurrect puts each fighter in a zone of its own, and these share one: {names}. Move one of each pair if you want to follow the rule."
+ "elektra.spread": "Elektra's Resurrect puts each fighter in a zone of its own, and these share one: {names}. Move one of each pair if you want to follow the rule.",
+ "fx.ability.foot_deploy": "MASTER OF THE CLAN: deploy a Foot soldier: take a token from your stack, lay it on a path next to one of your fighters (the line between two spaces) and press [[panel.end_action]].",
+ "foot.seen": "{name}'s Foot soldier on the path between {a} and {b} ({n} left in the supply).",
+ "foot.too_many": "There are {n} Foot soldiers on the board and Shredder has only {supply}: some are left over from another game. I use {supply} and delete nothing; take the extra ones off.",
+ "foot.leftover": "{n} Foot soldiers were already on the board at the start of the game: they look left over from another game. I count them as Shredder's; take off any that are not.",
+ "foot.taken_off": "The Foot soldier on the path between {a} and {b} is gone from the table: I take it as removed by your boosted Maneuver.",
+ "foot.stray": "There is a Foot soldier on the path between {a} and {b} that {name} did not deploy: I ignore it; take it off if it is not his.",
+ "foot.hint": "{name}'s MASTER OF THE CLAN: if you BOOST your Maneuver you may remove any Foot soldier your hero moves through. Take the token off the table by hand and I will read it.",
+ "tr.foot_laid": "{hero} deploys a Foot soldier on the path between {a} and {b} ({n} left in the supply).",
+ "tr.foot_fail": "I could not take a Foot soldier out of {hero}'s stack: lay one on the path between {a} and {b} yourself.",
+ "tr.foot_removed": "{name}'s boosted Maneuver crossed the Foot soldier on the path between {a} and {b}: it is removed.",
+ "tr.foot_remove_fail": "I could not remove the Foot soldier on the path between {a} and {b}: take it off the table.",
+ "tbl.foot.adjacent": "Deploy {n} Foot soldier(s) on a path next to one of your fighters: take them from your stack and lay them on the board.",
+ "tbl.foot.anywhere": "Deploy {n} Foot soldier(s) on any path: take them from your stack and lay them on the board."
 }

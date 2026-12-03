@@ -1539,5 +1539,18 @@
  "lr.basket_choose": "Hay varias cartas nuevas en tu descarte y ninguna sola sobre la Cesta: pon encima de la Cesta la que quieras arriba. Hasta entonces te pregunto cual es.",
  "lr.basket_several": "Si descartas varias a la vez: encima de la Cesta la que quieras que sea la de arriba, y las demas en tu pila.",
  "hp.away": "{name} esta fuera del tablero, no derrotada: su vida y su Mano vuelven juntas al resucitar, asi que no la cambio de uno en uno.",
- "elektra.spread": "La resurreccion de Elektra pone cada luchador en una zona distinta, y estos comparten zona: {names}. Mueve uno de cada pareja si quieres cumplir la regla."
+ "elektra.spread": "La resurreccion de Elektra pone cada luchador en una zona distinta, y estos comparten zona: {names}. Mueve uno de cada pareja si quieres cumplir la regla.",
+ "fx.ability.foot_deploy": "MASTER OF THE CLAN: despliega un soldado del Clan del Pie: coge una ficha de tu pila, ponla en un camino junto a uno de tus luchadores (la linea entre dos casillas) y pulsa [[panel.end_action]].",
+ "foot.seen": "Soldado del Clan del Pie de {name} en el camino entre {a} y {b} (quedan {n} por desplegar).",
+ "foot.too_many": "Hay {n} soldados del Clan del Pie en el tablero y Shredder solo tiene {supply}: sobran de otra partida. Uso {supply} y no borro nada; quita los que sobran.",
+ "foot.leftover": "Habia ya {n} soldados del Clan del Pie en el tablero al empezar: parecen sobras de otra partida. Los cuento como de Shredder; quita los que no sean.",
+ "foot.taken_off": "El soldado del Clan del Pie del camino entre {a} y {b} ya no esta en la mesa: lo doy por retirado con tu Maniobra potenciada.",
+ "foot.stray": "Hay un soldado del Clan del Pie en el camino entre {a} y {b} que {name} no desplego: lo ignoro; quitalo si no es suyo.",
+ "foot.hint": "MASTER OF THE CLAN de {name}: si potencias tu Maniobra puedes retirar cada soldado del Clan del Pie que tu heroe atraviese. Quita la ficha de la mesa a mano y la leo.",
+ "tr.foot_laid": "{hero} despliega un soldado del Clan del Pie en el camino entre {a} y {b} (quedan {n} por desplegar).",
+ "tr.foot_fail": "No he podido sacar un soldado del Clan del Pie de la pila de {hero}: pon uno tu en el camino entre {a} y {b}.",
+ "tr.foot_removed": "La Maniobra potenciada de {name} atraveso el soldado del Clan del Pie del camino entre {a} y {b}: se retira.",
+ "tr.foot_remove_fail": "No he podido retirar el soldado del Clan del Pie del camino entre {a} y {b}: quitalo tu de la mesa.",
+ "tbl.foot.adjacent": "Despliega {n} soldado(s) del Clan del Pie en un camino junto a uno de tus luchadores: cogelos de tu pila y ponlos en el tablero.",
+ "tbl.foot.anywhere": "Despliega {n} soldado(s) del Clan del Pie en cualquier camino: cogelos de tu pila y ponlos en el tablero."
 }

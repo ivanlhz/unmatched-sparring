@@ -1,6 +1,4 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
-data/i18n/en.json  shredder  Foot soldier tags  10:43Z
-data/i18n/es.json  shredder  Foot soldier tags  10:43Z
 README.md  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
 features.json  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
 docs/live-checklist.md  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
