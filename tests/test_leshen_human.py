@@ -108,7 +108,7 @@ def test_he_comes_back_at_the_start_of_the_humans_next_turn_where_the_human_puts
     orig = session.say
     session.say = lambda text, *a, **k: (allsaid.append(text), orig(text, *a, **k))[1]
     msgs = bot_turn(session, table, [])
-    assert said(allsaid, "REAPPEAR: leshen vuelve al tablero") and said(allsaid, "robas 1") and said(allsaid, "pon a Ancient Leshen en el tablero (cualquier casilla) con 13 PV"), allsaid
+    assert said(allsaid, "Vanish into Murder: el Leshen vuelve") and said(allsaid, "robas 1") and said(allsaid, "pon a Ancient Leshen en el tablero (cualquier casilla) con 13 PV"), allsaid
     assert game.placing == {"leshen"} and me.alive and me.hp == 13
     spot = next(s for s in sorted(game.board.spaces, reverse=True) if all(f.pos != s for f in game.fighters.values() if f.alive))
     table.positions[cfg.nicknames["leshen"]] = spot

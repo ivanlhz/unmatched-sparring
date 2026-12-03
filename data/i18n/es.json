@@ -1486,6 +1486,8 @@
  "trigger.title.doubloon_action": "El doblon de Blackbeard por una accion",
  "trigger.title.doubloon_damage": "Blackbeard paga un doblon por el golpe",
  "trigger.title.move_after_attack": "Despues de atacar: tu luchador atacante puede moverse",
+ "trigger.title.reappear": "Vanish into Murder: el Leshen vuelve",
+ "trigger.title.pack_heals": "Strength of the Pack: el Leshen recupera 1 de vida",
  "choice.prompt.steal": "Descartas 1 carta para que Robin Hood no robe otra?",
  "choice.steal.discard": "Descarto 1 carta",
  "choice.prompt.reposition_zone": "{title}: no hay ningun Sea Dog derrotado. Mueves uno de tus Sea Dogs a la zona de Blackbeard?",
