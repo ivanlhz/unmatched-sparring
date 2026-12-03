@@ -62,7 +62,9 @@ def boost_reach(game: Game, player: int) -> int:
 
 def free_steps(game: Game, f: Fighter) -> int:
     """Free movement before maneuvering (today, ANUNG UN RAMA's; what is specific to the hero stays here)."""
-    return (ANUNG_FREE_STEPS if f.hero and game.form(f.owner) == ANUNG else 0) + game.maneuver_bonus(f.owner)
+    return ((ANUNG_FREE_STEPS if f.hero and game.form(f.owner) == ANUNG else 0)
+            + (game.hero_def(f.owner).start_steps(game.form(f.owner)) if f.hero else 0)      # Moon Knight's 2 as Moon Knight
+            + game.maneuver_bonus(f.owner))
 
 
 _guard_cache: dict[tuple, int] = {}
@@ -127,7 +129,8 @@ def guard_dest(game: Game, hero_pos: int, options, fid: str, own: dict[str, int]
     others = frozenset(v for k, v in own.items() if k != fid)
     cands = frozenset(options) | {own[fid]}
     bonus, anung = game.maneuver_bonus(1 - me), game.form(1 - me) == ANUNG      # what `free_steps` adds, once per call
-    foes = tuple((e.pos, e.ranged, e.reach, e.move + bonus + (ANUNG_FREE_STEPS if anung and e.hero else 0))
+    foes = tuple((e.pos, e.ranged, e.reach, e.move + bonus + (ANUNG_FREE_STEPS if anung and e.hero else 0)
+                  + (game.hero_def(e.owner).start_steps(game.form(e.owner)) if e.hero else 0))
                  for e in game.foes(me))
     boost = boost_reach(game, 1 - me)
     key = (board.key, hero_pos, own[fid], others, cands, mates, foes, boost)

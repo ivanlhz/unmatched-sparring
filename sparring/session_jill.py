@@ -76,18 +76,23 @@ def _reorder_human_deck(session, intent: dict, ctx) -> list:
     reordered. If the table refuses or its top is no longer what was read, nothing moved: the bot forgets the order it was going to
     know."""
     from .session import SessionError
-    cfg, seen, bottom = session.cfg, intent["seen"], [] if intent["bottom"] is None else [intent["bottom"]]
+    cfg, seen, top, bottom = session.cfg, intent["seen"], intent["top"], [] if intent["bottom"] is None else [intent["bottom"]]
+    gone = intent.get("discarded")          # That's The Part I Like: the card the bot discards is put on top and then laid on their pile
     try:
-        op = session._w(lua.deck_reorder(cfg.human_deck_guid, seen, intent["top"], bottom, cfg.human_card_ids,
+        op = session._w(lua.deck_reorder(cfg.human_deck_guid, seen, top, bottom, cfg.human_card_ids,
                                          identity=session._identity("human"), **session._deck_kw("human")), DOMAIN)
+        laid = None if gone is None else session._w(
+            lua.deck_top_to_discard(cfg.human_deck_guid, 1, cfg.human_discard_zone, cfg.human_card_ids,
+                                    identity=session._identity("human"), **session._deck_kw("human")), DOMAIN)
     except ERRORS + (SessionError, ValueError, TypeError):
         session.game.players[session.bot].known.clear_top()
         return _cannot_reorder(session, intent, ctx)
 
     def check() -> None:
         res = result_of(op)
-        if (res.get("reordered") is True and res.get("order") == intent["top"] and res.get("quantity") == res.get("was")
-                and (not bottom or res.get("last") == bottom[-1])):
+        if (res.get("reordered") is True and res.get("order") == top and res.get("quantity") == res.get("was")
+                and (not bottom or res.get("last") == bottom[-1])
+                and (laid is None or result_of(laid).get("moved") == [gone])):
             session.say(tn("order.blind_bottom" if bottom else "order.blind", len(seen), cause=ctx.cause), ChatKind.SCHEME)
             return
         session.game.players[session.bot].known.clear_top()

@@ -159,6 +159,11 @@ class HeroDef:
         return [(int(p["n"]), p.get("form") or p.get("id") or "pasiva") for p in self.passives
                 if p.get("effect") == "defense_bonus" and p.get("form", form) == form]
 
+    def start_steps(self, form: str | None) -> int:
+        """Spaces the hero may move for free at the start of his turn in that form (Moon Knight as Moon Knight: 2): a `start_move` passive.
+        The interpreter runs the move itself (the ability's trigger); this is what the AI reads to know how far he reaches."""
+        return sum(int(p["n"]) for p in self.passives if p.get("effect") == "start_move" and p.get("form", form) == form)
+
     def effect_immune(self, form: str | None) -> bool:
         """The hero takes no damage from effects in that form (Moon Knight as Khonshu): a passive `effect_damage_immunity`."""
         return any(p.get("effect") == "effect_damage_immunity" and p.get("form", form) == form for p in self.passives)

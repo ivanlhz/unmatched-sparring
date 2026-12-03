@@ -31,7 +31,7 @@ import random
 from functools import lru_cache
 from itertools import combinations
 
-from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
+from . import ai_achilles, ai_blackbeard, ai_elektra, ai_little_red, ai_mary, ai_moonknight, ai_pandora, ai_pandora_cards, ai_robin, ai_sherlock, ai_washington, ai_wukong, ai_wyatt, ai_yennenga, enraged, tricks
 from .ai_medusa import (ACTION_VALUE, DECK_SCARCITY, HARPY_VALUE, KILL_SIDEKICK, LETHAL, SURVIVAL_P, W_HERO, W_MEDUSA_HP,
                         W_SIDEKICK, MedusaAI, Model, can_use, defence_keeper, discard_cut, effect_reliance, hand_room, hera_keep, keep_value, kept_hand_value, kill_value, play_signature)
 from .controller import Controller
@@ -770,6 +770,8 @@ class EffectAI:
         if req.extra.get("discards") and req.extra.get("else_fighter") in game.fighters:
             return [self._discard_or_take(game, req)]
         found = self._locate(game, req)
+        if found is not None and ai_moonknight.is_change(found[0]):     # I'm Not Real: the identity cycle is priced in ai_moonknight, not by the world after the plugin
+            return [ai_moonknight.change_pays(game, req.player)]
         if nested or found is None:
             return None
         op, card, owner, label = found

@@ -1,9 +1,3 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
-sparring/session_jill.py  moon-knight  identity cycle engine and table  2026-12-03 10:19Z
-sparring/session.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
-sparring/search/adapter.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
-sparring/guard.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
-sparring/ai_effects.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
-sparring/heroes.py  moon-knight  identity AI pricing and human read-back  2026-12-03 10:28Z
 data/i18n/en.json  shredder  Foot soldier tags  10:43Z
 data/i18n/es.json  shredder  Foot soldier tags  10:43Z

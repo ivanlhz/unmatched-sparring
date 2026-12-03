@@ -49,7 +49,7 @@ def test_overlay_sheet_matches_the_real_cards_and_the_save_numbering():
     assert sum(n for n, *_ in REAL_CARDS.values()) == 30 and overlay["sidekicks"] == []
 
 
-def test_generated_herodef_has_one_fighter_the_cycle_and_the_three_passives():
+def test_generated_herodef_has_one_fighter_the_cycle_and_the_four_passives():
     h = load_hero("moon-knight")
     assert (h.name, h.fid, h.hp, h.move, h.ranged, h.sidekicks) == ("Moon Knight", "moonknight", 16, 3, False, ())
     assert h.forms.cycle == ("Moon Knight", "Khonshu", "Mr. Knight") and h.forms.counter == "identity"
@@ -58,6 +58,7 @@ def test_generated_herodef_has_one_fighter_the_cycle_and_the_three_passives():
     assert h.attack_bonus("Khonshu", False) == 0
     assert h.defense_bonuses("Mr. Knight") == [(1, "Mr. Knight")] and not h.defense_bonuses("Khonshu") and not h.defense_bonuses("Moon Knight")
     assert h.effect_immune("Khonshu") and not h.effect_immune("Moon Knight") and not h.effect_immune("Mr. Knight")
+    assert h.start_steps("Moon Knight") == 2 and not h.start_steps("Khonshu") and not h.start_steps("Mr. Knight")
     assert not h.counters
     deck = h.deck()
     assert [c.card_id for c in deck] == list(range(55000, 55030)) and [c.title for c in deck] == SHEET_ORDER

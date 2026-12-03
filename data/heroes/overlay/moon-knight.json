@@ -18,6 +18,13 @@
  "triggers": [],
  "passives": [
   {
+   "id": "moon_knight_move",
+   "form": "Moon Knight",
+   "effect": "start_move",
+   "n": 2,
+   "fighter": "hero"
+  },
+  {
    "id": "khonshu_attack",
    "form": "Khonshu",
    "effect": "attack_bonus",

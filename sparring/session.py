@@ -54,6 +54,7 @@ from . import session_jill as jill_decks      # noqa: F401  (registers the trans
 from . import session_pile as pile
 from . import session_reveal as reveal
 from . import session_counters
+from . import session_moonknight
 from . import session_sinbad
 from . import session_tracks, tracks
 from . import session_archers, session_blackbeard, session_box, session_little_red, session_pandora, session_rosie
@@ -4423,6 +4424,7 @@ class Session:
         self._warned.discard((g.hero(self.human).fid, "draw"))
         form = g.form(self.human)
         self.say(t("turn.yours") if g.hero_def(self.human).forms is None else t("turn.yours_form", form=form), ChatKind.YOUR_TURN)
+        session_moonknight.check_miniature(self)      # the identity the miniature shows is the one the engine says (Moon Knight's)
         self.ability_wait = human_effects.start_of_turn_ability(self)
         if self.ability_wait is not None:
             self.say(t("turn.ability_wait", wait=self.ability_wait), ChatKind.YOUR_TURN)

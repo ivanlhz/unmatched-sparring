@@ -1536,7 +1536,8 @@ class EngineState:
         g, w = self.game, self.weights
         attacker = 1 - victim
         hand = g.players[victim].hand
-        defenses = sorted((c.value for c in hand if c.can_defend and c.usable_by(hero.name)), reverse=True)
+        shield_bonus = sum(n for n, _ in g.players[victim].hero.defense_bonuses(g.form(victim))) if hero.hero else 0     # Moon Knight as Mr. Knight: +1 to each defense
+        defenses = sorted((c.value + shield_bonus for c in hand if c.can_defend and c.usable_by(hero.name)), reverse=True)
         actions = g.actions_left if g.turn == attacker else 2
         strikes, walk_strikes = actions, actions - 1    # blows from where the rival stands, and after a Maneuver to get in range
         answers = [defenses[0] if defenses else 0] * strikes       # the defense each of those blows meets
