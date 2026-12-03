@@ -1,0 +1,5 @@
+# Shared-file locks: <path>  <agent>  <task>  <UTC time>
+sparring/state.py  trex  large fighter engine step A  10:09Z
+sparring/board.py  trex  large fighter engine step A  10:09Z
+sparring/heroes.py  trex  large fighter engine step A  10:09Z
+tools/import_hero.py  trex  large fighter engine step A  10:09Z
