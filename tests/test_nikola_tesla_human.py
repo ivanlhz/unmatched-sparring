@@ -33,6 +33,13 @@ class TeslaTable(JillTable):
         self.writes: list[tuple[str, float]] = []
         self.missing: set[str] = set()
 
+    def do_deck_top_to_discard(self, s):
+        """The top cards of the human's deck (`human_deck`, the first is the top) face up onto their discard pile."""
+        n = int(re.search(r"for _ = 1, (\d+) do", s).group(1))
+        moved = [self.human_deck.pop(0) for _ in range(min(n, len(self.human_deck)))]
+        self.human_discard += moved
+        return {"moved": moved, "count": len(moved), "deck": True, "zone": True}
+
     def do_set_token_face(self, s):
         guid = re.search(r'getObjectFromGUID\("(\w+)"\)', s).group(1)
         if guid in self.missing:
@@ -208,6 +215,43 @@ def test_the_end_of_the_bots_turn_charges_a_coil_and_the_token_follows(tmp_path)
         click(session, table, Event.MANEUVER)
         click(session, table, Event.END_ACTION)                      # the human's turn ends, the bot plays and ends its own
         assert coils(game, 0) == 1 and charged(table) == 1
+    finally:
+        client.close()
+        fake.close()
+
+
+# ---------------------------------------------------------------- the cards that reach the human's hand and deck
+
+def test_the_bots_repulsion_blast_at_two_coils_leaves_the_random_discard_to_the_human_by_hand(tmp_path, monkeypatch):
+    from sparring import ai_tesla
+    session, table, game, fake, cfg, client = bots_attack(tmp_path, "Repulsion Blast")
+    try:
+        monkeypatch.setattr(ai_tesla, "pick_discharge", lambda g, req: 2 if len(req.options) == 3 else 0)
+        game.fx.set_counter(0, "coils", 1)                       # one at the start of the turn: the end of the human's turn adds none, so charge to 2 after it
+        game.fx.set_counter(0, "coils", 2)
+        msgs = run_bot_attack(session, table, game, "Repulsion Blast")
+        paused = session._paused()
+        asked = paused[2].awaiting if paused else None
+        assert coils(game, 0) == 0
+        assert asked is None and said(msgs, "descartar"), (msgs[-4:], asked)           # the human lays the random card by hand, as the chat says
+    finally:
+        client.close()
+        fake.close()
+
+
+def test_the_bots_x_ray_reads_the_humans_top_card_and_moves_the_real_one_for_two_coils(tmp_path, monkeypatch):
+    from sparring import ai_tesla
+    session, table, game, fake, cfg, client = bots_attack(tmp_path, "X-Ray Radiation")
+    try:
+        monkeypatch.setattr(ai_tesla, "pick_discharge", lambda g, req: 2 if len(req.options) == 3 else 0)
+        game.fx.set_counter(0, "coils", 2)
+        table.human_deck = [c.card_id for c in game.players[1].deck]
+        top = table.human_deck[0]
+        run_bot_attack(session, table, game, "X-Ray Radiation")
+        asked = session._paused()[2].awaiting
+        assert asked.kind == "amount" and asked.extra["top_discard"] and asked.extra["rival_deck"]            # the one button of the human's deck
+        click(session, table, Event.CHOICE, {"i": 1})
+        assert coils(game, 0) == 0 and top in table.human_discard and top not in table.human_deck
     finally:
         client.close()
         fake.close()

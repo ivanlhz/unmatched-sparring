@@ -112,13 +112,24 @@ def test_kinetic_induction_is_worth_more_with_empty_coils(bprd):
 
 # ---------------------------------------------------------------- whole games
 
-def test_the_bot_discharges_in_a_whole_game_and_finishes_it():
-    out = sim.play(2, bot_hero="nikola-tesla", human_hero="hellboy")
-    assert out.winner != "draw"
+def test_the_heuristic_ai_plays_tesla_and_wins_most_games_against_the_chaser():
+    wins = sum(sim.play(seed, bot_hero="nikola-tesla", human_hero="hellboy", rival="chaser", max_turns=40).winner == "Nikola Tesla" for seed in range(6))
+    assert wins >= 3
 
 
-@pytest.mark.parametrize("foe", ["hellboy", "medusa", "sinbad"])
-def test_the_search_ai_plays_tesla_to_the_end_without_falling_back(foe):
-    ai = sim.make_bot("ismcts", iterations=4, seed=1)
-    out = sim.play(1, bot_hero="nikola-tesla", human_hero=foe, medusa=ai, max_turns=25)
-    assert out.turns >= 1 and ai.fallbacks == 0
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_ismcts_plays_tesla_in_a_game_and_pays_coils(seed, monkeypatch):
+    paid = []
+    live = ai_tesla.pick_discharge
+    monkeypatch.setattr(ai_tesla, "pick_discharge", lambda game, req: paid.append(live(game, req)) or paid[-1])
+    ai = make_bot_ai({"ai": "ismcts", "ai_iterations": 40, "ai_seed": seed})
+    out = sim.play(seed, bot_hero="nikola-tesla", human_hero="hellboy", medusa=ai, rival="chaser", max_turns=40)
+    assert out.turns >= 3 and ai.fallbacks == 0
+    assert any(k for k in paid), "the search never paid a coil in a whole game"
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_the_search_plays_against_a_human_tesla(seed):
+    ai = make_bot_ai({"ai": "ismcts", "ai_iterations": 30, "ai_seed": seed})
+    out = sim.play(seed, bot_hero="hellboy", human_hero="nikola-tesla", medusa=ai, rival="chaser", max_turns=40)
+    assert out.turns >= 3 and ai.fallbacks == 0
