@@ -1,19 +1,8 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
 data/i18n/en.json  shredder  Foot soldier tags  10:43Z
 data/i18n/es.json  shredder  Foot soldier tags  10:43Z
-sparring/effects/ops_core.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-sparring/effects/state.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-sparring/effects/table.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-sparring/effects/choose.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-sparring/ai_medusa.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-sparring/session_choices.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-data/i18n/en.json  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-data/i18n/es.json  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-tests/test_heroes.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-tests/test_card_identity.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-tests/test_d1_bot_cards.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-tests/test_effects_schema.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
-tests/test_piece_identity.py  tesla  nikola-tesla registration (engine hooks, i18n, hero lists)  2026-12-03 10:40Z
 README.md  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
 features.json  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
 docs/live-checklist.md  moon-knight  registration (README, features, live checklist)  2026-12-03 10:43Z
+sparring/session.py  tesla  nikola-tesla session coil tokens and discharge pick hook  2026-12-03 10:44Z
+sparring/ai_effects.py  tesla  nikola-tesla session coil tokens and discharge pick hook  2026-12-03 10:44Z
