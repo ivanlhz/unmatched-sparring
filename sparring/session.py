@@ -6056,8 +6056,20 @@ class Session:
         tail = info.get("tail")
         board = self.game.board
         if tail is None or not board.adjacent(info["space"], tail):
-            return {**info, "tail": f.tail if info["space"] == f.pos else None}
+            return {**info, "tail": f.tail if info["space"] == f.pos else self._moved_tail(f, info["space"])}
         return info
+
+    def _moved_tail(self, f: Fighter, head: int) -> int | None:
+        """The tail a large fighter ends with when its head went to `head` and the table does not say (or says nonsense): the one a legal walk of
+        as few steps as possible would give (`Game.large_end`), else a free space next to the head."""
+        g = self.game
+        for steps in range(1, 4):
+            try:
+                return g.large_end(f, head, steps)[0][1]
+            except RuleError:
+                continue
+        taken = {c for o in g.fighters.values() if o.alive and o is not f for c in g.cells(o)} | {head}
+        return g.board.nearest_free(head, taken, zone_of=head, adjacent_to=head)
 
     def sync_positions(self) -> None:
         self.illegal_hand_moves, self._illegal_fresh = {}, set()

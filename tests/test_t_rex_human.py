@@ -160,3 +160,25 @@ def test_a_large_fighter_put_on_a_starting_space_takes_a_free_neighbour_as_its_t
     old = foe.tail
     session._seat_tail(foe)
     assert foe.tail == old                                               # one-space fighters never get one
+
+
+@as_human()
+def test_a_head_that_moved_with_no_readable_tail_gets_a_tail_next_to_it(rig):
+    session, table, game, cfg = rig
+    rex = game.hero(1)
+    head, tail = two_spaces(game, rex)
+    put(game, table, cfg, rex, head, tail)
+    session.sync_positions()
+    name = cfg.nicknames[rex.fid]
+    new_head = sorted(end[0] for end, origin in game.large_moves(rex, 1).items() if origin == rex.pos)[0]
+    table.positions[name] = new_head
+    table.tails.pop(name)                                    # the table shows no tail at all
+    session.sync_positions()
+    assert rex.pos == new_head and rex.tail is not None and game.board.adjacent(rex.pos, rex.tail)
+    far = next(s for s in sorted(game.board.spaces) if game.board.span(s, rex.pos) >= 2 and s != game.hero(0).pos
+               and game.board.span(s, rex.tail) >= 1)
+    table.tails[name] = far                                  # a tail nowhere near the new head
+    new2 = sorted(end[0] for end, origin in game.large_moves(rex, 1).items() if origin == rex.pos)[0]
+    table.positions[name] = new2
+    session.sync_positions()
+    assert rex.pos == new2 and game.board.adjacent(rex.pos, rex.tail)
