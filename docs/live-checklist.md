@@ -849,11 +849,12 @@ Nothing of Moon Knight has been seen on a real table. His identity is the state 
 
 Nothing of the Leshen has been seen on a real table. His deck is sheet 176 (CardIDs 17600-17629, character card 342), his miniature `0ce772`, a health dial (3014f8, max 13) and two Wolf tokens (0121c2, 950fed, no dial). The Witcher heroes and Medusa and Sun Wukong share the sheet: only the deck image tells them apart.
 - [ ] **Detection (auto)**: with his deck at one spot and any other hero's at the other, the start-up line names The Ancient Leshen (and not another sheet-176 hero).
-- [ ] **Set-up**: his miniature and both Wolves are on the board from the start (the open question in docs/heroes/the-ancient-leshen.md), the dial at 13.
-- [ ] **HEART OF THE FOREST (B and H)**: his second attack in one turn is +3 (the chat line says so); a Wolf's attack does not arm it. The Wolves move 3.
-- [ ] **Summon a Wolf (H)**: the chat says which Wolf comes back and where; put it there with 1 life, walk the Wolves up to 3 spaces and press End action. A Wolf put farther than 3 is refused. **(B)**: the bot places the Wolf itself and says so.
+- [ ] **Set-up**: his miniature and both Wolves are on the board from the start (Ivan LS1), the dial at 13.
+- [ ] **HEART OF THE FOREST (B and H)**: his attack is +3 once ANY of his fighters attacked this turn (the chat line says so): a Wolf's attack first arms him (Ivan LS3), and the Wolf itself gets no bonus. The Wolves move 3.
+- [ ] **Summon a Wolf (H)**: Primeval Slam: the chat says "put Wolf N on the board in the Leshen's zone and press Done"; the bot waits, reads the table, then asks for each Wolf in turn ("move Wolf N up to 3 spaces", Done), each measured from the space THAT Wolf is on (the summoned one from where you put it, Ivan LS7). A Wolf walked farther than 3 is refused and the panel keeps waiting; one Wolf already moved is not reported as moved while the next is asked. **(B)**: the bot places the Wolf itself and says so.
 - [ ] **Vanish into Murder (B)**: his miniature leaves the board (the bot's dead spot), the chat says he is not defeated, and **his dial keeps its health** (it does not drop to 0). At the start of the bot's next turn he returns to an empty space, it draws 1, and the dial is unchanged. **(H)**: the chat says he leaves; set the miniature aside; at the start of your next turn the chat says REAPPEAR and asks where to put him; End action reads it.
 - [ ] **While he is away**: no card can target him, his LESHEN cards are not played, the Wolves still play ANY and WOLF cards.
+- [ ] **Planted Feet (B and H)**: it draws only if the fighter has not left its space at any moment this turn: Maneuver away and Maneuver back (or a push and a return) counts as left, nothing is drawn (Ivan LS6).
 - [ ] **Strength of the Pack**: the heal at the end of the owner's turn when a Wolf is in his zone; the dial is written by the bot.
 - [ ] **Primeval Guardian and Command the Forest against a human**: one button, then the bot reads the real top card of your deck; the discard of Command the Forest is your choice.
 
