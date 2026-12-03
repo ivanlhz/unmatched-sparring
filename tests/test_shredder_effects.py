@@ -115,8 +115,9 @@ def test_no_soldier_comes_on_the_rivals_turn_and_never_two_on_one_path(bprd):
 
 def test_with_all_twenty_four_deployed_nothing_more_is_deployed(bprd):
     g = mk(bprd)
-    lay(g, *foot.paths(g)[:foot.SUPPLY])
-    assert foot.left(g, 0) == 0
+    near = set(foot.next_to_friend(g, 0))
+    lay(g, *[e for e in foot.paths(g) if e not in near][:foot.SUPPLY])
+    assert foot.left(g, 0) == 0 and foot.next_to_friend(g, 0), "paths next to his fighters are still free"
     g.turn = 0
     g.begin_turn()
     assert foot.deployed(g, 0) == foot.SUPPLY
