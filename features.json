@@ -1374,6 +1374,19 @@
       "note": "Rules decisions and open questions for Ivan: docs/heroes/t-rex.md (Pending Ivan). Live test pending."
     },
     {
+      "id": "HERO-THE-ANCIENT-LESHEN",
+      "title": "The Ancient Leshen (The Witcher: Steel & Silver, a ranged hero with two Wolves that can vanish off the board without being defeated) playable by the bot and by the human against every hero",
+      "status": "in-progress",
+      "criteria": [
+        "data/heroes/overlay/the-ancient-leshen.json, data/heroes/the-ancient-leshen.json, data/heroes/effects/the-ancient-leshen.json and data/tts/the-ancient-leshen.json generated and validated (import_hero, validate_effects, import_save); the 30 cards read from the face images of sheet 176 and checked against unmatched-memory (tests/test_hero_the_ancient_leshen_data.py)",
+        "HEART OF THE FOREST (+3 to his second attack in a turn, Wolves move 3), the summon of a Wolf and Strength of the Pack's ONGOING on the interpreter, for both seats (tests/test_leshen_effects.py, tests/test_leshen_human.py)",
+        "Vanish into Murder takes him off the board without defeating him (Fighter.off_board, health kept, dial kept) and he returns at the start of his owner's next turn (docs/heroes/the-ancient-leshen.md)",
+        "The bot plays Vanish only as the last action of its turn and prices the second attack by the engine's own rules; whole games against every other hero in both seats (tests/test_leshen_ai.py, tests/test_leshen_matrix.py)",
+        "Verified live by Ivan (docs/live-checklist.md, section The Ancient Leshen)"
+      ],
+      "note": "Rules decisions and open questions for Ivan: docs/heroes/the-ancient-leshen.md (Pending Ivan). Live test pending."
+    },
+    {
       "id": "HERO-NIKOLA-TESLA",
       "title": "Nikola Tesla (Adventures: Tales to Amaze, two coils charged and discharged for tiered effects) playable by the bot and by the human against every hero",
       "status": "in-progress",
