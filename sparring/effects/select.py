@@ -73,14 +73,15 @@ def space_options(game, run, sel, default_empty: bool = True, mover=None) -> lis
         ref = _ref_fighter(game, run, sel[key])
         if ref is None or ref.pos is None:
             return []
+        cells = game.cells(ref)       # a large fighter (T. Rex) stands on two spaces: its zone, its neighbours and its place are those of both
         if key == "zone_of":
-            out &= {s for s in board.spaces if board.share_zone(ref.pos, s)}
+            out &= {s for s in board.spaces if any(board.share_zone(c, s) for c in cells)}
         elif key == "no_zone_of":                          # shares no zone with the fighter's space (Tactical Retreat)
-            out -= {s for s in board.spaces if board.share_zone(ref.pos, s)}
+            out -= {s for s in board.spaces if any(board.share_zone(c, s) for c in cells)}
         elif key == "adjacent_to":
-            out &= set(board.adj[ref.pos])
+            out &= {n for c in cells for n in board.adj[c]} - set(cells)
         elif key == "space_of":
-            out &= {ref.pos}
+            out &= set(cells)
     if sel.get("apart_from_own") and mover is not None:      # a zone no other fighter of the mover's owner is in (Elektra's Resurrect)
         placed = [o.pos for o in game.own(mover.owner) if o is not mover and o.pos is not None]
         for pos in placed:
@@ -106,10 +107,12 @@ def space_options(game, run, sel, default_empty: bool = True, mover=None) -> lis
         from .. import tracks
         out &= tracks.placed(game)
     if sel.get("empty", default_empty):
-        taken = {f.pos for f in game.fighters.values() if f.alive and f is not mover}
+        taken = {c for f in game.fighters.values() if f.alive and f is not mover for c in game.cells(f)}
         out -= taken
+        if mover is not None and mover.large:          # its tail needs a free space next to the head
+            out = {s for s in out if board.adj[s] - taken}
     if sel.get("other") and mover is not None:
-        out.discard(mover.pos)
+        out.difference_update(game.cells(mover))
     if "nearest_to" in sel and out:
         ref = _ref_fighter(game, run, sel["nearest_to"])
         best = min(board.span(ref.pos, s) for s in out)        # span, like nearest_free: "nearest" is spatial, not the walk
@@ -175,7 +178,7 @@ def fighter_candidates(game, run, sel) -> tuple[list, bool]:
     if "where" in sel:
         where = sel["where"]
         spaces = set(space_options(game, run, where, default_empty=False))
-        out = [f for f in out if f.pos in spaces]
+        out = [f for f in out if any(c in spaces for c in game.cells(f))]
         if "nearest_to" in where and out:
             ref = _ref_fighter(game, run, where["nearest_to"])
             best = min(game.board.span(ref.pos, f.pos) for f in out)       # span: "nearest" is spatial, not the walk
@@ -195,20 +198,18 @@ def fighter_candidates(game, run, sel) -> tuple[list, bool]:
         out = _passed_by(game, run, out, flt["passed_by"])
     if "is_or_adjacent_to" in flt:     # the fighter itself or one next to it ("Dr. Strange or a friendly fighter adjacent to him")
         anchor = _ref_fighter(game, run, flt["is_or_adjacent_to"])
-        adj = game.board.adj
         out = [f for f in out if anchor is not None and anchor.pos is not None and f.pos is not None
-               and (f is anchor or f.pos in adj[anchor.pos])]
+               and (f is anchor or game.next_to(f, anchor))]
     if "except" in flt:                # "a different fighter": not the one the selector names (Wyatt Earp: not the fighter of the combat)
         skip = _role_fighters(game, run, flt["except"])
         out = [f for f in out if f not in skip]
     if "within" in flt:                # "within N spaces of Ciri": counted along the printed adjacency, like a reach
         anchor, n = _ref_fighter(game, run, flt["within"]["of"]), int(flt["within"]["spaces"])
         out = [f for f in out if anchor is not None and anchor.pos is not None and f.pos is not None
-               and game.board.spaces_apart(anchor.pos, f.pos) <= n]
+               and min(game.board.spaces_apart(a, c) for a in game.cells(anchor) for c in game.cells(f)) <= n]
     if "adjacent_to_any" in flt:       # next to at least one other living fighter the selector designates
         others = fighter_candidates(game, run, flt["adjacent_to_any"])[0]
-        adj = game.board.adj
-        out = [f for f in out if f.pos is not None and any(o is not f and o.pos is not None and o.pos in adj[f.pos]
+        out = [f for f in out if f.pos is not None and any(o is not f and o.pos is not None and game.next_to(o, f)
                                                            for o in others)]
     return out, sel.get("pick", "one") == "all"
 

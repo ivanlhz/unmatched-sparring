@@ -654,12 +654,17 @@ class Game:
         if dest == fighter.pos and tail in (None, fighter.tail):
             return
         taken = {c for o in self.fighters.values() if o.alive and o is not fighter for c in self.cells(o)}
+        free_tail = None
+        if fighter.large and dest in self.board.spaces and tail is None:
+            near = self.board.adj[dest] - taken
+            free_tail = self.board.nearest_free(dest, taken | {dest}, zone_of=dest, adjacent_to=dest) if near else None
         if (dest not in self.board.spaces or dest in taken or not self.fx.can_move(fighter)
+                or (fighter.large and tail is None and free_tail is None)
                 or (tail is not None and (tail in taken or tail == dest or not self.board.adjacent(dest, tail)))):
             raise RuleError(t("err.illegal_place", fid=fighter.fid, dest=dest))
         origin, fighter.pos = fighter.pos, dest
         if fighter.large:
-            fighter.tail = tail if tail is not None else self.board.nearest_free(dest, taken | {dest}, zone_of=dest, adjacent_to=dest)
+            fighter.tail = tail if tail is not None else free_tail
         self.departed(fighter, origin, moved=False)
 
     def damage(self, fighter: Fighter, n: float, source: str = "effect", by: Fighter | None = None, adjusted: bool = False) -> float:

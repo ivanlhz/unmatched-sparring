@@ -140,3 +140,44 @@ def test_a_hero_flagged_large_starts_on_two_spaces():
     from sparring.heroes import FighterSpec
     spec = FighterSpec("x", "X", True, 5, 1, False, large=True)
     assert spec.large
+
+
+# ---------- the DSL selectors count both spaces ----------
+class _Run:
+    def __init__(self, g, owner, this):
+        from sparring.effects.run import Ctx
+        self.ctx = Ctx(owner=owner, this_fid=this)
+        self.flags, self.bindings = {}, {}
+
+    def bound(self, name, kind):
+        return self.bindings[name]
+
+
+def test_selectors_zone_adjacent_and_place_of_a_large_fighter(tmp_path):
+    from sparring.effects import select
+    g, big = game_on(line(tmp_path, zones={0: "blue", 1: "blue", 2: "green", 3: "green", 4: "red", 5: "red", 6: "gold", 7: "gold"}), 4, 3, 7)
+    run = _Run(g, 1, big.fid)
+    assert select.space_options(g, run, {"adjacent_to": "this", "empty": False}) == [2, 5]
+    assert select.space_options(g, run, {"zone_of": "this", "empty": False}) == [2, 3, 4, 5]
+    assert select.space_options(g, run, {"space_of": "this", "empty": False}) == [3, 4]
+    g.hero(0).pos = 5
+    foes, _ = select.fighter_candidates(g, run, {"side": "enemy", "where": {"adjacent_to": "this"}})
+    assert foes == [g.hero(0)]
+    g.hero(0).pos = 2                                      # next to the tail only
+    foes, _ = select.fighter_candidates(g, run, {"side": "enemy", "where": {"adjacent_to": "this"}})
+    assert foes == [g.hero(0)]
+    foes, _ = select.fighter_candidates(g, run, {"side": "enemy", "where": {"zone_of": "this"}})
+    assert foes == [g.hero(0)]
+    g.hero(0).pos = 7
+    foes, _ = select.fighter_candidates(g, run, {"side": "enemy", "where": {"adjacent_to": "this"}})
+    assert foes == []
+
+
+def test_a_large_fighter_is_not_placed_where_no_tail_fits(tmp_path):
+    from sparring.effects import select
+    g, big = game_on(line(tmp_path), 5, 4, 1)
+    run = _Run(g, 1, big.fid)
+    options = select.space_options(g, run, {"any": True}, mover=big)
+    assert 0 not in options and 1 not in options and {2, 3, 4, 5, 6, 7} <= set(options)      # 0: its only neighbour is Medusa's
+    with pytest.raises(RuleError):
+        g.place_fighter(big, 0)
