@@ -379,9 +379,36 @@ class Board:
                 q.appendleft(n) if n in free else q.append(n)
         return {s for s in seen if s != start and s not in own and s not in enemy}
 
-    def nearest_free(self, origin: int, taken: set[int], zone_of: int | None = None) -> int:
-        """Nearest free space to `origin`; with `zone_of`, only spaces that share a zone with it."""
+    def large_moves(self, cells: tuple[int, int], steps: int, blocked: set[int] | frozenset[int],
+                    occupied: set[int] | frozenset[int]) -> dict[tuple[int, int], int]:
+        """Where a large fighter standing on `cells` (head, tail) can end: {(head, tail): the cell it started moving from}.
+        It starts from either of its two spaces and walks up to `steps` along the printed adjacency only (one-way arrows and secret passages
+        do not apply to it); the head enters each new space and the tail follows into the space the head left, so the tail ends on
+        the next to last space of the walk. `blocked`: spaces it cannot walk through (rivals); `occupied`: spaces where neither of its two
+        end spaces may be (every other fighter). Its own two spaces count as free. The standing position itself is not listed."""
+        out: dict[tuple[int, int], int] = {}
+
+        def walk(origin: int, head: int, left: int, seen: frozenset[int]) -> None:
+            if left == 0:
+                return
+            for n in sorted(self.adj[head]):
+                if n in seen or n in blocked:
+                    continue
+                end = (n, head)
+                if n not in occupied and head not in occupied and end != cells:
+                    out.setdefault(end, origin)
+                walk(origin, n, left - 1, seen | {n})
+
+        for origin in cells:
+            walk(origin, origin, steps, frozenset({origin}))
+        return out
+
+    def nearest_free(self, origin: int, taken: set[int], zone_of: int | None = None, adjacent_to: int | None = None) -> int:
+        """Nearest free space to `origin`; with `zone_of`, only spaces that share a zone with it; with `adjacent_to`, only a space next to
+        that one (the tail of a large fighter; if none is free, any one)."""
         free = [s for s in self.spaces if s not in taken]
+        if adjacent_to is not None:
+            free = [s for s in free if s in self.adj[adjacent_to]] or free
         if zone_of is not None:
             same = [s for s in free if self.share_zone(zone_of, s)]
             free = same or free

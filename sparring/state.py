@@ -39,6 +39,8 @@ class Fighter:
     alive: bool = True
     died_at: int | None = None     # space where it fell: an HP mistake is undone by putting it back there
     reach: int = 0                 # attacks anyone up to this many spaces away, zones ignored (Bullseye: 5); 0 = the usual rule
+    large: bool = False            # a large fighter (T. Rex): its base covers two adjacent spaces, `pos` (the head) and `tail`
+    tail: int | None = None        # the second space of a large fighter on the board (None for any other, and while it is off the board)
     off_board: bool = False        # taken off the board by an effect but NOT defeated (Elektra's first life, sparring/off_board.py): alive False, pos None
 
 
@@ -296,12 +298,15 @@ class Game:
             for spec in defs[owner].fighters():
                 if not spec.on_board:       # starts in reserve: off the board until an effect summons it
                     fighters.append(Fighter(spec.fid, spec.name, owner, spec.hero, spec.hp, spec.hp, spec.move,
-                                            spec.ranged, None, alive=False, reach=spec.reach))
+                                            spec.ranged, None, alive=False, reach=spec.reach, large=spec.large))
                     continue
                 pos = board.nearest_free(start_spaces[owner], taken, zone_of=start_spaces[owner])
                 taken.add(pos)
+                tail = board.nearest_free(pos, taken, zone_of=pos, adjacent_to=pos) if spec.large else None
+                if tail is not None:
+                    taken.add(tail)
                 fighters.append(Fighter(spec.fid, spec.name, owner, spec.hero, spec.hp, spec.hp, spec.move,
-                                        spec.ranged, pos, reach=spec.reach))
+                                        spec.ranged, pos, reach=spec.reach, large=spec.large, tail=tail))
         for p in players:
             p.deck = list(p.full_set)
             rng.shuffle(p.deck)
@@ -392,11 +397,30 @@ class Game:
         return self.players[player].hero.hand_max
 
     def occupied(self, player: int) -> set[int]:
-        return {f.pos for f in self.own(player)}
+        return {c for f in self.own(player) for c in self.cells(f)}
+
+    @staticmethod
+    def cells(fighter: Fighter) -> tuple[int, ...]:
+        """The spaces a fighter covers: its own, plus the tail's for a large fighter (the head first); empty off the board."""
+        if fighter.pos is None:
+            return ()
+        return (fighter.pos,) if fighter.tail is None else (fighter.pos, fighter.tail)
+
+    def reaches(self, attacker: Fighter, target: Fighter) -> bool:
+        """`attacker` is in reach of `target`: from any space either covers (a large fighter hits and is hit through head or tail)."""
+        return any(self.board.can_reach_target(a, b, attacker.ranged, attacker.reach)
+                   for a in self.cells(attacker) for b in self.cells(target))
+
+    def shares_zone(self, a: Fighter, b: Fighter) -> bool:
+        """The two fighters stand in a common zone, counting both spaces of a large one."""
+        return any(self.board.share_zone(x, y) for x in self.cells(a) for y in self.cells(b))
+
+    def next_to(self, a: Fighter, b: Fighter) -> bool:
+        """The two fighters are adjacent, counting both spaces of a large one."""
+        return any(self.board.adjacent(x, y) for x in self.cells(a) for y in self.cells(b))
 
     def zone_mates(self, fighter: Fighter) -> list[Fighter]:
-        return [f for f in self.fighters.values()
-                if f.alive and f is not fighter and self.board.share_zone(fighter.pos, f.pos)]
+        return [f for f in self.fighters.values() if f.alive and f is not fighter and self.shares_zone(fighter, f)]
 
     def counter(self, player: int, name: str) -> int:
         """Hero counter (Hellboy: destinies): cards with its tag in its pile (`rival_hand`: in the rival's hand, Loki's TRICKs)."""
@@ -495,15 +519,34 @@ class Game:
         token are not counted for John Henry (his ability); `over_tracks` (Power Through) frees the walk only for him too."""
         if not self.fx.can_move(fighter):
             return {fighter.pos}
+        if fighter.large and fighter.tail is not None:
+            return {head for head, _ in self.large_moves(fighter, steps, through_enemies is True)}
         return self.board.reachable(fighter.pos, steps, self.occupied(fighter.owner) - {fighter.pos},
                                     self.occupied(1 - fighter.owner), through_enemies is True,
                                     self.passable_enemy_spaces(fighter, through_enemies), tracks.free_spaces(self, fighter, over_tracks))
+
+    def large_moves(self, fighter: Fighter, steps: int, through_enemies: bool = False) -> dict[tuple[int, int], int]:
+        """The (head, tail) a large fighter can end on, with the space it started moving from (`Board.large_moves`): a rival can be crossed
+        only if `through_enemies`; no fighter else is on the two end spaces."""
+        foes = self.occupied(1 - fighter.owner)
+        others = foes | {c for f in self.own(fighter.owner) if f is not fighter for c in self.cells(f)}
+        return self.board.large_moves(self.cells(fighter), steps, set() if through_enemies else foes, others)
+
+    def large_end(self, fighter: Fighter, dest: int, steps: int, through_enemies: bool = False,
+                  tail: int | None = None) -> tuple[tuple[int, int], int]:
+        """((head, tail), origin) of the move of a large fighter that puts its head on `dest`; `tail` picks one of the legal tails (the human's
+        move read from the table), otherwise the first one in the order of `Board.large_moves` (starting from the head, the lowest tail)."""
+        ends = self.large_moves(fighter, steps, through_enemies)
+        options = [(end, origin) for end, origin in ends.items() if end[0] == dest and (tail is None or end[1] == tail)]
+        if not options:
+            raise RuleError(t("err.illegal_move", fid=fighter.fid, dest=dest, steps=steps))
+        return min(options, key=lambda o: (o[1] != fighter.pos, o[0][1]))
 
     def can_attack(self, attacker: Fighter, target: Fighter, card: Card | None = None) -> bool:
         """`card`: the attack played; a card that targets any space while its owner is enraged (Foul Purpose) is not held to the reach."""
         return (attacker.alive and target.alive and attacker.owner != target.owner
                 and self.fx.may_attack(attacker.owner)
-                and (self.board.can_reach_target(attacker.pos, target.pos, attacker.ranged, attacker.reach)
+                and (self.reaches(attacker, target)
                      or (card is not None and enraged.reaches_any_space(self, attacker.owner, card))))
 
     def can_declare_attack(self, attacker: Fighter, target: Fighter) -> bool:
@@ -540,7 +583,13 @@ class Game:
         return list(known), pool, max(0, size - len(known))
 
     # mutations
-    def move_fighter(self, fighter: Fighter, dest: int, steps: int, through_enemies: bool = False, over_tracks: bool = False) -> None:
+    def move_fighter(self, fighter: Fighter, dest: int, steps: int, through_enemies: bool = False, over_tracks: bool = False,
+                     tail: int | None = None) -> None:
+        """`tail`: where the tail of a large fighter ends (None: the first legal one for the head's `dest`)."""
+        if fighter.large and fighter.tail is not None and self.fx.can_move(fighter) and (dest != fighter.pos or tail not in (None, fighter.tail)):
+            end, origin = self.large_end(fighter, dest, steps, through_enemies, tail)
+            self.walk(fighter, dest, steps, through_enemies, over_tracks, tail=end[1], origin=origin)
+            return
         if dest == fighter.pos:
             # staying is a walk that ends where it began: John Henry may have looped over his tracks (his paths)
             tracks.record_walk(self, fighter, dest, dest, self.blocked_spaces(fighter, through_enemies), steps)
@@ -566,12 +615,19 @@ class Game:
         """Damage `fighter` would take going to `dest` now: what the bot weighs before it moves."""
         return sum(self.board.hazards[e] for e in self.hazard_edges(fighter, dest, steps, through_enemies, over_tracks))
 
-    def walk(self, fighter: Fighter, dest: int, steps: int | None, through_enemies: bool = False, over_tracks: bool = False) -> None:
+    def walk(self, fighter: Fighter, dest: int, steps: int | None, through_enemies: bool = False, over_tracks: bool = False,
+             tail: int | None = None, origin: int | None = None) -> None:
         """Puts the fighter on `dest` (already known legal) and charges the first hazard edge of its path: a
         fighter takes hazard damage once per turn in all, whoever's turn it is, and the rest of its crossings are free; the damage can defeat it like any other.
         Every way a fighter walks along spaces (maneuver, move effects, a human's move read from the table) comes here."""
+        large = fighter.large and fighter.tail is not None
+        start = fighter.pos
+        if large and origin is not None and origin != fighter.pos:      # it set off from its tail: the walk (and its hazard) begins there
+            fighter.pos = origin
         crossed = self.hazard_edges(fighter, dest, steps, through_enemies, over_tracks)
-        origin, fighter.pos = fighter.pos, dest
+        origin, fighter.pos = start, dest
+        if large:
+            fighter.tail = tail if tail is not None else start
         blocked = self.blocked_spaces(fighter, through_enemies)
         for edge in crossed:
             self.hazard_taken.add(fighter.fid)
@@ -592,14 +648,18 @@ class Game:
         if moved and origin is not None and fighter.alive and fighter.pos is not None and fighter.pos != origin:
             self.fx.emit("left_zone", fighter, origin)
 
-    def place_fighter(self, fighter: Fighter, dest: int) -> None:
-        """Puts the fighter on any empty space (a placement, not a move: no path, no range)."""
-        if dest == fighter.pos:
+    def place_fighter(self, fighter: Fighter, dest: int, tail: int | None = None) -> None:
+        """Puts the fighter on any empty space (a placement, not a move: no path, no range). A large fighter's head goes to `dest` and
+        its tail to the adjacent empty space `tail` (None: the nearest one, preferring the head's zone)."""
+        if dest == fighter.pos and tail in (None, fighter.tail):
             return
-        taken = {o.pos for o in self.fighters.values() if o.alive and o is not fighter}
-        if dest not in self.board.spaces or dest in taken or not self.fx.can_move(fighter):
+        taken = {c for o in self.fighters.values() if o.alive and o is not fighter for c in self.cells(o)}
+        if (dest not in self.board.spaces or dest in taken or not self.fx.can_move(fighter)
+                or (tail is not None and (tail in taken or tail == dest or not self.board.adjacent(dest, tail)))):
             raise RuleError(t("err.illegal_place", fid=fighter.fid, dest=dest))
         origin, fighter.pos = fighter.pos, dest
+        if fighter.large:
+            fighter.tail = tail if tail is not None else self.board.nearest_free(dest, taken | {dest}, zone_of=dest, adjacent_to=dest)
         self.departed(fighter, origin, moved=False)
 
     def damage(self, fighter: Fighter, n: float, source: str = "effect", by: Fighter | None = None, adjusted: bool = False) -> float:
@@ -631,7 +691,7 @@ class Game:
         if off_board.intercept_defeat(self, fighter):      # Elektra's first defeat: removed from the board, not defeated, no winner
             return
         fighter.died_at = fighter.pos if fighter.pos is not None else fighter.died_at
-        fighter.alive, fighter.pos = False, None
+        fighter.alive, fighter.pos, fighter.tail = False, None, None
         enraged.sync_move(self, fighter.owner)
         if fighter.hero or self.players[fighter.owner].hero.team:
             if not self.players[fighter.owner].hero.team or not self.own(fighter.owner):
@@ -867,14 +927,14 @@ class Game:
         enraged, targets any space: Foul Purpose) and an attack that only targets an adjacent fighter (`adjacent_only`: Witness My Last
         Battle) needs the target next to the attacker."""
         from .effects.modifiers import adjacent_only
-        if adjacent_only(card) and not (attacker.pos is not None and target.pos in self.board.adj[attacker.pos]):
+        if adjacent_only(card) and not (attacker.pos is not None and self.next_to(attacker, target)):
             return False
-        return (self.board.can_reach_target(attacker.pos, target.pos, attacker.ranged, attacker.reach)
+        return (self.reaches(attacker, target)
                 or enraged.reaches_any_space(self, attacker.owner, card))        # Foul Purpose: the far shot needs the rage
 
     def check_attack_target(self, attacker: Fighter, target: Fighter, card: Card) -> None:
         if not self.attack_card_reaches(attacker, target, card):
-            if self.board.can_reach_target(attacker.pos, target.pos, attacker.ranged, attacker.reach):      # in reach: the card wants it adjacent
+            if self.reaches(attacker, target):      # in reach: the card wants it adjacent
                 raise RuleError(t("err.adjacent_only", title=card.title, fid=attacker.fid, target=target.fid))
             raise RuleError(t("err.out_of_reach", attacker=attacker.fid, target=target.fid))
 
