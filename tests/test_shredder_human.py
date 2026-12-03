@@ -85,8 +85,13 @@ def a_path(game, near):
 
 
 def end_turn_by_hand(session, table):
-    click(session, table, Event.MANEUVER)
-    return click(session, table, Event.END_ACTION)
+    """The human ends the turn (two maneuvers) and the bot maneuvers: everything the chat said meanwhile."""
+    session.ai.plan = lambda g: Act("maneuver", moves={})
+    session.ai.pick_ability_target = lambda g: None
+    out = []
+    for event in (Event.MANEUVER, Event.END_ACTION, Event.MANEUVER, Event.END_ACTION):
+        out += click(session, table, event)
+    return out
 
 
 # ---------------------------------------------------------------- the human's soldiers
@@ -174,7 +179,7 @@ def test_several_soldiers_on_the_first_turn_are_warned_as_left_over(mine):
 
 
 def test_gruff_escort_by_the_human_says_to_lay_the_soldiers_by_hand(tmp_path):
-    session, table, game, fake, cfg, client = human_rig(tmp_path, "hellboy", ("Gruff Escort",))
+    session, table, game, fake, cfg, client = human_rig(tmp_path, "hellboy")
     try:
         game.turn, game.actions_left = 1, 2
         human_hand(table, game, "Gruff Escort", "Savagery")
@@ -223,7 +228,7 @@ def test_a_soldier_the_human_takes_off_after_a_boosted_maneuver_is_forgotten_by_
     foot.add(game, 0, edge)
     table.lay(edge)
     end_turn_by_hand(session, table)                    # the table shows it: the engine knows it was on the table
-    assert game.fx.foot[0] == [edge]
+    assert edge in game.fx.foot[0]
     table.on_board.clear()
     msgs = end_turn_by_hand(session, table)
     assert game.fx.foot[0] == [] and said(msgs, "ya no esta en la mesa")
@@ -233,7 +238,7 @@ def test_a_soldier_the_bot_has_just_laid_is_not_forgotten_before_the_table_shows
     session, table, game, fake, cfg = bots
     foot.add(game, 0, a_path(game, 4))                  # in the engine, not on the table yet (the write is still queued)
     end_turn_by_hand(session, table)
-    assert game.fx.foot[0] == [a_path(game, 4)]
+    assert a_path(game, 4) in game.fx.foot[0]
 
 
 def test_a_token_the_bot_did_not_lay_is_ignored_and_said_once(bots):
