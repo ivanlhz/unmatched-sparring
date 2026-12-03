@@ -137,7 +137,7 @@ BOARD_KEYS = frozenset(("adjacent_only", "adjacent_to", "adjacent_to_any", "is_o
                         "next_to_nearest_foe", "no_zone_of", "zone_of", "space", "space_of", "spaces", "within",
                         "where", "through_enemies", "through_sidekicks", "passed_by"))
 BOARD_STATS = frozenset(("zones",))                 # {"stat": "zones"}: how many zones a fighter stands in (Leonardo)
-BOARD_TESTS = frozenset(("moved_this_turn", "no_zone_with_turn_start"))   # conditions on where a fighter went this turn
+BOARD_TESTS = frozenset(("moved_this_turn", "left_space_this_turn", "no_zone_with_turn_start"))   # conditions on where a fighter went this turn
 BOARD_PLUGINS = frozenset(("chupacabra:tooth_and_tail", "philippa:owlform", "philippa:chain_lightning", "shehulk:throw"))
 
 

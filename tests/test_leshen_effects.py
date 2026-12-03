@@ -130,14 +130,23 @@ def test_the_bonus_is_three_and_not_cumulative(bprd):
     assert res.atk_value == 4 + 3
 
 
-def test_a_wolf_attacking_first_does_not_arm_the_leshen(bprd):
+def test_a_wolf_attacking_first_arms_the_leshen(bprd):
+    """Ivan LS3 (2026-12-03): "if it already attacked this turn" counts an attack of ANY fighter of the owner."""
     g = mk(bprd)
     me, foe = pair(g, "leshen", FOE)
     put_adjacent(g, "wolf1", FOE)
     g.attack(g.fighters["wolf1"], foe, give(g, 0, "Disturbing Howls"), wall(g))
-    assert attacked(g) == 0
+    assert attacked(g) == 1
     res = g.attack(me, foe, give(g, 0, "Flock of Birds"), wall(g))
-    assert res.atk_value == 5
+    assert res.atk_value == 5 + 3
+    assert any("HEART OF THE FOREST (+3)" in p for p in res.atk_parts), res.atk_parts
+
+
+def test_a_rival_fighters_attack_does_not_arm_the_leshen(bprd):
+    g = mk(bprd, turn=1)
+    foe, me = pair(g, FOE, "leshen")
+    g.attack(foe, me, katana(g), give(g, 0, "Primeval Guardian"))
+    assert attacked(g) == 0
 
 
 def test_the_leshen_attacking_first_does_not_arm_the_wolves(bprd):
@@ -473,13 +482,57 @@ def test_planted_feet_draws_when_the_fighter_has_not_left_its_space(bprd):
     assert len(g.players[0].hand) == hand + 1
 
 
+def _step(g, f):
+    """Walks `f` one space to a free neighbour and returns where it started."""
+    start = f.pos
+    taken = {o.pos for o in g.fighters.values() if o.alive}
+    dest = next(x for x in sorted(g.board.adj[start]) if x not in taken)
+    g.walk(f, dest, 1)
+    return start
+
+
 def test_planted_feet_draws_nothing_when_the_fighter_moved_this_turn(bprd):
     g = mk(bprd)
     me, foe = pair(g, "leshen", FOE)
-    g.fx.turn_start_pos["leshen"] = next(s for s in sorted(g.board.spaces) if s != me.pos)
+    g.fx.emit("start_of_turn", 0)
+    _step(g, me)
     hand = len(g.players[0].hand)
     g.attack(me, foe, give(g, 0, "Planted Feet"), wall(g))
     assert len(g.players[0].hand) == hand
+
+
+def test_planted_feet_draws_nothing_when_the_fighter_went_away_and_came_back(bprd):
+    """Ivan LS6: a fighter that left its space at any moment of the turn has left it, even if it ended where it started."""
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    g.fx.emit("start_of_turn", 0)
+    start = _step(g, me)
+    g.walk(me, start, 1)
+    assert me.pos == start and "leshen" in g.fx.left_space
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Planted Feet"), wall(g))
+    assert len(g.players[0].hand) == hand
+
+
+def test_a_fighter_that_left_its_space_on_an_earlier_turn_has_not_left_it_this_turn(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    g.fx.emit("start_of_turn", 0)
+    _step(g, me)
+    g.fx.emit("start_of_turn", 0)
+    assert not g.fx.left_space
+    hand = len(g.players[0].hand)
+    g.attack(me, foe, give(g, 0, "Planted Feet"), wall(g))
+    assert len(g.players[0].hand) == hand + 1
+
+
+def test_a_placement_counts_as_leaving_the_space_and_the_record_survives_save_and_copy(bprd):
+    g = mk(bprd)
+    me, foe = pair(g, "leshen", FOE)
+    g.fx.emit("start_of_turn", 0)
+    g.place_fighter(me, next(x for x in sorted(g.board.spaces) if x != me.pos and all(o.pos != x for o in g.fighters.values())))
+    assert "leshen" in g.fx.left_space and "leshen" in g.fx.copy().left_space
+    assert g.fx.to_dict()["left_space"] == ["leshen"]
 
 
 def test_wily_fighting_hits_every_opposing_fighter_next_to_the_fighter_that_played_it(bprd):

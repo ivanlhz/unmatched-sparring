@@ -521,6 +521,9 @@ def condition(game, run, c: dict) -> bool:
         f = _ref_fighter(game, run, c["fighter"])
         start = None if f is None else game.fx.turn_start_pos.get(f.fid)
         return start is not None and f.pos != start
+    if test == "left_space_this_turn":         # it left its space at any moment of the turn: away and back is still left (Planted Feet)
+        f = _ref_fighter(game, run, c["fighter"])
+        return f is not None and f.fid in game.fx.left_space
     if test == "no_zone_with_turn_start":      # Like a Flash of Golden Light: the fighter's space shares no zone with where it began the turn
         f = _ref_fighter(game, run, c["fighter"])
         start = None if f is None else game.fx.turn_start_pos.get(f.fid)

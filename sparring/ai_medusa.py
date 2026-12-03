@@ -1506,6 +1506,7 @@ class MedusaAI(Controller):
         if a.kind == "attack":
             hand.remove(a.card)
             g.players[self.me].discard.append(a.card)
+            ai_leshen.arms(g, self.me)
             t = g.fighters[a.target]
             t.hp -= a.exp_damage
             if t.hp <= 0 and not t.hero:

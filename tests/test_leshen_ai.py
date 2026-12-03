@@ -11,6 +11,7 @@ from sparring.ai_medusa import MedusaAI, scheme_fighter
 from sparring.search.controller import make_bot_ai
 from sparring.state import Game
 from test_effects_combat import pair
+from test_leshen_effects import away_from_leshen, put_adjacent
 
 FOE = "leonardo"
 
@@ -45,6 +46,25 @@ def test_the_same_blow_does_not_kill_before_he_has_attacked(bprd, kind):
     g = lethal_only_with_the_bonus(bprd, False, make_bot_ai(cfg))
     g.controllers[0].take_turn(g)
     assert g.winner is None
+
+
+def a_wolf_then_the_leshen_kills(bprd, ai):
+    """Two actions: Disturbing Howls (1, only a Wolf plays it) then Primeval Slam (4): 7 health fall only if the Wolf's attack arms the Leshen (1 + 4 + 3 = 8; the other way round 5)."""
+    g = lethal_only_with_the_bonus(bprd, False, ai)
+    away_from_leshen(g)
+    put_adjacent(g, "wolf1", FOE)
+    g.fighters[FOE].hp = 7
+    give(g, 0, "Disturbing Howls")
+    g.actions_left = 2
+    return g
+
+
+@pytest.mark.parametrize("kind", ["heuristic", "ismcts"])
+def test_a_wolf_attacking_first_makes_the_leshens_blow_worth_three_more_and_both_ais_see_it(bprd, kind):
+    """Ivan LS3: the Wolf's attack arms the Leshen, so the two-card turn kills."""
+    g = a_wolf_then_the_leshen_kills(bprd, make_bot_ai({"ai": kind, "ai_iterations": 80, "ai_seed": 1}))
+    g.controllers[0].take_turn(g)
+    assert g.winner == 0, g.log
 
 
 def test_the_heuristic_estimate_of_the_next_attack_includes_the_bonus(bprd):

@@ -30,6 +30,7 @@ _BOTS = ControllerChooser()
 # it recorded, so a game of such heroes saves exactly as it did before the interpreter.
 TRACKS = {"attacked": ("attacked_this_turn", "combat_damage_dealt", "unless_attacked"),
           "turn_start_pos": ("moved_this_turn", "no_zone_with_turn_start", "washington:started_here"),
+          "left_space": ("left_space_this_turn",),
           "taken": ("actions_taken_this_turn", "no_attack_as_first_action"),
           "maneuvers": ("maneuvers_this_turn",),
           "played": ("other_cards_played_this_turn",),
@@ -131,6 +132,7 @@ def _bookkeeping(game, ev: dict) -> None:
         fx.won = [0, 0]
         fx.paths.clear()                                 # John Henry's paths and his attack-only action are of the turn
         fx.attack_credit = 0
+        fx.left_space.clear()
         fx.turn_start_pos = ({fid: f.pos for fid, f in game.fighters.items() if f.alive}
                              if "turn_start_pos" in keep else {})
     elif ev["name"] == "attacked" and "attacked" in keep:

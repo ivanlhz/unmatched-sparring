@@ -29,7 +29,9 @@
     "id": "heart_of_the_forest",
     "when": {
      "event": "after_attack",
-     "fighter": "hero"
+     "fighter": {
+      "side": "own"
+     }
     },
     "ops": [
      {
@@ -38,7 +40,7 @@
       "set": 1
      }
     ],
-    "notes": "After each attack of the LESHEN (never a Wolf's) the counter `attacked` is 1 until the end of his owner's turn. The +3 itself is the HeroDef passive `repeat_attack_bonus` (sparring/heart.py), read by Game.attack_bonus_parts (the combat) and Game.attack_bonus (the AI's estimates)."
+    "notes": "After each attack of ANY fighter of the owner (Ivan LS3: a Wolf's attack arms the Leshen too) the counter `attacked` is 1 until the end of his owner's turn. The +3 itself is the HeroDef passive `repeat_attack_bonus` (sparring/heart.py), read by Game.attack_bonus_parts (the combat) and Game.attack_bonus (the AI's estimates)."
    },
    {
     "id": "heart_rests",
@@ -314,7 +316,7 @@
       "op": "if",
       "condition": {
        "not": {
-        "test": "moved_this_turn",
+        "test": "left_space_this_turn",
         "fighter": "this"
        }
       },
@@ -330,7 +332,7 @@
     "scheme": [],
     "boost": []
    },
-   "notes": "Versatile 4 / boost 3, ANY. 'Your fighter' is the one that played the card. Read as 'did not start the turn elsewhere' (`moved_this_turn`), so a fighter that stepped away and came back counts as moved only if it ended elsewhere."
+   "notes": "Versatile 4 / boost 3, ANY. 'Your fighter' is the one that played the card. Ivan LS6: a fighter that left its space at any moment of the turn has left it, even if it came back (`left_space_this_turn`)."
   },
   {
    "title": "Wily Fighting",

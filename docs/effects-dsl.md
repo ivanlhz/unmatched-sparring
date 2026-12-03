@@ -200,6 +200,7 @@ An object with `test` or a combinator `{"all": [...]}`, `{"any": [...]}`, `{"not
 | `combat_result` | `result: won | lost` | for the card's owner. `lost` = did not win |
 | `counter` | `name`, `min`?, `max`?, `player`? | |
 | `moved_this_turn` | `fighter: FighterRef` | started the turn on another space |
+| `left_space_this_turn` | `fighter: FighterRef` | stood on another space at any moment of the turn, even if it came back (`fx.left_space`, set by `Game.departed`) |
 | `no_zone_with_turn_start` | `fighter: FighterRef` | the fighter's space shares no zone with the space it started the turn on (not having moved is not it; section 32) |
 | `can_move` | `fighter: FighterRef` | no status keeps the fighter on its space (Burning Barrier's `cannot_leave_space`, Counterhex Shield against enemy effects) |
 | `played_as` | `side: attack | defense` | how `this` was played |

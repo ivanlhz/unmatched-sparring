@@ -649,6 +649,8 @@ class Game:
         """`fighter` has just left space `origin`: the event `left_zone` lets an ability that reacts to it (Tomoe Gozen's ATTACK OF
         OPPORTUNITY) look at the zones. Only a MOVE (a walk, an effect's move, a move read from the table) is a departure: a
         placement or a swap passes `moved=False` and raises nothing (Iván, 2026-11-08)."""
+        if origin is not None and fighter.pos is not None and fighter.pos != origin:
+            self.fx.note_left(fighter)
         if moved and origin is not None and fighter.alive and fighter.pos is not None and fighter.pos != origin:
             self.fx.emit("left_zone", fighter, origin)
 

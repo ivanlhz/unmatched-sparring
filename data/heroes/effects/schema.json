@@ -222,6 +222,8 @@
    {"type": "object", "additionalProperties": false, "required": ["test", "fighter"],
     "properties": {"test": {"const": "moved_this_turn"}, "fighter": {"$ref": "#/$defs/FighterRef"}}},
    {"type": "object", "additionalProperties": false, "required": ["test", "fighter"],
+    "properties": {"test": {"const": "left_space_this_turn"}, "fighter": {"$ref": "#/$defs/FighterRef"}}},
+   {"type": "object", "additionalProperties": false, "required": ["test", "fighter"],
     "properties": {"test": {"const": "can_move"}, "fighter": {"$ref": "#/$defs/FighterRef"}}},
    {"type": "object", "additionalProperties": false, "required": ["test", "fighter"],
     "properties": {"test": {"const": "no_zone_with_turn_start"}, "fighter": {"$ref": "#/$defs/FighterRef"}}},

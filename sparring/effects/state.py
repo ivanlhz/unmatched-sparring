@@ -26,7 +26,7 @@ def default_dsl_heroes(game) -> set[str]:
 
 
 class EffectState:
-    __slots__ = ("statuses", "ongoing", "counters", "modifiers", "dsl_heroes", "turn_start_pos", "attacked", "taken",
+    __slots__ = ("statuses", "ongoing", "counters", "modifiers", "dsl_heroes", "turn_start_pos", "left_space", "attacked", "taken",
                  "maneuvers", "acting", "parked", "choosers", "said", "intents", "deck_discarded", "whole_hand", "random_notice", "played", "lost", "won", "tracks", "paths", "foot",
                  "attack_credit", "pile_unsure", "_game_ref")
 
@@ -37,6 +37,7 @@ class EffectState:
         self.modifiers: list[dict] = []                  # active rule modifiers (max hand size, damage bonus...)
         self.dsl_heroes: set[str] = set()                # hero slugs whose cards the interpreter resolves
         self.turn_start_pos: dict[str, int] = {}         # fid -> space at the start of the turn (moved_this_turn)
+        self.left_space: set[str] = set()                # fids that left their space at any moment this turn, even if they came back (left_space_this_turn)
         self.attacked: list[str] = []                    # fids that attacked this turn (one entry per attack; last = current)
         self.taken = 0                                   # actions the current player has spent this turn
         self.maneuvers = 0                               # Maneuver actions the current player has taken this turn (Golden Bat's THE FIRST SUPERHERO)
@@ -253,10 +254,16 @@ class EffectState:
         if name in (upgrades.COUNT, upgrades.SHIFT):        # Whizbang makes Rosie ranged and Merlin Engine adds to her move while they are active
             upgrades.sync(self.game(), player)
 
+    def note_left(self, fighter) -> None:
+        """`fighter` has just stood on another space than it did: it has left its space this turn for good, even if it walks back."""
+        from .events import tracked
+        if "left_space" in tracked(frozenset(self.dsl_heroes)):
+            self.left_space.add(fighter.fid)
+
     # clone / persist
     def is_empty(self) -> bool:
         return not (self.statuses or any(self.ongoing) or any(self.counters) or self.modifiers or self.dsl_heroes
-                    or self.turn_start_pos or self.attacked or self.taken or self.maneuvers or any(self.played) or any(self.lost) or any(self.won)
+                    or self.turn_start_pos or self.left_space or self.attacked or self.taken or self.maneuvers or any(self.played) or any(self.lost) or any(self.won)
                     or any(self.tracks) or any(self.foot) or self.paths or self.attack_credit or any(self.pile_unsure))
 
     def copy(self) -> "EffectState":
@@ -271,6 +278,7 @@ class EffectState:
         c.modifiers = [dict(m) for m in self.modifiers]
         c.dsl_heroes = set(self.dsl_heroes)
         c.turn_start_pos = dict(self.turn_start_pos)
+        c.left_space = set(self.left_space)
         c.attacked = list(self.attacked)
         c.taken = self.taken
         c.maneuvers = self.maneuvers
@@ -300,6 +308,8 @@ class EffectState:
             out["dsl_heroes"] = sorted(self.dsl_heroes)
         if self.turn_start_pos:
             out["turn_start_pos"] = dict(self.turn_start_pos)
+        if self.left_space:
+            out["left_space"] = sorted(self.left_space)
         if self.attacked:
             out["attacked"] = list(self.attacked)
         if self.taken:
@@ -336,6 +346,7 @@ class EffectState:
         fx.modifiers = [dict(m) for m in raw.get("modifiers", [])]
         fx.dsl_heroes = set(raw.get("dsl_heroes", []))
         fx.turn_start_pos = {str(k): int(v) for k, v in raw.get("turn_start_pos", {}).items()}
+        fx.left_space = {str(x) for x in raw.get("left_space", [])}
         fx.attacked = list(raw.get("attacked", []))
         fx.taken = int(raw.get("taken", 0))
         fx.maneuvers = int(raw.get("maneuvers", 0))
