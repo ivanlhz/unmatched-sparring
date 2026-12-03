@@ -1,3 +1,1 @@
 # Shared-file locks: <path>  <agent>  <task>  <UTC time>
-sparring/search/adapter.py  shredder  foot in signature  2026-12-03 11:00Z
-sparring/tts/lua.py  shredder  allow & in lua_str  2026-12-03 11:05Z

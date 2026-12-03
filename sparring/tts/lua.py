@@ -36,7 +36,7 @@ LIFT = 1.0
 SEATS = frozenset({"White", "Brown", "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink",
                    "Grey", "Black"})
 
-_SAFE = re.compile(r"[A-Za-z0-9 _.\-!:']{0,64}")
+_SAFE = re.compile(r"[A-Za-z0-9 _.\-!:'&]{0,64}")
 # Chat lines keep their punctuation: parentheses, commas, semicolons, question marks, plus and slash are inert inside a
 # Lua double-quoted string (no quote, backslash, bracket or newline gets in), so "(fire)" reaches the table intact.
 _CHAT_CHARS = r"A-Za-z0-9 _.\-!:',;()?+/="
