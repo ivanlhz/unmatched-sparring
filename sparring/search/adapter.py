@@ -113,6 +113,7 @@ class EvalWeights:
     piles: float = 0.0              # above 0, a VOYAGE card (Sinbad's) is valued at the attack it will be, 2 plus the VOYAGE cards in its owner's pile, wherever the evaluation reads the attacks of a hand or a deck
     lethal_mix: float = 0.0         # above 0, the leaf is a mixture: lost with the chance the bot's hero is killed next, won with the rival's, the squashed material otherwise (`EngineState._mixed_value`); the lethal term leaves the material
     turn_plans: float = 0.0         # compare turn plans through the opponent reply in the hard search
+    next_turn_pressure: float = 0.0 # experimental: compare staging and cover when no attack is found this turn
     lookahead: float = 0.0          # a search switch carried with the weights (so `ai_duel` can set it): above 0, the first of two maneuvers also keeps the waypoints of the best ends of the turn (`EngineState._lookahead`, F-AI-LOOKAHEAD)
     hidden_attack: float = 0.0      # above 0, the rival's face-down attack is one of the attack cards of the hand it is dealt (known and sampled cards alike), not always one of the known ones
 

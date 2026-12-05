@@ -1,5 +1,6 @@
 """Hard ISMCTS turn decisions reconstructed from the 18 November table journal."""
 import random
+from dataclasses import replace
 
 from ai_positions import build, make_ai
 from sparring.decision_log import describe_act
@@ -104,3 +105,42 @@ def test_tree_preference_is_zero_when_the_tree_did_not_weigh_the_plans_first_act
     assert tree_preference(CIRI_T15_TREE, scheme, [("attack", "ihuarraquax", "strange")]) == 0.0
     assert tree_preference(None, scheme, [("attack", "ciri", "strange")]) == 0.0
     assert tree_preference(CIRI_T15_TREE, [("attack", "ciri", "strange")], scheme) == 0.0
+
+
+def _next_turn_position(name, enabled):
+    ai = make_ai("ismcts", new_eval=True)
+    game = build(name, ai)
+    game.actions_left = 1  # neither fighter can attack now; approach cannot pay for an attack this turn
+    root = EngineState(game, observer=0, knowledge=ai.knowledge(game),
+                       weights=replace(ai.weights, next_turn_pressure=enabled))
+    tree = [("maneuver", None), ("place", game.hero(0).pos, "stay")]
+    assert pressure_actions(root, ai.config.seed, None) == []
+    return ai, game, root, tree
+
+
+def test_next_turn_pressure_is_opt_in_and_can_choose_to_close():
+    name = "raptors_hellboy_t2_pure_movement"
+    ai, _, root, tree = _next_turn_position(name, enabled=0)
+    assert compare_plans(root, tree, ai.config, None) == (tree, None)
+
+    ai, game, root, tree = _next_turn_position(name, enabled=1)
+    line, report = compare_plans(root, tree, ai.config, None)
+    assert report["selected"] == "stage"
+    assert line == list(report["staging_lines"]["stage"])
+    assert line[0] == ("maneuver", None)
+    assert line[1][1] != game.hero(0).pos
+
+
+def test_next_turn_pressure_can_keep_the_tree_and_never_uses_hidden_cards():
+    ai, game, root, tree = _next_turn_position("sinbad_liz_t17", enabled=1)
+    live_rng = game.rng.getstate()
+    line, report = compare_plans(root, tree, ai.config, None)
+    assert report["selected"] == "tree" and line == tree
+    assert set(report["staging_lines"]) == {"stage", "cover"}
+
+    enemy = game.players[1]
+    enemy.hand, enemy.deck = enemy.deck[:len(enemy.hand)], enemy.hand + enemy.deck[len(enemy.hand):]
+    random.Random(123).shuffle(game.players[0].deck)
+    rebuilt = EngineState(game, observer=0, knowledge=ai.knowledge(game), weights=root.weights)
+    assert compare_plans(rebuilt, tree, ai.config, None) == (line, report)
+    assert game.rng.getstate() == live_rng

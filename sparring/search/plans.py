@@ -9,6 +9,7 @@ import random
 import time
 
 from ..ai_medusa import MedusaAI, boost_effect_value
+from ..guard import path_steps, strike_spots
 from .adapter import EngineState, by_title, sidekick_plan
 
 PLAN_SAMPLES = 16
@@ -155,7 +156,90 @@ def withdraw_action(state):
     return best
 
 
-def continuation(sample, line, rng, turns, withdraw=False):
+def staging_actions(root, deadline):
+    """Unboosted alternatives that preserve cards, ranked before the simulated draw.
+
+    Position for any living fighter with a playable attack, not just the hero.
+    Keep the geometric shortlist small; the paired reply decides whether moving
+    closer is actually better than cover or the tree's action.
+    """
+    state = root.clone()
+    state.determinize(root.observer, random.Random(0))
+    g, p = state.game, state.game.turn
+    hand = g.players[p].hand
+    move = ("maneuver", None)
+    if not g.players[p].deck or move not in state.legal_moves():
+        return {}
+    attackers = [f for f in g.own(p) if f.pos is not None and state._attack_titles(p, f)]
+    if not attackers or not any(c.can_defend and c.usable_by(g.hero(p).name) for c in hand):
+        return {}
+    moved = state.clone()
+    moved.apply(move)
+    if moved.phase != "maneuver_place":
+        return {}
+    board = g.board
+    blocked = frozenset(f.pos for f in g.foes(p))
+    spots = {f.fid: frozenset().union(
+        *(strike_spots(board, e.pos, f.ranged, f.reach) for e in g.foes(p))) - blocked for f in attackers}
+    cap = len(board.spaces) + 1
+
+    def gap(positions):
+        return min(path_steps(board, positions.get(f.fid, f.pos), spots[f.fid], blocked, cap)
+                   for f in attackers)
+
+    original = gap({})
+    hero = g.hero(p)
+    if hero.pos is None:
+        return {}
+    # Never use the sampled draw to pick a destination or count it as defense.
+    preview = moved.clone()
+    preview.game.players[p].hand[:] = hand
+    hero_pos = hero.pos
+    candidates = []
+    seen = set()
+    for dest in sorted(moved._hero_options(moved.game.hero(p))):
+        for policy in moved._policies(p):
+            if deadline is not None and time.perf_counter() >= deadline:
+                return {}
+            side = sidekick_plan(preview.game, p, preview._extra(), policy, hero_dest=dest)
+            if (dest, side) in seen:
+                continue
+            seen.add((dest, side))
+            position = dict(side)
+            position[hero.fid] = dest
+            candidates.append((gap(position), dest != hero_pos or any(g.fighters[fid].pos != d for fid, d in side),
+                               dest, policy, position))
+    if not candidates:
+        return {}
+    ranked = sorted(candidates, key=lambda x: (x[0], not x[1], x[2], x[3]))
+    # Consider the closest and farthest arrangements and standing still. The
+    # reply simulation, not these distance ranks, is the admission test.
+    shortlist = ranked[:4] + ranked[-4:] + [x for x in ranked if not x[1]][:1]
+    threat = {}
+    for distance, changed, dest, policy, position in shortlist:
+        if deadline is not None and time.perf_counter() >= deadline:
+            return {}
+        key = (dest, policy)
+        if key in threat:
+            continue
+        trial = preview.clone()
+        for fid, pos in position.items():
+            trial.game.fighters[fid].pos = pos
+        damage, lethal = trial.threat(p, urgent=True)
+        threat[key] = (damage + 2 * lethal, distance, changed, dest, policy)
+    result = {}
+    advances = [item for item in threat.values() if item[1] < original]
+    if advances:
+        _, _, _, dest, policy = min(advances, key=lambda x: (x[1] + x[0], x))
+        result["stage"] = (move, ("place", dest, policy))
+    covers = [item for item in threat.values() if item[1] >= original]
+    if covers:
+        _, _, _, dest, policy = min(covers, key=lambda x: (x[0], -x[1], x[2:]))
+        result["cover"] = (move, ("place", dest, policy))
+    return result
+
+
+def continuation(sample, line, rng, turns, withdraw=False, staging=False):
     start = sample.game.turn_no
     apply_line(sample, line)
     for _ in range(32):  # extra actions are legal; bound schemes that keep granting actions
@@ -176,6 +260,10 @@ def continuation(sample, line, rng, turns, withdraw=False):
                 apply_line(sample, blow)
                 continue
             if sample.game.turn_no == start and sample.game.actions_left > 0:
+                if staging and ("maneuver", None) in sample.legal_moves() and sample.game.players[sample.observer].deck:
+                    # Preserve the first action's position rather than immediately undoing it.
+                    apply_line(sample, (("maneuver", None), ("place", sample.game.hero(sample.observer).pos, "stay")))
+                    continue
                 walk = withdraw_action(sample)     # no blow this turn: the follow-up is the same unboosted walk to cover for every line, not a random move
                 if walk:
                     apply_line(sample, walk)
@@ -193,6 +281,22 @@ def continuation(sample, line, rng, turns, withdraw=False):
                 sample.apply(max(defenses, key=lambda m: by_title(hand, m[1]).value))
                 continue
         sample.apply(sample.rollout_move(rng))
+    if staging and not sample.is_terminal() and sample.game.turn_no == start + turns \
+            and sample.player_to_move() == sample.observer and sample.pending is None:
+        # Some heroes act before their paid actions (e.g. Medusa or Anung Un Rama).
+        for _ in range(2):
+            if sample.is_terminal() or sample.phase not in ("start", "anung_to"):
+                break
+            sample.apply(sample.rollout_move(rng))
+        # Compare what the saved position converts into, not mere adjacency.
+        blow, _ = best_blow(sample) if not sample.is_terminal() and sample.phase == "action" else (None, 0)
+        if blow:
+            apply_line(sample, blow)
+            # Stop after the first attack. The reply never looks at its card.
+            if sample.pending is not None and not sample.is_terminal():
+                defenses = sample._defend_moves()
+                hand = sample.game.players[sample.player_to_move()].hand
+                sample.apply(max(defenses, key=lambda m: by_title(hand, m[1]).value if m[1] is not None else -1))
     return sample.evaluate(sample.observer)
 
 
@@ -212,15 +316,20 @@ def compare_plans(root: EngineState, chosen, config, deadline, tree_values=None)
     if deadline is not None and time.perf_counter() >= deadline:
         return chosen, None
     approaches = pressure_actions(root, config.seed, deadline)
-    if not approaches:
+    staging = not approaches and bool(root.weights.next_turn_pressure)
+    if not approaches and not staging:
         return chosen, None
-    pressure = approaches[0]
     lines = {"tree": chosen}
-    for i, approach in enumerate(approaches, 1):
-        if list(approach) != chosen:
-            lines["pressure" if i == 1 else f"pressure_{i}"] = approach
-    if pressure[0][0] == "attack" and root.game.paid_actions >= 2:
-        lines["hit_and_withdraw"] = pressure
+    if staging:
+        lines.update({name: line for name, line in staging_actions(root, deadline).items()
+                      if list(line) != list(chosen)})
+    else:
+        pressure = approaches[0]
+        for i, approach in enumerate(approaches, 1):
+            if list(approach) != chosen:
+                lines["pressure" if i == 1 else f"pressure_{i}"] = approach
+        if pressure[0][0] == "attack" and root.game.paid_actions >= 2:
+            lines["hit_and_withdraw"] = pressure
     if len(lines) == 1:
         return chosen, None
     values = {name: [] for name in lines}
@@ -230,7 +339,7 @@ def compare_plans(root: EngineState, chosen, config, deadline, tree_values=None)
     g, me = root.game, root.observer
     trailing = g.hero(me).hp < g.hero(1 - me).hp
     short_deck = len(g.players[me].deck) < len(g.players[1 - me].deck)
-    turns = 4 if trailing and short_deck else 2
+    turns = 4 if not staging and trailing and short_deck else 2
     samples = 0
     for _ in range(PLAN_SAMPLES):
         if deadline is not None and time.perf_counter() >= deadline:
@@ -243,7 +352,8 @@ def compare_plans(root: EngineState, chosen, config, deadline, tree_values=None)
             # Game.clone shares its RNG. Give both alternatives the same independent
             # stream for shuffles and random card effects as well as for the policy.
             trial.game.rng = random.Random(seed)
-            values[name].append(continuation(trial, line, random.Random(seed), turns, withdraw=name == "hit_and_withdraw"))
+            values[name].append(continuation(trial, line, random.Random(seed), turns,
+                                             withdraw=name == "hit_and_withdraw", staging=staging))
         samples += 1
     if not samples:
         return chosen, None
@@ -267,7 +377,9 @@ def compare_plans(root: EngineState, chosen, config, deadline, tree_values=None)
             selected = name
     return list(lines[selected]), {
         **scores, "samples": samples, "turns": turns, "gains": gains_report,
-        "tree_line": chosen, "pressure_line": pressure, "selected": selected,
+        "tree_line": chosen, "selected": selected,
+        **({"staging_lines": {name: line for name, line in lines.items() if name != "tree"}}
+           if staging else {"pressure_line": approaches[0]}),
         **({"pressure_lines": {name: line for name, line in lines.items() if name.startswith("pressure")}}
            if len(approaches) > 1 else {}),
     }
