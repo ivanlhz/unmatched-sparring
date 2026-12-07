@@ -737,6 +737,7 @@ class EngineState:
         # the observer and the weights too: the placements are scored with the weights and the boosts offered depend on whose search it is
         # (`_boost_variants`), and two controllers of one process (ai_duel's A and B) share this cache: without them, one side's lists leaked into the other's search
         return (self.observer, self.weights, self._table_decks, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
+                tuple(st.hero.slug in g.fx.dsl_heroes for st in g.players),  # legacy saves may disable one interpreter
                 g.form(1 - g.turn) if self.phase == "start" else None,
                 tuple((f.fid, f.pos, f.hp, f.ranged) for f in g.fighters.values() if f.alive),  # public ranged mode can change (Rosie's Whizbang).
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
