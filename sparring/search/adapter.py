@@ -555,6 +555,10 @@ class EngineState:
         mine = self.game.players[observer]
         mine.hand.sort(key=lambda c: c.card_id)
         mine.deck.sort(key=lambda c: c.card_id)
+        # Card IDs in cached menus only have meaning within this
+        # table's deck numbering, including for any borrowed TRICK.
+        self._table_decks = tuple((st.hero.slug, st.full_set[0].card_id if st.full_set else None)
+                                  for st in self.game.players)
         self.observer = observer
         self.knowledge = knowledge or Knowledge()
         self.weights = weights or EvalWeights()
@@ -582,6 +586,7 @@ class EngineState:
         c.observer, c.knowledge, c.pending, c.weights = self.observer, self.knowledge, self.pending, self.weights
         c.phase, c.partial, c.variant, c._eval = self.phase, self.partial, self.variant, self._eval
         c._sampled = self._sampled
+        c._table_decks = self._table_decks
         c._public_attack = self._public_attack
         c._perfect_shot_prediction = self._perfect_shot_prediction
         return c
@@ -729,7 +734,7 @@ class EngineState:
                          and self._pack_presses(mover))
         # the observer and the weights too: the placements are scored with the weights and the boosts offered depend on whose search it is
         # (`_boost_variants`), and two controllers of one process (ai_duel's A and B) share this cache: without them, one side's lists leaked into the other's search
-        return (self.observer, self.weights, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
+        return (self.observer, self.weights, self._table_decks, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
                 g.form(1 - g.turn) if self.phase == "start" else None,
                 tuple((f.fid, f.pos, f.hp, f.ranged) for f in g.fighters.values() if f.alive),  # public ranged mode can change (Rosie's Whizbang).
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
