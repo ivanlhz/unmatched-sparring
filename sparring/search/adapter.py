@@ -52,6 +52,7 @@ from ..effects import ongoing
 from ..effects.inventions import INVENTION_WORTH
 from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
+from ..effects.events import attack_revealed
 from ..effects.modifiers import adjacent_only, plays_face_up
 from ..guard import boost_reach, guard_dest, free_steps, reach_from, strike_spots
 from ..state import ANUNG, EXHAUST_DAMAGE, Fighter, Game, PlayerState
@@ -541,6 +542,7 @@ class EngineState:
         self.knowledge = knowledge or Knowledge()
         self.weights = weights or EvalWeights()
         self.pending = pending
+        self._public_attack = pending[2].title if pending is not None and pending[2] is not None else None
         self.phase = phase
         self.partial: tuple = ()
         self.variant: str | None = None
@@ -560,6 +562,7 @@ class EngineState:
         c.observer, c.knowledge, c.pending, c.weights = self.observer, self.knowledge, self.pending, self.weights
         c.phase, c.partial, c.variant, c._eval = self.phase, self.partial, self.variant, self._eval
         c._sampled = self._sampled
+        c._public_attack = self._public_attack
         return c
 
     def player_to_move(self) -> int:
@@ -784,6 +787,7 @@ class EngineState:
         if kind == "defend":
             att, tgt, atk_card = self.pending
             self.pending = None
+            self._public_attack = None
             def_card = by_title(hand, move[1]) if move[1] is not None else None
             resolve_combat(g, g.fighters[att], g.fighters[tgt], atk_card, def_card)
         elif kind == "attack":
@@ -792,8 +796,14 @@ class EngineState:
             att, tgt = self.partial
             self.phase, self.partial = "action", ()
             g.use_action(attack=True, attack_on=tgt)
-            self.pending = (att, tgt, by_title(hand, move[2]))
-            g.fx.emit("attacked", g.fighters[att], g.fighters[tgt], self.pending[2])   # as Game._declare_attack does
+            attacker, target = g.fighters[att], g.fighters[tgt]
+            card = by_title(hand, move[2])
+            self.pending = (att, tgt, card)
+            # Match Game._declare_attack: observe the reveal before the
+            # attacked trigger (e.g. Uncanny Intuition spends its token).
+            disclosed = plays_face_up(card, g, attacker, target) or attack_revealed(g, target)
+            self._public_attack = card.title if disclosed else None
+            g.fx.emit("attacked", attacker, target, card)
         elif kind == "maneuver":
             self.phase, self.partial = "maneuver_place", (move[1],)
         elif kind == "place":
@@ -831,6 +841,10 @@ class EngineState:
         else:
             raise ValueError(f"unknown move: {move!r}")
         self._advance()
+
+    def defense_observation(self) -> str | None:
+        """The revealed title, never the hypothetical face-down card in pending."""
+        return self._public_attack if self.pending is not None else None
 
     def observe(self, move, viewer: int):
         if move[0] == "attack_card" and self.game.fighters[move[1]].owner != viewer:
