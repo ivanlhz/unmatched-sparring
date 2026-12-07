@@ -438,6 +438,32 @@ def test_the_bot_does_not_draw_when_the_hand_is_already_at_the_limit(bprd):
     assert len(g.players[0].hand) == g.hand_cap(0) and len(g.players[0].deck) == deck
 
 
+@pytest.mark.parametrize("observer", [0, 1])
+@pytest.mark.parametrize("situation", ["empty deck", "full hand", "can draw"])
+def test_search_models_the_same_end_of_turn_draw_as_the_live_bot(bprd, observer, situation):
+    from sparring.search.adapter import EngineState
+
+    g = mk(bprd)
+    pair(g, "bigfoot", "hellboy")
+    isolate(g)
+    g.controllers[0] = MedusaAI(0)
+    if situation == "empty deck":
+        g.players[0].discard.extend(g.players[0].deck)
+        g.players[0].deck.clear()
+    elif situation == "full hand":
+        hand_filler(g, 0, g.hand_cap(0))
+    life = g.hero(0).hp
+    size, available = len(g.players[0].hand), len(g.players[0].deck)
+    sim = EngineState(g, observer=observer).game
+    for side in (g, sim):
+        side.end_turn()
+        took_card = int(situation == "can draw")
+        assert side.turn == 1
+        assert side.hero(0).hp == life
+        assert len(side.players[0].deck) == available - took_card
+        assert len(side.players[0].hand) == size + took_card
+
+
 # ---------------------------------------------------------------- the bot plays the Jackalope's scheme with the Jackalope
 
 def test_the_ai_plays_jackalope_horns_with_the_jackalope_not_with_bigfoot(bprd):
