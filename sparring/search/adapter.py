@@ -622,6 +622,12 @@ class EngineState:
             return moves
         p = self.game.turn
         hand = self.game.players[p].hand
+        if not self._sampled:
+            # At the live root, scheme legality is public, but a preview's result
+            # need not be. E.g. a simulated reveal can act on the unseen top card.
+            # Only prune after the game is determinized; never preview the live
+            # opponent's real hand or deck just to decide whether to play a card.
+            return moves
 
         def spends_only(m) -> bool:
             if m[0] != "scheme" or m[2] is not None:
