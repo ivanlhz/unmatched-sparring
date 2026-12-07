@@ -23,5 +23,9 @@ def test_preview_of_unblockable_public_attack_leaves_real_rng_untouched():
     ctrl = IsmctsMedusa(0, config=SearchConfig(iterations=12))
     assert ctrl.choose_defense(g, attacker, victim, attack_card=card) is None
     assert ctrl.fallbacks == 0
+    assert ctrl.last_report.move == ("defend", None)
+    assert ctrl.last_report.iterations == 0
+    assert ctrl.last_report.visits == {("defend", None): 0}
+    assert ctrl.last_report.values == {}
     assert g.rng.getstate() == before
     assert [tuple(p.deck) for p in g.players] == decks
