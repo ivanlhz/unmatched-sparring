@@ -5310,7 +5310,7 @@ class Session:
         if None in cards:
             raise SessionError(t("err.unknown_card", err=next(r["id"] for r, c in zip(res, cards) if c is None)))
         in_play = self._bot_cards_in_play()
-        cards = [c for c in cards if c not in in_play]   # a scheme stopped at the panel still sits in the table hand
+        cards = [c for c in cards if c not in in_play and c not in st.discard]   # a scheme still at the panel or a discard still moving
         p = self.pending
         held = p.bot_card if p is not None and p.flow is None else None
         if held is not None and held not in cards and held not in st.discard:

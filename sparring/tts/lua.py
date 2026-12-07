@@ -895,7 +895,8 @@ def resolve_hand_row(guids: list[str], seat_color: str, *, identity, id_range: t
                      discard: str | None = None, face_down: bool = False,
                      spot: tuple[float, float, float] = (0.0, 0.0, 0.0), rot_y: float = 0,
                      deck_guid: str | None = None, deck_spot: tuple[float, float] | None = None,
-                     deck_zone: str | None = None, deck_radius: float = DECK_RADIUS, deck_bottom: bool = False) -> str:
+                     deck_zone: str | None = None, deck_radius: float = DECK_RADIUS, deck_bottom: bool = False,
+                     discard_rest: dict[str, tuple[float, float, float]] | None = None) -> str:
     """Closes the row of `show_hand_row`: returns to the seat's hand all the cards of the row (by GUID) except the
     one discarded, which goes to the discard `spot`. The discarded one is the card with GUID `discard` or, with `face_down`, THE ONLY card
     of the row that is face down (if there are 0 or several it moves nothing and returns `down`). Without `discard` or `face_down` it is
@@ -916,6 +917,10 @@ def resolve_hand_row(guids: list[str], seat_color: str, *, identity, id_range: t
         raise TypeError("deck_bottom is a boolean and needs deck_guid")
     own = _ours_lua(identity, id_range)
     pick = _guid(discard) if discard is not None else "nil"
+    discard_rest = discard_rest or {}
+    if set(discard_rest) - set(guids) or discard in discard_rest or face_down and discard_rest:
+        raise ValueError("additional discards must be distinct cards of the named row")
+    spent = ", ".join(f"[{_guid(g)}]={{{_f(x)}, {_f(y)}, {_f(z)}}}" for g, (x, y, z) in discard_rest.items())
     deck_check = ""
     if deck_guid is not None:                 # the deck is checked before anything moves: a failure moves nothing
         own += _deck_finder(deck_spot, deck_radius, deck_zone) + DECK_FUNCS + (BURY_LUA if deck_bottom else "")
@@ -970,11 +975,17 @@ elseif pick ~= nil then
 end
 {deck_check}local t = Player[{_color(seat_color)}].getHandTransform(1)
 local discarded, returned, lostChosen = false, {{}}, false
-local res = {{discarded = false, returned = returned, found = #objs, down = down}}
+local spent = {{{spent}}}
+local res = {{discarded = false, returned = returned, found = #objs, down = down, spent = {{}}}}
 for _, o in ipairs(objs) do
   local id = o.getData().CardID
   if o == chosen then
     {chosen_goes}
+  elseif spent[o.getGUID()] ~= nil then
+    local pos = spent[o.getGUID()]
+    o.setRotation(Vector(0, {_f(rot_y)}, 0))
+    o.setPosition(Vector(pos[1], pos[2], pos[3]))
+    table.insert(res.spent, id)
   else
     o.setRotation(Vector(0, t.rotation.y, 0))
     o.setPosition(t.position)
