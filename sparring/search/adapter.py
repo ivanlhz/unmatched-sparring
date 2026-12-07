@@ -678,6 +678,12 @@ class EngineState:
             if probe is not self and m[1] != "No, Really, I'm a Doctor":
                 return False
             card = by_title(hand, m[1])
+            # Confirm Suspicion can learn the rival's hand even if the
+            # named value misses. That is not a pure spend, and filtering
+            # on a sampled match would also give different menus for the
+            # same information. Only the public hand size matters here.
+            if card.title == "Confirm Suspicion" and probe.game.players[1 - p].hand:
+                return False
             return not is_medusa_card(card) and probe._pure_loss(p, card, m[3])
         return [m for m in moves if not spends_only(m)]
 
