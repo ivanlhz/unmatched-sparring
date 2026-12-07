@@ -673,6 +673,7 @@ class EngineState:
                 tuple((f.fid, f.pos, f.hp) for f in g.fighters.values() if f.alive),
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
+                tuple(f.move for f in g.own(g.turn)) if self.phase == "maneuver_place" else (),    # publicly changed move stats, e.g. Polymorphy.
                 g.fx.boost_bonus(g.turn) if self.phase == "maneuver_place" and self.partial[0] is not None else None,
                 g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
