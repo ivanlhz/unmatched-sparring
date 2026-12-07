@@ -8,6 +8,7 @@ from __future__ import annotations
 import random
 import time
 
+from .. import enraged
 from ..ai_medusa import MedusaAI, boost_effect_value
 from .adapter import EngineState, by_title, sidekick_plan
 
@@ -53,7 +54,9 @@ def pressure_actions(root, seed, deadline):
             break
         boost = by_title(hand, move[1]) if move[1] is not None else None
         boost_effect = boost_effect_value(state.game, p, boost) if boost else 0
-        titles = {c.title for c in hand if c != boost and c.can_attack}
+        # Use the same public card rule as the engine, not the printed
+        # type: Eredin may already be able to attack with Implacable.
+        titles = {c.title for c in hand if c != boost and enraged.may_attack_with(state.game, p, c)}
         if not titles:
             continue
         moved = state.clone()
