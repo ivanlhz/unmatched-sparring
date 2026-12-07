@@ -814,6 +814,39 @@ class EngineState:
         moves += [("maneuver", c.title if c else None) for c in self._boost_variants(p)]
         return moves
 
+    def resolve_pending(self, def_card, resolve=None) -> None:
+        """Resolve only the combat, before any automatic turn advancement.
+
+        The search and its combat-only ledger must agree on what was public
+        when a prediction was committed; the sampled hidden card is not it.
+        """
+        g = self.game
+        self._eval = None
+        resolve = resolve_combat if resolve is None else resolve
+        att, tgt, atk_card = self.pending
+        attacker, target = g.fighters[att], g.fighters[tgt]
+        predictor = None
+        if def_card is not None and def_card.title == "Elementary":
+            from ..ai_sherlock import predict_attack_value
+            known = (atk_card.value or 0) if self.defense_observation() is not None else None
+            predictor = g.controllers[target.owner]
+            predictor.elementary_prediction = predict_attack_value(g, target.owner, att, known)
+        shot = None
+        if atk_card.title == "Perfect Shot":
+            shot = g.controllers[attacker.owner]
+            n = self._perfect_shot_prediction
+            shot.perfect_shot_prediction = FACE_DOWN if n is None else n
+        self.pending = None
+        self._public_attack = None
+        self._perfect_shot_prediction = None
+        try:
+            resolve(g, attacker, target, atk_card, def_card)
+        finally:
+            if predictor is not None:
+                predictor.elementary_prediction = None
+            if shot is not None:
+                shot.perfect_shot_prediction = None
+
     def apply(self, move) -> None:
         g = self.game
         kind = move[0]
@@ -821,30 +854,7 @@ class EngineState:
         hand = g.players[p].hand
         self._eval = None
         if kind == "defend":
-            att, tgt, atk_card = self.pending
-            attacker, target = g.fighters[att], g.fighters[tgt]
-            def_card = by_title(hand, move[1]) if move[1] is not None else None
-            predictor = None
-            if def_card is not None and def_card.title == "Elementary":
-                from ..ai_sherlock import predict_attack_value
-                known = (atk_card.value or 0) if self.defense_observation() is not None else None
-                predictor = g.controllers[target.owner]
-                predictor.elementary_prediction = predict_attack_value(g, target.owner, att, known)
-            shot = None
-            if atk_card.title == "Perfect Shot":
-                shot = g.controllers[attacker.owner]
-                n = self._perfect_shot_prediction
-                shot.perfect_shot_prediction = FACE_DOWN if n is None else n
-            self.pending = None
-            self._public_attack = None
-            self._perfect_shot_prediction = None
-            try:
-                resolve_combat(g, attacker, target, atk_card, def_card)
-            finally:
-                if predictor is not None:
-                    predictor.elementary_prediction = None
-                if shot is not None:
-                    shot.perfect_shot_prediction = None
+            self.resolve_pending(by_title(hand, move[1]) if move[1] is not None else None)
         elif kind == "attack":
             self.phase, self.partial = "attack_card", (move[1], move[2])
         elif kind == "attack_card":

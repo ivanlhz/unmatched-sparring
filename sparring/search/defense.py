@@ -67,7 +67,6 @@ def ledger(root: EngineState, seed: int) -> dict:
     """move -> expected loss of the defender's side in the combat, in hit points: those its fighters lose (less those they recover), the
     cards its hand ends short of at `card_hp` each, and the hero falling. Empty when no attack card can be named."""
     me = root.player_to_move()
-    att, tgt, _ = root.pending
     moves = root.legal_moves()
     price = root.weights.card_hp or root.weights.defend_card_hp
     cards = beliefs(root)
@@ -80,11 +79,12 @@ def ledger(root: EngineState, seed: int) -> dict:
             world.commit(card)
             stream = rng.getrandbits(64)
             for move in moves:
-                g = world.clone().game
+                trial = world.clone()
+                g = trial.game
                 g.rng = random.Random(stream)       # the same shuffles and draws for every defense
                 mine = g.players[me]
                 hp, held = sum(f.hp for f in g.own(me)), len(mine.hand)      # of the fighters standing: one in the supply (a Clone) holds hit points too
-                resolve_combat(g, g.fighters[att], g.fighters[tgt], card, by_title(mine.hand, move[1]) if move[1] is not None else None)
+                trial.resolve_pending(by_title(mine.hand, move[1]) if move[1] is not None else None, resolve=resolve_combat)
                 lost = hp - sum(f.hp for f in g.own(me)) + price * (held - len(mine.hand))
                 loss[move] += weight / WORLDS * (lost + (FALLEN if g.winner == 1 - me else 0.0))
     return loss
