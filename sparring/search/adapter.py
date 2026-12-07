@@ -43,8 +43,8 @@ from math import comb, fsum, prod, sqrt
 
 from .. import ai_achilles, ai_blackbeard, ai_double, ai_elektra, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
-from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
-                         can_use, discard_cut, exhaustion_owed, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
+from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, SETUP_CARDS, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
+                         can_use, discard_cut, exhaustion_owed, finisher_plan, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
 from ..cards import Card, can_be_boost
 from ..combat import is_medusa_card, resolve_combat
 from ..controller import Controller
@@ -670,6 +670,14 @@ class EngineState:
         elektra_ready = (self.pending is None and g.turn == self.observer
                          and ai_elektra.is_hers(g, g.turn)
                          and ai_elektra.combo_ready(g, g.turn))
+        # Houdini only reserves his setup cards as BOOSTs while a finisher is
+        # still in his hand or not yet seen in a public pile. The fact that it
+        # remains is public plus own hand; never examine the unknown deck.
+        houdini_setup = False
+        if self.pending is None and self.phase == "action" and mover == self.observer and g.players[mover].hero.slug == "houdini":
+            hand = g.players[mover].hand
+            setup = next((c for c in hand if c.title in SETUP_CARDS), None)
+            houdini_setup = setup is not None and finisher_plan(g, mover, setup, hand) is not None
         # Defense options can change with Little Red's public basket even if
         # her hand, fighters and the newly announced attack are unchanged.
         basket_defense = self.pending is not None and "little-red-riding-hood" in g.fx.dsl_heroes and any(
@@ -688,7 +696,7 @@ class EngineState:
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
                 g.fx.may_attack(mover) if self.pending is None else None,    # Pact Of Freedom forbids the first attack action even with an unchanged hand and board.
-                mary_reserved, elektra_ready, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
+                mary_reserved, elektra_ready, houdini_setup, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
 
     def _kite_reads(self, p: int) -> tuple:
         """What `MedusaAI.survives_two_attacks` and `lethal_blows` read of the game besides the positions (`Model`: the rival's set less the CONTENTS of
