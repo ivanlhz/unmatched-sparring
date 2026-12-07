@@ -170,11 +170,19 @@ class IsmctsMedusa(Controller):
                                                           "via": "heuristic (exact second-attack value)"})
         return chosen
 
-    def choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None = None) -> Card | None:
+    def choose_defense_with_prediction(self, game: Game, attacker: Fighter, target: Fighter,
+                                       attack_card: Card, number: int) -> Card | None:
+        return self.choose_defense(game, attacker, target, attack_card, public_prediction=number)
+
+    def choose_defense(self, game: Game, attacker: Fighter, target: Fighter,
+                       attack_card: Card | None = None, *, public_prediction: int | None = None) -> Card | None:
         before = self.last_report
         self._overridden = False
         try:
-            card = self._choose_defense(game, attacker, target, attack_card)
+            if public_prediction is None:
+                card = self._choose_defense(game, attacker, target, attack_card)
+            else:
+                card = self._choose_defense(game, attacker, target, attack_card, public_prediction=public_prediction)
         except AssertionError:
             raise
         except Exception as exc:
@@ -195,9 +203,10 @@ class IsmctsMedusa(Controller):
                   **({"via": "snakeroot override (heuristic)"} if getattr(self, "_overridden", False) else {})}
         return self._search_journal(chosen, before)
 
-    def _choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None) -> Card | None:
+    def _choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None,
+                        *, public_prediction: int | None = None) -> Card | None:
         root = EngineState(game, observer=self.me, knowledge=self.knowledge(game),
-                           pending=(attacker.fid, target.fid, attack_card),
+                           pending=(attacker.fid, target.fid, attack_card), public_prediction=public_prediction,
                            weights=hero_weights(self.weights, game.players[self.me].hero.slug, self.explicit))
         forced = ("defend", None)
         if root.legal_moves() == [forced]:

@@ -53,6 +53,7 @@ from ..effects.inventions import INVENTION_WORTH
 from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
 from ..effects.events import attack_revealed
+from ..effects.ops_combat import FACE_DOWN, PREDICT_VALUES
 from ..effects.modifiers import adjacent_only, plays_face_up
 from ..guard import boost_reach, guard_dest, free_steps, reach_from, strike_spots
 from ..state import ANUNG, EXHAUST_DAMAGE, Fighter, Game, PlayerState
@@ -454,6 +455,7 @@ class SearchController(Controller):
         self.me = me
         self.state = state
         self.elementary_prediction: int | None = None
+        self.perfect_shot_prediction: int | None = None
 
     def choose_effect(self, game: Game, req):
         """Blackbeard's ransoms in the simulations are answered by `ai_blackbeard.ransom_pays`, for whichever seat is the opponent (29/11/2026: the
@@ -470,6 +472,9 @@ class SearchController(Controller):
             number = self.elementary_prediction if known is None else known
             if number is not None:
                 return [number]
+        if req.kind == "effect" and req.extra.get("face_down") == FACE_DOWN:
+            if self.perfect_shot_prediction is not None:
+                return [self.perfect_shot_prediction]
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
@@ -541,7 +546,7 @@ class EngineState:
 
     def __init__(self, game: Game, observer: int, knowledge: Knowledge | None = None,
                  pending: tuple[str, str, Card | None] | None = None, phase: str = "action",
-                 weights: EvalWeights | None = None):
+                 weights: EvalWeights | None = None, *, public_prediction: int | None = None):
         self.game = game.clone()
         self.game.controllers = {0: SearchController(0, self), 1: SearchController(1, self)}
         # own things in canonical order: with the same seed the decision does not depend on the real order of the deck or
@@ -554,6 +559,9 @@ class EngineState:
         self.weights = weights or EvalWeights()
         self.pending = pending
         self._public_attack = pending[2].title if pending is not None and pending[2] is not None else None
+        if public_prediction is not None:
+            assert self._public_attack == "Perfect Shot" and public_prediction in PREDICT_VALUES
+        self._perfect_shot_prediction = public_prediction
         self.phase = phase
         self.partial: tuple = ()
         self.variant: str | None = None
@@ -574,6 +582,7 @@ class EngineState:
         c.phase, c.partial, c.variant, c._eval = self.phase, self.partial, self.variant, self._eval
         c._sampled = self._sampled
         c._public_attack = self._public_attack
+        c._perfect_shot_prediction = self._perfect_shot_prediction
         return c
 
     def player_to_move(self) -> int:
@@ -809,13 +818,21 @@ class EngineState:
                 known = (atk_card.value or 0) if self.defense_observation() is not None else None
                 predictor = g.controllers[target.owner]
                 predictor.elementary_prediction = predict_attack_value(g, target.owner, att, known)
+            shot = None
+            if atk_card.title == "Perfect Shot":
+                shot = g.controllers[attacker.owner]
+                n = self._perfect_shot_prediction
+                shot.perfect_shot_prediction = FACE_DOWN if n is None else n
             self.pending = None
             self._public_attack = None
+            self._perfect_shot_prediction = None
             try:
                 resolve_combat(g, attacker, target, atk_card, def_card)
             finally:
                 if predictor is not None:
                     predictor.elementary_prediction = None
+                if shot is not None:
+                    shot.perfect_shot_prediction = None
         elif kind == "attack":
             self.phase, self.partial = "attack_card", (move[1], move[2])
         elif kind == "attack_card":
@@ -830,6 +847,12 @@ class EngineState:
             disclosed = plays_face_up(card, g, attacker, target) or attack_revealed(g, target)
             self._public_attack = card.title if disclosed else None
             g.fx.emit("attacked", attacker, target, card)
+            if card.title == "Perfect Shot" and g.fx.interprets(attacker.owner):
+                from ..ai_effects import predict_value
+                # Both modeled fighters follow the live bot's choice to
+                # announce. The estimate sees no hidden defense or draw.
+                self._perfect_shot_prediction = predict_value(g, attacker.owner)
+                self._public_attack = card.title
         elif kind == "maneuver":
             self.phase, self.partial = "maneuver_place", (move[1],)
         elif kind == "place":
@@ -868,9 +891,13 @@ class EngineState:
             raise ValueError(f"unknown move: {move!r}")
         self._advance()
 
-    def defense_observation(self) -> str | None:
-        """The revealed title, never the hypothetical face-down card in pending."""
-        return self._public_attack if self.pending is not None else None
+    def defense_observation(self) -> str | tuple[str, int] | None:
+        """Public attack title and announcement; never a face-down sample."""
+        if self.pending is None:
+            return None
+        if self._perfect_shot_prediction is not None:
+            return ("Perfect Shot", self._perfect_shot_prediction)
+        return self._public_attack
 
     def observe(self, move, viewer: int):
         if move[0] == "attack_card" and self.game.fighters[move[1]].owner != viewer:

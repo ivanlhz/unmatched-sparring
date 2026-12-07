@@ -2543,7 +2543,11 @@ class Session:
         (UNCANNY INTUITION, Perfect Shot), which is all it sees."""
         revealed = hidden.declare_attack(self, p, attack_card)
         self.read_bot_hand()
-        if revealed is not None:
+        number = p.prediction.get("value") if p.prediction is not None else None
+        with_prediction = getattr(self.ai, "choose_defense_with_prediction", None)
+        if revealed is not None and number is not None and with_prediction is not None:
+            card = with_prediction(self.game, p.attacker, p.target, revealed, number)
+        elif revealed is not None:
             card = self.ai.choose_defense(self.game, p.attacker, p.target, attack_card=revealed)
         else:
             card = self.ai.choose_defense(self.game, p.attacker, p.target)
