@@ -470,6 +470,9 @@ class SearchController(Controller):
             number = self.elementary_prediction if known is None else known
             if number is not None:
                 return [number]
+        if req.kind == "optional" and "rival_value" in req.extra:
+            from ..ai_sherlock import deduce_pays
+            return [deduce_pays(req.extra["rival_value"])]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
         if req.kind == "optional" and "ransom" in req.extra:        # Blackbeard's "unless N doubloons": the live rule, not the generic yes (which paid every ransom in every simulation)
