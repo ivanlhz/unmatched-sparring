@@ -18,6 +18,7 @@ from __future__ import annotations
 import random
 import time
 
+from .. import tricks
 from ..cards import Card
 from ..combat import resolve_combat
 from .adapter import EngineState, by_title
@@ -38,6 +39,10 @@ def beliefs(state: EngineState) -> list[tuple[Card, float]]:
     p = attacker.owner
     st = g.players[p]
     gone = g.public_outside_hidden(p)
+    # An opposing Loki's borrowed TRICK in our own hand is an actual
+    # physical copy outside his deck and hand, whether or not a peek is stale.
+    if tricks.in_game(g):
+        gone = [*gone, *(c for c in g.players[state.observer].hand if c in st.full_set)]
     known = [c for c in state.knowledge.known_in_hand.get(p, ()) if c not in gone]
     top = [c for c in state.knowledge.top_of_deck.get(p, ()) if c not in gone and c not in known]
     pool = [c for c in st.full_set if c not in gone and c not in known and c not in top]
