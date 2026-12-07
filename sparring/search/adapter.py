@@ -503,6 +503,14 @@ class SearchController(Controller):
             if not self.state._sampled and req.player != self.state.observer:
                 return [False]  # no legitimate rival hand in a pre-sample copy
             return [ai_wukong.summon_pays(EffectAI(req.player), game, req)]
+        if (req.kind == "optional" and req.player == self.me and req.card_id is None
+                and "doubloon_action" in req.extra and game.hero_def(req.player).slug == "blackbeard"):
+            # Match the live decision before spending a real resource;
+            # never consult the other seat's undeterminized hand.
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]
+            from ..ai_effects import EffectAI
+            return [ai_blackbeard.action_pays(EffectAI(req.player), game, req)]
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
