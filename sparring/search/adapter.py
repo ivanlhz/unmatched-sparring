@@ -52,7 +52,7 @@ from ..effects import ongoing
 from ..effects.inventions import INVENTION_WORTH
 from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
-from ..effects.modifiers import adjacent_only
+from ..effects.modifiers import adjacent_only, plays_face_up
 from ..guard import boost_reach, guard_dest, free_steps, reach_from, strike_spots
 from ..state import ANUNG, EXHAUST_DAMAGE, Fighter, Game, PlayerState
 from .lethal import known_lethal_reply
@@ -865,6 +865,15 @@ class EngineState:
         boost = rng.choice(boosts[1:]) if len(boosts) > 1 and rng.random() < ROLLOUT_BOOST_PROB else None
         return ("maneuver", boost.title if boost else None)
 
+    def can_be_face_down_attack(self, card: Card) -> bool:
+        """Filter hypotheticals using only the attacker, target and public card rules."""
+        g = self.game
+        attacker, target = (g.fighters[fid] for fid in self.pending[:2])
+        return (enraged.may_attack_with(g, attacker.owner, card)
+                and card.usable_by(attacker.name)
+                and g.attack_card_reaches(attacker, target, card)
+                and not plays_face_up(card, g, attacker, target))
+
     def determinize(self, observer: int, rng: random.Random) -> None:
         g = self.game
         self._eval = None
@@ -897,12 +906,12 @@ class EngineState:
                           key=lambda c: c.card_id)
             face_down = self.pending is not None and self.pending[2] is None and g.fighters[self.pending[0]].owner == p
             if face_down and not self.weights.hidden_attack:
-                attacker = g.fighters[self.pending[0]]
-                legal = [c for c in known if c.can_attack and c.usable_by(attacker.name)]
+                legal = list(filter(self.can_be_face_down_attack, known))
                 if not legal:
-                    legal = [c for c in pool if c.can_attack and c.usable_by(attacker.name)]
+                    legal = list(filter(self.can_be_face_down_attack, pool))
                 # out-of-sync discard (what is public does not explain the attack): any card of the pool, or of the whole deck
-                card = rng.choice(legal or pool or list(st.full_set))
+                card = rng.choice(legal or list(filter(self.can_be_face_down_attack, st.full_set))
+                                  or pool or list(st.full_set))
                 if card not in known:
                     known.append(card)
                     if card in pool:
@@ -934,12 +943,11 @@ class EngineState:
         hand holds, each card as likely as any other, so a hand with a known Fireball and four hidden cards plays it about one time in five and
         not every time. A hand that holds none (what is public does not explain the attack) is given one from the cards still unseen, in place of
         a sampled one; a pool without any, or a set that cannot attack, plays any card of the set."""
-        g = self.game
-        attacker = g.fighters[self.pending[0]]
-        usable = lambda cards: [c for c in cards if c.can_attack and c.usable_by(attacker.name)]
-        legal = usable(st.hand)
+        legal = list(filter(self.can_be_face_down_attack, st.hand))
         if not legal:
-            legal = usable(st.deck) or list(st.full_set)
+            legal = (list(filter(self.can_be_face_down_attack, st.deck))
+                     or list(filter(self.can_be_face_down_attack, st.full_set))
+                     or list(st.full_set))
             card = rng.choice(legal)
             if card in st.deck:
                 st.deck.remove(card)

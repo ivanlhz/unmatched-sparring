@@ -41,7 +41,8 @@ def beliefs(state: EngineState) -> list[tuple[Card, float]]:
     known = [c for c in state.knowledge.known_in_hand.get(p, ()) if c not in gone]
     top = [c for c in state.knowledge.top_of_deck.get(p, ()) if c not in gone and c not in known]
     pool = [c for c in st.full_set if c not in gone and c not in known and c not in top]
-    usable = lambda cards: [c for c in cards if c.can_attack and c.usable_by(attacker.name)]
+    def usable(cards):
+        return filter(state.can_be_face_down_attack, cards)
     places = max(0, len(st.hand) - len(known))
     maybe = [c for c in state.knowledge.possible_in_hand.get(p, ()) if c in pool]
     held = 0.0              # how many of the cards seen once, maybe gone face down, the hand still holds: any count between its bounds
