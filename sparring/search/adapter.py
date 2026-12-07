@@ -658,6 +658,10 @@ class EngineState:
         elektra_ready = (self.pending is None and g.turn == self.observer
                          and ai_elektra.is_hers(g, g.turn)
                          and ai_elektra.combo_ready(g, g.turn))
+        # Defense options can change with Little Red's public basket even if
+        # her hand, fighters and the newly announced attack are unchanged.
+        basket_defense = self.pending is not None and "little-red-riding-hood" in g.fx.dsl_heroes and any(
+            g.fx.may_defend_with(mover, c) for c in g.players[mover].hand)
         # the observer and the weights too: the placements are scored with the weights and the boosts offered depend on whose search it is
         # (`_boost_variants`), and two controllers of one process (ai_duel's A and B) share this cache: without them, one side's lists leaked into the other's search
         return (self.observer, self.weights, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
@@ -669,7 +673,7 @@ class EngineState:
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
-                mary_reserved, elektra_ready, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
+                mary_reserved, elektra_ready, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
 
     def _kite_reads(self, p: int) -> tuple:
         """What `MedusaAI.survives_two_attacks` and `lethal_blows` read of the game besides the positions (`Model`: the rival's set less the CONTENTS of
@@ -1042,7 +1046,7 @@ class EngineState:
         target = g.fighters[self.pending[1]]
         out, seen = [("defend", None)], set()
         for c in g.players[target.owner].hand:
-            if c.can_defend and c.usable_by(target.name) and c.title not in seen:
+            if (c.can_defend or g.fx.may_defend_with(target.owner, c)) and c.usable_by(target.name) and c.title not in seen:
                 seen.add(c.title)
                 out.append(("defend", c.title))
         return out

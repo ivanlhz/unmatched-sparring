@@ -2026,7 +2026,7 @@ class MedusaAI(Controller):
                 self._attack_harm = model.committed_harm_by_value(attacker, target)
                 self._attack_harm_fixed = model.committed_harm_by_value(attacker, target, uncancelable=True)
             best, best_v = None, None
-            options = [None] + [c for c in hand if c.can_defend and c.usable_by(target.name)]
+            options = [None] + [c for c in hand if (c.can_defend or game.fx.may_defend_with(target.owner, c)) and c.usable_by(target.name)]
             seen = set()
             self._defense_scores = scores = []
             self._second_loss = 0.0
