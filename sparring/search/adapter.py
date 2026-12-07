@@ -498,6 +498,15 @@ class SearchController(Controller):
             return [deduce_pays(req.extra["rival_value"])]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
+        if req.kind in ("optional", "cards", "order") and req.card_id is not None and game.players[req.player].hero.slug == "liz-sherman":
+            # Pyrotechnics is optional. Returning arbitrary cards predicts a
+            # hand loss the live bot wouldn't take, and ordering them
+            # differently changes what Wildfire can recover next turn.
+            owner = req.player if req.card_owner is None else req.card_owner
+            if owner == req.player and any(c.card_id == req.card_id and c.title == "Pyrotechnics"
+                                           for c in game.players[owner].full_set):
+                from ..ai_effects import EffectAI
+                return EffectAI(req.player).choose_effect(game, req)
         if req.kind == "optional" and "ransom" in req.extra:        # Blackbeard's "unless N doubloons": the live rule, not the generic yes (which paid every ransom in every simulation)
             from ..ai_effects import EffectAI           # ai_effects imports this module
             return [ai_blackbeard.ransom_pays(EffectAI(req.player), game, req)]
