@@ -129,6 +129,15 @@ class EffectRun:
             raise EffectError("no chooser given")
         return c
 
+    def revive_allies_only(self, player: int) -> bool:
+        """Whether the chooser belongs to the bot or one of its simulations."""
+        controller = self._game.controllers.get(player)
+        if getattr(controller, "human", False):
+            return False
+        chooser = self._choosers.get(player) if isinstance(self._choosers, dict) else self._choosers
+        return (getattr(controller, "revive_allies_only", False)
+                or getattr(chooser, "revive_allies_only", False))
+
     # ------------------------------------------------------------ running
     def step(self, game, choosers) -> Await | None:
         """Executes one op (or closes one finished list). Returns the Await when a chooser paused the run."""

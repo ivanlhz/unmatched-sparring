@@ -808,6 +808,8 @@ def beside_stake(game: Game, player: int) -> float:
 class MedusaAI(Controller):
     """No randomness of its own: ties are broken by id, so given the game (seed) it is deterministic."""
 
+    revive_allies_only = True
+
     def __init__(self, me: int = 0):
         self.me = me
         self._plan_moves: dict[str, int] = {}

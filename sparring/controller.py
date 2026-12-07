@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 class Controller:
     """Decisions the engine delegates to whoever drives each player (AI, script or bridge to the human)."""
 
+    revive_allies_only = False  # gameplay policy, not a limitation of the card itself
     human = False      # True: decides at the table, so the engine must never decide for it (effects choosers)
 
     def take_turn(self, game: "Game") -> None:

@@ -150,7 +150,7 @@ def defeated(game, f) -> bool:
     return any(spec.on_board for spec in game.players[f.owner].hero.fighters() if spec.fid == f.fid)
 
 
-def fighter_candidates(game, run, sel) -> tuple[list, bool]:
+def fighter_candidates(game, run, sel, *, only_owner: int | None = None) -> tuple[list, bool]:
     """FighterSel -> (candidates in engine order, pick_all)."""
     if isinstance(sel, str):
         sel = {"role": sel}
@@ -163,6 +163,8 @@ def fighter_candidates(game, run, sel) -> tuple[list, bool]:
     want_alive = sel.get("state", "alive") == "alive"      # "defeated" = dead on the board; reserve is neither
     out = []
     for f in pool:
+        if only_owner is not None and f.owner != only_owner:
+            continue
         if side == "own" and f.owner != owner or side == "enemy" and f.owner == owner:
             continue
         if kind == "hero" and not f.hero or kind == "sidekick" and f.hero:
@@ -244,11 +246,11 @@ def _near(game, run, sel) -> str | None:
     return None if ref is None or ref is game.hero(run.ctx.owner) else ref.fid       # the owner's hero keeps the generic prompt
 
 
-def pick_fighters(game, run, sel, chooser: int, prompt: str = "", **extra) -> list:
+def pick_fighters(game, run, sel, chooser: int, prompt: str = "", *, only_owner: int | None = None, **extra) -> list:
     """The fighters a selector designates. `pick: one` with several candidates asks `chooser`; with none it is
     empty (the op does nothing); `pick: all` returns every candidate (zero is fine). `extra` (the op name, its
     amount...) travels in the request so a bot can score the candidates for what is about to happen to them."""
-    cands, pick_all = fighter_candidates(game, run, sel)
+    cands, pick_all = fighter_candidates(game, run, sel, only_owner=only_owner)
     unknown = _path_unknown(game, run, sel)          # moved by hand: the human may also answer "nobody was passed"
     if pick_all and unknown and cands:               # "each fighter it moved through" along a path nobody saw: the human names them (Through Adversity)
         got = run.ask(game, "fighter", chooser, [f.fid for f in cands], 0, len(cands), prompt or "choose the fighters", **extra)

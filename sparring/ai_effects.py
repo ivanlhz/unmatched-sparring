@@ -121,7 +121,7 @@ def blind_clone(game: Game, me: int, rng: random.Random) -> Game:
     shadow.players[rival] = shell
     g = Game.clone(shadow)
     g.rng = rng
-    g.controllers = {0: Controller(), 1: Controller()}
+    g.controllers = {0: _SimulationController(), 1: _SimulationController()}
     shell = g.players[rival]                 # the clone's rival, still empty: filled below
     known = g.players[me].known
     # Active ONGOINGs are on the table, not in discard or any hidden zone.
@@ -174,8 +174,16 @@ class _KnownDefense(Model):
         return [(1.0, max(0, self.defense))]
 
 
+class _SimulationController(Controller):
+    """Controller-free rule previews still use the bot's revival policy."""
+
+    revive_allies_only = True
+
+
 class _SimChooser:
     """Answers the decisions inside a simulated effect: the same rules, but never a nested simulation."""
+
+    revive_allies_only = True
 
     def __init__(self, ai: "EffectAI"):
         self.ai = ai
@@ -937,7 +945,7 @@ class EffectAI:
             return self.evaluate(base, me)
         g = base.clone()
         g.rng = random.Random(0)
-        g.controllers = {0: Controller(), 1: Controller()}
+        g.controllers = {0: _SimulationController(), 1: _SimulationController()}
         try:
             ctx = Ctx(owner=owner, this_fid=g.hero(owner).fid, card_id=card.card_id if card else None, moment=label)
             run = EffectRun(copy.deepcopy(ops), ctx, label="sim")

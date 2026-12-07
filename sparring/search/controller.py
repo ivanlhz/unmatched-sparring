@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 
 
 class IsmctsMedusa(Controller):
+    revive_allies_only = True
+
     def __init__(self, me: int = 0, config: SearchConfig | None = None, weights: EvalWeights | None = None,
                  explicit: frozenset[str] = frozenset()):
         self.me = me

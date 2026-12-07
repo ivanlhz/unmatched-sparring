@@ -452,6 +452,8 @@ class BoxPricer:
 class SearchController(Controller):
     """Decisions delegated by the engine inside the simulation: fixed, cheap heuristics."""
 
+    revive_allies_only = True
+
     def __init__(self, me: int, state: "EngineState"):
         self.me = me
         self.state = state

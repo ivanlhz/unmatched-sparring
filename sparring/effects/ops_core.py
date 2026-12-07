@@ -466,12 +466,15 @@ def _swap(run, game, spec):
 @op("revive")
 def _revive(run, game, spec):
     chooser = _chooser(game, run, spec)
+    # Filter before automatic singleton resolution and before requesting a choice.
+    only_owner = chooser if run.revive_allies_only(chooser) else None
     if spec.get("interchangeable"):          # identical tokens: which one returns is no choice (the table adopts whichever the human lays)
-        cands = sorted(fighter_candidates(game, run, spec["target"])[0], key=lambda f: f.fid)
+        cands = sorted(fighter_candidates(game, run, spec["target"], only_owner=only_owner)[0], key=lambda f: f.fid)
         targets = [f for f in cands[:1] if not f.alive]
     else:
-        targets = [f for f in pick_fighters(game, run, spec["target"], chooser) if not f.alive]
-    _return_to_board(run, game, spec, "revive", targets, amount(game, run, spec["hp"]))
+        targets = [f for f in pick_fighters(game, run, spec["target"], chooser, only_owner=only_owner) if not f.alive]
+    if targets:
+        _return_to_board(run, game, spec, "revive", targets, amount(game, run, spec["hp"]))
 
 
 @op("summon")
