@@ -493,6 +493,16 @@ class SearchController(Controller):
             # suffer imaginary exhaustion or spend a draw at the hand cap.
             from ..ai_effects import EffectAI
             return [EffectAI._free_draw(game, req)]
+        if (req.kind == "optional" and req.player == self.me and req.card_id is None
+                and game.hero_def(req.player).slug == "sun-wukong"
+                and str(req.key).split("/", 1)[0] == "clone_summon"):
+            # A simulated Wukong should not pay a hit point that his
+            # controller would refuse, especially his last one.
+            from .. import ai_wukong
+            from ..ai_effects import EffectAI
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]  # no legitimate rival hand in a pre-sample copy
+            return [ai_wukong.summon_pays(EffectAI(req.player), game, req)]
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
