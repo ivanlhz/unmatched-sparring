@@ -692,6 +692,10 @@ def stake(game: Game, f: Fighter, prof: dict) -> float:
     owner's discard. The living pieces of a group (3 Harpies) share it: each carries 1/n^2 of it, so killing the
     first barely matters and the last one alive carries all (the cards die with it). Their attack threat is not
     shared (`kill_value`): each piece killed is one attacker less."""
+    # A fighter may already have fallen as a DURING cost before a late
+    # combat BOOST is offered. There is no remaining stake in that piece.
+    if not f.alive:
+        return 0.0
     left = unseen_copies(game, f.owner)
     total = sum(e["impact"] * max(0, min(e["copies"], left[e["title"]])) for e in prof["exclusive"] if e["impact"] > 0)
     # A revived former team leader now acts as a sidekick, but still
