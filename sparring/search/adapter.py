@@ -917,9 +917,10 @@ class EngineState:
                 legal = list(filter(self.can_be_face_down_attack, known))
                 if not legal:
                     legal = list(filter(self.can_be_face_down_attack, pool))
-                # out-of-sync discard (what is public does not explain the attack): any card of the pool, or of the whole deck
-                card = rng.choice(legal or list(filter(self.can_be_face_down_attack, st.full_set))
-                                  or pool or list(st.full_set))
+                # Recover from a table that disagrees with public piles without
+                # moving a discarded card into a sampled hand if a pool exists.
+                card = rng.choice(legal or pool or list(filter(self.can_be_face_down_attack, st.full_set))
+                                  or list(st.full_set))
                 if card not in known:
                     known.append(card)
                     if card in pool:
@@ -953,18 +954,21 @@ class EngineState:
         a sampled one; a pool without any, or a set that cannot attack, plays any card of the set."""
         legal = list(filter(self.can_be_face_down_attack, st.hand))
         if not legal:
-            legal = (list(filter(self.can_be_face_down_attack, st.deck))
-                     or list(filter(self.can_be_face_down_attack, st.full_set))
-                     or list(st.full_set))
+            top = set(self.knowledge.top_of_deck.get(self.game.fighters[self.pending[0]].owner, ()))
+            unknown_deck = [c for c in st.deck if c not in top]
+            legal = (list(filter(self.can_be_face_down_attack, unknown_deck))
+                     or unknown_deck or st.hand
+                     or list(filter(self.can_be_face_down_attack, st.full_set)) or list(st.full_set))
             card = rng.choice(legal)
-            if card in st.deck:
-                st.deck.remove(card)
-            swap = [c for c in st.hand if c not in known] or st.hand
-            if swap:
-                out = rng.choice(swap)
-                st.hand.remove(out)
-                st.deck.append(out)
-            st.hand.append(card)
+            if card not in st.hand:
+                if card in st.deck:
+                    st.deck.remove(card)
+                swap = [c for c in st.hand if c not in known] or st.hand
+                if swap:
+                    out = rng.choice(swap)
+                    st.hand.remove(out)
+                    st.deck.append(out)
+                st.hand.append(card)
         else:
             card = rng.choice(legal)
         self.pending = (self.pending[0], self.pending[1], card)
