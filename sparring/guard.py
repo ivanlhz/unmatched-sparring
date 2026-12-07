@@ -44,8 +44,8 @@ def boost_reach(game: Game, player: int) -> int:
     st = game.players[player]
     by_value = _boosts_cache.get(st.hero_name)
     if by_value is None:
-        base = game.maneuver_bonus(player)
-        steps = {c.card_id: c.boost + game.maneuver_bonus(player, c) - base for c in st.full_set if c.boost > 0}
+        base = game.maneuver_bonus(player, public=True)
+        steps = {c.card_id: c.boost + game.maneuver_bonus(player, c, public=True) - base for c in st.full_set if c.boost > 0}
         counts: dict[int, int] = {}
         for v in steps.values():
             counts[v] = counts.get(v, 0) + 1
