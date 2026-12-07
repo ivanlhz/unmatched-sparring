@@ -73,6 +73,21 @@ def test_a_rollout_answers_with_the_same_hit_point_weights_and_without_the_risk_
     assert answer == [ai_yennenga.archer_share(g, request(g, 5))] and answer[0] >= 1       # 5 on 3 life: she needs the Archers
 
 
+@pytest.mark.parametrize("observer", [0, 1])
+def test_search_split_prevents_false_lethal_in_simulated_combat(bprd, observer):
+    from sparring.search.adapter import EngineState
+
+    g, yen = scene(bprd, 3)
+    atk = foe_attack(g)
+    simulated = EngineState(g, observer=observer).game
+    simulated.attack(simulated.fighters["hellboy"], simulated.fighters[yen.fid], atk, None,
+                     values=(5 - atk.value, 0))
+
+    assert simulated.winner is None
+    assert simulated.fighters[yen.fid].alive
+    assert (3 - simulated.fighters[yen.fid].hp) + sum(2 - a.hp for a in archers(simulated)) == 5
+
+
 def test_the_default_answer_assigns_nothing_without_an_opinion(bprd):
     from sparring.effects.choose import TableChooser, default_answer
     g, yen = scene(bprd, 3)

@@ -376,7 +376,7 @@ def revivers(game: Game, player: int) -> list:
     return _REVIVERS[key]
 
 
-def can_return(game: Game, player: int, fighter) -> bool:
+def can_return(game: Game, player: int, fighter, *, public: bool = False) -> bool:
     """The not-alive `fighter` of `player` can still come back: a card in the deck or the hand revives it (one fallen on the board) or summons
     it (one still in the reserve, `select.defeated` tells them apart) and a living fighter can play that card. An ONGOING in play or a card in
     the discard pile is spent: only the deck and the hand count."""
@@ -388,18 +388,22 @@ def can_return(game: Game, player: int, fighter) -> bool:
         if fighter.name not in names and "*" not in names:
             continue
         if ids is None:
-            ids = {c.card_id for c in mine.deck} | {c.card_id for c in mine.hand}
+            if public:
+                spent = {c.card_id for c in mine.gone} | {game.fx.ongoing_card_id(player)}
+                ids = {c.card_id for c in mine.full_set if c.card_id not in spent}
+            else:
+                ids = {c.card_id for c in mine.deck} | {c.card_id for c in mine.hand}
         if card.card_id in ids and any(card.usable_by(f.name) for f in game.own(player)):
             return True
     return False
 
 
-def can_use(game: Game, player: int, card) -> bool:
+def can_use(game: Game, player: int, card, *, public: bool = False) -> bool:
     """Some fighter of `player` can play the card: a living one, or one that can still come back (`can_return`). Otherwise it is dead weight
     (a card of The Porter once he has fallen)."""
     if card.fighter == "any" or any(card.usable_by(f.name) for f in game.own(player)):
         return True
-    return any(card.usable_by(f.name) and can_return(game, player, f) for f in game.own(player, alive_only=False) if not f.alive)
+    return any(card.usable_by(f.name) and can_return(game, player, f, public=public) for f in game.own(player, alive_only=False) if not f.alive)
 
 
 def defence_keeper(game: Game, player: int, cards, key):
@@ -496,7 +500,8 @@ class Model:
     def __init__(self, game: Game, me: int):
         self.game, self.me, self.opp = game, me, 1 - me
         st = game.players[self.opp]
-        self.pool = [c for c in st.full_set if c not in st.gone]
+        gone = game.public_outside_hidden(self.opp)
+        self.pool = [c for c in st.full_set if c not in gone]
         self.n, self.h = len(self.pool), len(st.hand)
         self.voyages = voyage_count(game, self.opp)       # the rival's VOYAGE cards in its discard pile: +1 to each VOYAGE attack it plays
         self._cache: dict = {}
@@ -651,17 +656,27 @@ class Model:
         return sum(1 for c in self.pool if c.destiny)
 
 
-def play_signature(g: Game, me: int, card) -> tuple:
+def play_signature(g: Game, me: int, card, *, public: bool = False) -> tuple:
     """What a scheme may change, as comparable data, with the played card ignored (it moves from the hand to the
     discard pile): both players' cards (decks sorted: a shuffle that moved nothing is no change, but a rival deck top
     that was reordered does show up through the rival's unsorted deck), the pieces, the ONGOINGs, the statuses,
     modifiers and counters, and the draws."""
     ids = lambda cards: [c.card_id for c in cards if c.card_id != card.card_id]
     mine, rival = g.players[me], g.players[1 - me]
-    return (ids(mine.hand), sorted(ids(mine.deck)), ids(mine.discard), g.drawn[me],
-            ids(rival.hand), ids(rival.deck), ids(rival.discard),
-            [(fid, f.hp, f.pos, f.alive) for fid, f in sorted(g.fighters.items())],
-            [g.fx.ongoing_card_id(p) for p in (0, 1)], repr(g.fx.statuses), repr(g.fx.modifiers), repr(g.fx.counters))
+    # The opt-in live view is for narration, not search simulations. Never
+    # compare the hidden/virtual rival card identities or deck order there.
+    rival_zones = (len(rival.hand), len(rival.deck)) if public else (ids(rival.hand), ids(rival.deck))
+    snapshot = (ids(mine.hand), sorted(ids(mine.deck)), ids(mine.discard), g.drawn[me],
+                *rival_zones, ids(rival.discard),
+                [(fid, f.hp, f.pos, f.alive) for fid, f in sorted(g.fighters.items())],
+                [g.fx.ongoing_card_id(p) for p in (0, 1)], repr(g.fx.statuses), repr(g.fx.modifiers), repr(g.fx.counters))
+    if not public:
+        return snapshot
+    known = mine.known
+    seen = (tuple(sorted(known.seen)), tuple(sorted(known.possible)),
+            known.possible_lo, known.possible_hi, tuple(known.top_of_deck),
+            tuple(sorted(known.foreign)))
+    return snapshot + (seen,)
 
 
 def weight(t: Fighter) -> float:
@@ -687,10 +702,16 @@ def stake(game: Game, f: Fighter, prof: dict) -> float:
     owner's discard. The living pieces of a group (3 Harpies) share it: each carries 1/n^2 of it, so killing the
     first barely matters and the last one alive carries all (the cards die with it). Their attack threat is not
     shared (`kill_value`): each piece killed is one attacker less."""
+    # A fighter may already have fallen as a DURING cost before a late
+    # combat BOOST is offered. There is no remaining stake in that piece.
+    if not f.alive:
+        return 0.0
     left = unseen_copies(game, f.owner)
     total = sum(e["impact"] * max(0, min(e["copies"], left[e["title"]])) for e in prof["exclusive"] if e["impact"] > 0)
+    # A revived former team leader now acts as a sidekick, but still
+    # carries its printed leader profile, without sidekick-only metadata.
     total += sum(r["impact"] * (1 if r["kind"] == "ability" else max(0, min(r["copies"], left[r["source"]])))
-                 for r in prof["requires_alive"])
+                 for r in prof.get("requires_alive", ()))
     alive = sum(1 for x in game.own(f.owner) if x.name == f.name)
     return total / (alive * alive)
 
@@ -800,6 +821,8 @@ def beside_stake(game: Game, player: int) -> float:
 
 class MedusaAI(Controller):
     """No randomness of its own: ties are broken by id, so given the game (seed) it is deterministic."""
+
+    revive_allies_only = True
 
     def __init__(self, me: int = 0):
         self.me = me
@@ -1425,7 +1448,7 @@ class MedusaAI(Controller):
         beside = self.beside_hero_stake(game) > 0 and not self.can_hit_now(game)     # an attack to make now always beats standing next to the hero
         by_extra: dict[tuple, list[int]] = {}    # the best destinations depend only on the reach, not on the card
         for boost, cost in variants:
-            extra = (boost.boost if boost else 0) + game.maneuver_bonus(self.me, boost)        # + the hero's ability (Sinbad's VOYAGE cards)
+            extra = game.planned_maneuver_extra(self.me, boost)        # + the hero's ability (Sinbad's VOYAGE cards)
             places = boost is not None and game.fx.hero_rule(self.me, "maneuver_boost_places_hero")     # ESCAPE ARTIST
             if (extra, places) not in by_extra:
                 if places:
@@ -1887,7 +1910,7 @@ class MedusaAI(Controller):
         if a.kind == "attack":
             game.attack(game.fighters[a.fid], game.fighters[a.target], a.card)
         elif a.kind == "maneuver":
-            game.maneuver(me, a.moves, a.boost)
+            a.boost = game.maneuver(me, a.moves, a.boost)
         elif a.kind == "glance":
             game.play_scheme(me, game.hero(me), a.card, target=game.fighters[a.target])
         elif a.kind == "frenzy":
@@ -2026,7 +2049,7 @@ class MedusaAI(Controller):
                 self._attack_harm = model.committed_harm_by_value(attacker, target)
                 self._attack_harm_fixed = model.committed_harm_by_value(attacker, target, uncancelable=True)
             best, best_v = None, None
-            options = [None] + [c for c in hand if c.can_defend and c.usable_by(target.name)]
+            options = [None] + [c for c in hand if (c.can_defend or game.fx.may_defend_with(target.owner, c)) and c.usable_by(target.name)]
             seen = set()
             self._defense_scores = scores = []
             self._second_loss = 0.0

@@ -561,7 +561,10 @@ class Table:
             chosen = down[0]
         elif pick and chosen not in row:
             return {"discarded": False, "returned": [], "found": len(row), "down": len(down)}
-        returned = [i for i in row if i != chosen]
+        extra = re.search(r"local spent = \{([^\n]*)\}", s)
+        spent = [int(g[1:]) for g in re.findall(r'\["(\w+)"\]=', extra.group(1)) if int(g[1:]) in row] if extra else []
+        returned = [i for i in row if i != chosen and i not in spent]
+        self._later(lambda: self.bot_discard.extend(spent))
         for i in row:
             self.look_row.remove(i)
         if chosen is not None and "local deck = findDeck(" in s:      # the real script: onto the deck (under it with bury), never the pile
@@ -573,7 +576,7 @@ class Table:
         self.resolve_args = {"chosen": chosen, "returned": returned,
                              "spot": tuple(float(v) for v in spot.group(1).split(",")) if spot else None}
         return {"discarded": chosen if chosen is not None else False, "returned": returned, "found": len(row),
-                "down": len(down)}
+                "down": len(down), "spent": spent}
 
     def do_restore_use_hands(self, s):
         self.use_hands_restored = getattr(self, "use_hands_restored", 0) + 1

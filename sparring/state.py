@@ -64,6 +64,7 @@ class KnownHand:
     possible_hi: int = 0
     top_of_deck: list[int] = field(default_factory=list)
     foreign: list[int] = field(default_factory=list)   # Loki: CardIDs of HIS OWN TRICKs that lie in the rival's hand (public: played or discarded face up); never the rival's ids
+    public_top_to_holder: int | None = None  # explicit shared reveal/placement only
 
     def observe(self, cards: list[Card], turn_no: int) -> None:
         """Replaces what was known: a new look is the complete snapshot of the hand at that moment."""
@@ -132,23 +133,30 @@ class KnownHand:
         return [by_id[i] for i in self.foreign if i in by_id]
 
     # ---- known deck top
-    def set_top(self, ids: list[int]) -> None:
+    def set_top(self, ids: list[int], *, visible_to_holder:bool=False) -> None:
         self.top_of_deck = list(ids)
+        self.public_top_to_holder = ids[0] if ids and visible_to_holder else None
 
     def push_top(self, ids: list[int]) -> None:
         """`ids` (top first) were put on top of the deck in plain sight."""
         self.top_of_deck = list(ids) + self.top_of_deck
+        if ids:
+            self.public_top_to_holder=None
 
     def drop_top(self, card_id: int) -> None:
         """A card left the deck by a route that is not a draw: it is no longer part of the known prefix."""
         if card_id in self.top_of_deck:
             self.top_of_deck.remove(card_id)
+        if card_id==self.public_top_to_holder:
+            self.public_top_to_holder=None
 
     def clear_top(self) -> None:
         self.top_of_deck = []
+        self.public_top_to_holder=None
 
     def drawn(self, card: Card, turn_no: int) -> None:
         """The rival drew `card`; if it was the known top, it is now a seen card in their hand."""
+        self.public_top_to_holder=None
         if self.possible:        # a blind draw may bring back one of them; the identity is not looked at
             self.possible_hi = min(len(self.possible), self.possible_hi + 1)
         if not self.top_of_deck:
@@ -181,7 +189,7 @@ class KnownHand:
 
     def copy(self) -> "KnownHand":
         return KnownHand(list(self.seen), self.turn_no, list(self.possible), self.possible_lo, self.possible_hi,
-                         list(self.top_of_deck), list(self.foreign))
+                         list(self.top_of_deck), list(self.foreign), self.public_top_to_holder)
 
     def is_empty(self) -> bool:
         return not (self.seen or self.possible or self.top_of_deck or self.foreign)
@@ -197,6 +205,8 @@ class KnownHand:
             out["possible"] = {"ids": list(self.possible), "lo": self.possible_lo, "hi": self.possible_hi}
         if self.top_of_deck:
             out["top"] = list(self.top_of_deck)
+            if self.public_top_to_holder==self.top_of_deck[0]:
+                out["public_top_to_holder"]=self.public_top_to_holder
         if self.foreign:
             out["foreign"] = list(self.foreign)
         return out
@@ -207,7 +217,8 @@ class KnownHand:
         poss = raw.get("possible") or {}
         return cls([int(i) for i in raw.get("seen", [])], raw.get("turn_no"), [int(i) for i in poss.get("ids", [])],
                    int(poss.get("lo", 0)), int(poss.get("hi", 0)), [int(i) for i in raw.get("top", [])],
-                   [int(i) for i in raw.get("foreign", [])])
+                   [int(i) for i in raw.get("foreign", [])],
+                   int(raw["public_top_to_holder"]) if raw.get("public_top_to_holder") is not None else None)
 
 
 @dataclass
@@ -407,11 +418,16 @@ class Game:
     def counters(self, player: int) -> dict[str, int]:
         return {name: self.counter(player, name) for name in self.players[player].hero.counters}
 
-    def maneuver_bonus(self, player: int, boost: Card | None = None) -> int:
+    def maneuver_bonus(self, player: int, boost: Card | None = None, *, public: bool = False) -> int:
         """Spaces the hero's ability adds to each of `player`'s fighters in a Maneuver (Sinbad's VOYAGE cards); `boost` is the card
         a planner is about to spend, not yet in the discard pile."""
         from .effects.maneuver import maneuver_bonus
-        return maneuver_bonus(self, player, boost)
+        return maneuver_bonus(self, player, boost, public=public)
+
+    def planned_maneuver_extra(self, player: int, boost: Card | None = None, *, public: bool = False) -> int:
+        """Extra steps at the moment of planning, before the BOOST is spent."""
+        card_extra = boost.boost + self.fx.boost_bonus(player) if boost is not None else 0
+        return card_extra + self.maneuver_bonus(player, boost, public=public)
 
     def destiny_count(self, player: int) -> int:
         return self.counter(player, "destiny") if "destiny" in self.players[player].hero.counters else 0
@@ -526,15 +542,26 @@ class Game:
         """A card has left `owner`'s hand (played, discarded, lost): their rival stops counting on it."""
         self.players[1 - owner].known.forget(card)
 
+    def public_outside_hidden(self, player: int) -> list[Card]:
+        """Copies that are publicly outside this player's hand and deck."""
+        st = self.players[player]
+        gone = st.gone
+        active_id = self.fx.ongoing_card_id(player)
+        if active_id is None:
+            return gone
+        active = next((c for c in st.full_set if c.card_id == active_id), None)
+        return gone if active is None or active in gone else [*gone, active]
+
     def hidden_hand(self, viewer: int, hand_size: int | None = None) -> tuple[list[Card], list[Card], int]:
         """To sample `viewer`'s rival hand without cheating: (known cards, multiset of candidates
         for the rest, how many are left to draw). The candidates are the rival's cards that are in no
         public pile (discard) nor among the known ones; deck and hand are indistinguishable from outside."""
         rival = self.players[1 - viewer]
-        known = self.players[viewer].known.cards(rival)
+        gone = self.public_outside_hidden(1 - viewer)
+        known = [c for c in self.players[viewer].known.cards(rival) if c not in gone]
         size = len(rival.hand) if hand_size is None else hand_size
         pool = list(rival.full_set)
-        for c in (*rival.gone, *known):
+        for c in (*gone, *known):
             if c in pool:
                 pool.remove(c)
         return list(known), pool, max(0, size - len(known))
@@ -802,10 +829,16 @@ class Game:
         self.turn_no += 1
 
     # actions
-    def maneuver(self, player: int, moves: dict[str, int], boost_card: Card | None = None) -> None:
-        """Checked before anything is spent: the boost card and the movers (a RuleError leaves the game as it was)."""
+    def maneuver(self, player: int, moves: dict[str, int], boost_card: Card | None = None) -> Card | None:
+        """Draw, then BOOST if the selected card is still held; return the card actually spent.
+
+        Validate the declared card and movers before spending the action. The
+        draw can trigger a defeat and force discards before BOOST is possible.
+        """
         if boost_card is not None and not can_be_boost(boost_card):
             raise RuleError(t("err.no_boost_value", title=boost_card.title))
+        if boost_card is not None and boost_card not in self.players[player].hand:
+            raise RuleError(t("err.not_in_hand", title=boost_card.title, fid=self.hero(player).fid))
         for fid in moves:
             f = self.fighters.get(fid)
             if f is None or f.owner != player or not f.alive:
@@ -819,13 +852,16 @@ class Game:
             return
         moves = {fid: d for fid, d in moves.items() if fid not in alive0 or self.fighters[fid].alive}
         extra = 0
+        lost_boost = boost_card is not None and boost_card not in self.players[player].hand
+        if lost_boost:
+            boost_card = None
         if boost_card is not None:
             extra = boost_card.boost + self.fx.boost_bonus(player)
             self.discard_card(player, boost_card)
             self.fx.emit("card_boosted", player, boost_card)
             self.fx.boost_effects(player, boost_card)       # its BOOSTED WITH resolves before anything moves
             if self.winner is not None:
-                return
+                return boost_card
             moves = {fid: d for fid, d in moves.items() if self.fighters[fid].alive}      # Misdirection may have felled a mover
         placing = boost_card is not None and self.fx.hero_rule(player, "maneuver_boost_places_hero")
         for fid, dest in moves.items():
@@ -835,8 +871,12 @@ class Game:
             if placing and f.hero:
                 self.place_fighter(f, dest)       # ESCAPE ARTIST: boosting, the hero goes to any space instead of moving
             else:
-                self.move_fighter(f, dest, f.move + extra + self.maneuver_bonus(player))
+                steps = f.move + extra + self.maneuver_bonus(player)
+                if lost_boost and dest != f.pos and dest not in self.legal_moves(f, steps):
+                    continue  # actual unboosted maneuver: keep any still-legal destinations
+                self.move_fighter(f, dest, steps)
         self.fx.emit("after_maneuver", player)
+        return boost_card
 
     def play_scheme(self, player: int, fighter: Fighter, card: Card, target: Fighter | None = None,
                     choosers: dict | None = None):

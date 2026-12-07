@@ -214,6 +214,8 @@ class SyntheticChooser:
     the cheapest cards and take the best. It sees only what the game it is given holds: in the search that game is
     determinized, so a rival hand it ranks is the sampled one, never the real one."""
 
+    revive_allies_only = True
+
     def __init__(self, rng: random.Random | None = None, policy: str = "first"):
         if policy not in ("first", "random", KITE, *SCHEME_VARIANTS):
             raise ValueError(f"unknown policy {policy!r}")
@@ -392,6 +394,7 @@ class PresetChooser:
 
     def __init__(self, inner: Chooser, by_kind: dict[str, list]):
         self.inner, self.by_kind = inner, dict(by_kind)
+        self.revive_allies_only = getattr(inner, "revive_allies_only", False)
 
     def choose(self, game, req: ChoiceRequest) -> list | Await:
         if req.kind not in self.by_kind:

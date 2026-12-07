@@ -58,6 +58,12 @@ def test_the_lethal_risk_is_not_scaled_and_wong_weight_stays_zero():
 
 @pytest.mark.parametrize("hand,pos", POSITIONS)
 def test_strange_attacks_where_the_default_weights_did_not(hand, pos, monkeypatch):
+    # Isolate the caution profile: these positions were calibrated with
+    # Dark Pact declined. Its live simulation/policy has separate tests.
+    # Otherwise, a future change in the price of recycling a card can
+    # legitimately move these plans without changing anything in caution.
+    from sparring.ai_effects import EffectAI
+    monkeypatch.setattr(EffectAI, "_dark_pact", lambda *args: False)
     new = kinds(hand, pos).count("attack")
     monkeypatch.setattr(adapter, "HERO_EVAL", {})
     old = kinds(hand, pos).count("attack")

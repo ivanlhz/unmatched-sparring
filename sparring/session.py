@@ -2543,7 +2543,11 @@ class Session:
         (UNCANNY INTUITION, Perfect Shot), which is all it sees."""
         revealed = hidden.declare_attack(self, p, attack_card)
         self.read_bot_hand()
-        if revealed is not None:
+        number = p.prediction.get("value") if p.prediction is not None else None
+        with_prediction = getattr(self.ai, "choose_defense_with_prediction", None)
+        if revealed is not None and number is not None and with_prediction is not None:
+            card = with_prediction(self.game, p.attacker, p.target, revealed, number)
+        elif revealed is not None:
             card = self.ai.choose_defense(self.game, p.attacker, p.target, attack_card=revealed)
         else:
             card = self.ai.choose_defense(self.game, p.attacker, p.target)
@@ -4124,7 +4128,7 @@ class Session:
     def _scheme_idle(self, act, sig_before: tuple | None) -> bool:
         """The scheme changed nothing but its own action (`play_signature`): cards of both players, pieces, ONGOINGs,
         statuses, modifiers, counters and draws."""
-        return sig_before is not None and sig_before == play_signature(self.game, self.bot, act.card)
+        return sig_before is not None and sig_before == play_signature(self.game, self.bot, act.card, public=True)
 
     def _action_text(self, act, seen: int, before: dict, hp0: dict[str, float], sig_before: tuple | None = None,
                      actions0: int | None = None, fx_before: dict | None = None) -> str:
@@ -4329,7 +4333,7 @@ class Session:
                 exhausting = act.kind == "maneuver" and not g.players[self.bot].deck
                 fx_before = bot_effects.snapshot(self)
                 actions0 = g.actions_left
-                sig_before = play_signature(g, self.bot, act.card) if act.kind == "scheme" else None
+                sig_before = play_signature(g, self.bot, act.card, public=True) if act.kind == "scheme" else None
                 if act.kind in ("scheme", "glance", "frenzy"):
                     self.zoom_ids.add(act.card.card_id)       # the human reads it when it leaves the hand for the discard
                 self.ai.execute(g, act)
@@ -5310,7 +5314,7 @@ class Session:
         if None in cards:
             raise SessionError(t("err.unknown_card", err=next(r["id"] for r, c in zip(res, cards) if c is None)))
         in_play = self._bot_cards_in_play()
-        cards = [c for c in cards if c not in in_play]   # a scheme stopped at the panel still sits in the table hand
+        cards = [c for c in cards if c not in in_play and c not in st.discard]   # a scheme still at the panel or a discard still moving
         p = self.pending
         held = p.bot_card if p is not None and p.flow is None else None
         if held is not None and held not in cards and held not in st.discard:

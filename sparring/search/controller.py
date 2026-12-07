@@ -24,6 +24,7 @@ from ..controller import Controller
 from ..state import Fighter, Game
 from .adapter import EngineState, EvalWeights, hero_weights, Knowledge, by_title, plan_frenzy, reach, sidekick_plan
 from .defense import settle
+from .adapter import search_attack_titles
 from .plans import compare_plans
 from .ismcts import ISMCTS, SearchConfig, SearchReport
 
@@ -32,6 +33,8 @@ log = logging.getLogger(__name__)
 
 
 class IsmctsMedusa(Controller):
+    revive_allies_only = True
+
     def __init__(self, me: int = 0, config: SearchConfig | None = None, weights: EvalWeights | None = None,
                  explicit: frozenset[str] = frozenset()):
         self.me = me
@@ -169,11 +172,19 @@ class IsmctsMedusa(Controller):
                                                           "via": "heuristic (exact second-attack value)"})
         return chosen
 
-    def choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None = None) -> Card | None:
+    def choose_defense_with_prediction(self, game: Game, attacker: Fighter, target: Fighter,
+                                       attack_card: Card, number: int) -> Card | None:
+        return self.choose_defense(game, attacker, target, attack_card, public_prediction=number)
+
+    def choose_defense(self, game: Game, attacker: Fighter, target: Fighter,
+                       attack_card: Card | None = None, *, public_prediction: int | None = None) -> Card | None:
         before = self.last_report
         self._overridden = False
         try:
-            card = self._choose_defense(game, attacker, target, attack_card)
+            if public_prediction is None:
+                card = self._choose_defense(game, attacker, target, attack_card)
+            else:
+                card = self._choose_defense(game, attacker, target, attack_card, public_prediction=public_prediction)
         except AssertionError:
             raise
         except Exception as exc:
@@ -194,11 +205,16 @@ class IsmctsMedusa(Controller):
                   **({"via": "snakeroot override (heuristic)"} if getattr(self, "_overridden", False) else {})}
         return self._search_journal(chosen, before)
 
-    def _choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None) -> Card | None:
+    def _choose_defense(self, game: Game, attacker: Fighter, target: Fighter, attack_card: Card | None,
+                        *, public_prediction: int | None = None) -> Card | None:
         root = EngineState(game, observer=self.me, knowledge=self.knowledge(game),
-                           pending=(attacker.fid, target.fid, attack_card),
+                           pending=(attacker.fid, target.fid, attack_card), public_prediction=public_prediction,
                            weights=hero_weights(self.weights, game.players[self.me].hero.slug, self.explicit))
-        if root.pending is None:              # the attack known (face up) and no defense card: the root resolved it
+        forced = ("defend", None)
+        if root.legal_moves() == [forced]:
+            # Record the only legal choice without walking any part of the
+            # pending live combat (and without inventing search statistics).
+            self.last_report = SearchReport(forced, 0, 0.0, {forced: 0})
             return None
         move = self._decide(root)[0]
         move = settle(root, self.last_report, move, self.config.seed)
@@ -223,12 +239,19 @@ class IsmctsMedusa(Controller):
             fighter = game.fighters[first[1]]
             titles = list(dict.fromkeys(c.title for c in hand if enraged.may_attack_with(game, self.me, c) and c.usable_by(fighter.name)
                                         and game.attack_card_reaches(fighter, game.fighters[first[2]], c)))
-            card = sub["attack_card"][2] if "attack_card" in sub else titles[0]
+            if "attack_card" in sub:
+                card=sub["attack_card"][2]
+            else:
+                # The adapter omits automatically resolved singleton steps. A
+                # merely playable card can be reserved by the search (e.g.
+                # Speak Three Times); reconstruct the same eligible singleton.
+                allowed=search_attack_titles(game,self.me,fighter,game.fighters[first[2]],self.me)
+                card=allowed[0] if len(allowed)==1 else titles[0]
             return Act("attack", fid=first[1], target=first[2], card=by_title(hand, card))
         if kind == "maneuver":
             boost = by_title(hand, first[1]) if first[1] is not None else None
             _, dest, policy = sub.get("place", ("place", hero.pos, "stay"))
-            extra = (boost.boost if boost else 0) + game.maneuver_bonus(self.me, boost)
+            extra = game.planned_maneuver_extra(self.me, boost, public=True)
             plan = sidekick_plan(game, self.me, extra, policy, hero_dest=dest)
             if boost is not None and self._boost_is_idle(game, boost, dest, policy, plan):
                 boost = None        # the same squares without the card: spending it is a pure loss (Elektra's 2nd maneuver, 12:08)
@@ -249,7 +272,7 @@ class IsmctsMedusa(Controller):
         hero = game.hero(self.me)
         if game.fx.hero_rule(self.me, "maneuver_boost_places_hero") or boost_effect_value(game, self.me, boost) > 0:
             return False
-        bare = game.maneuver_bonus(self.me, None)
+        bare = game.maneuver_bonus(self.me, public=True)
         if dest != hero.pos and dest not in reach(game, hero, hero.move + bare):
             return False
         return sidekick_plan(game, self.me, bare, policy, hero_dest=dest) == plan

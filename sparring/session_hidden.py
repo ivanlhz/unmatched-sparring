@@ -351,21 +351,28 @@ def close_row(session, value: list, ok: bool) -> None:
     # the bot's hand: the row returns what it holds and the discard reaches the pile through the reconciliation
     in_row = card is not None and card.card_id in look["ids"]
     guid = look["guids"][look["ids"].index(card.card_id)] if in_row and dest != "hand" else None
+    # A resumed combat can spend other cards of the exposed hand (e.g. a BOOST).
+    # Never send those into the hand zone before trying to discard them.
+    order = {c.card_id: i for i, c in enumerate(st.discard)}
+    spent = {cid: g for cid, g in zip(look["ids"], look["guids"]) if cid in order and g != guid}
     session.look = None
     if cfg.batch:
-        session._expect_hand = (cfg.bot_seat, len(look["ids"]) - (1 if guid else 0))
+        session._expect_hand = (cfg.bot_seat, len(look["ids"]) - (1 if guid else 0) - len(spent))
     op = session._w(lua.resolve_hand_row(look["guids"], cfg.bot_seat, identity=session._identity(),
                                          id_range=cfg.bot_card_ids, discard=guid, spot=spot,
                                          rot_y=cfg.bot_discard_rot_y,
                                          deck_guid=cfg.bot_deck_guid if guid and dest in ("deck", "bottom") else None,
                                          deck_bottom=dest == "bottom" and guid is not None,
                                          deck_spot=session._deck_kw()["spot"], deck_zone=cfg.bot_deck_zone,
-                                         deck_radius=cfg.deck_radius), DOMAIN)
+                                         deck_radius=cfg.deck_radius,
+                                         discard_rest={g: session._discard_slot(order[cid]) for cid, g in spent.items()}), DOMAIN)
+    session.bot_discarded.update(spent)
+    session.fx_in_flight.update(spent)
     if guid and dest == "discard":
         session.bot_discarded.add(card.card_id)   # the reconciliation of this same script must not move it again
     if guid:
         session.fx_in_flight.add(card.card_id)    # nor the projection of a human scheme's step (E2): the row moved it
-    session._post.append(lambda: _row_closed(session, op, card, dest if guid else "hand", look))
+    session._post.append(lambda: _row_closed(session, op, card, dest if guid else "hand", look, spent))
     if dest == "discard":
         session.say(t("hidden.close.discard_row" if in_row else "hidden.close.discard_hand", card=card.title),
                     ChatKind.SCHEME)
@@ -406,7 +413,7 @@ def _hits_taken(game, player: int, look: dict) -> str:
     return t("common.and").join(t("hidden.hit", name=name, n=n) for name, n in lost if n > 0)
 
 
-def _row_closed(session, op, card, dest: str, look: dict) -> bool:
+def _row_closed(session, op, card, dest: str, look: dict, spent=()) -> bool:
     """Check at the end of the button: the table did what the engine already counted. If not, the table wins at
     the next read (the bot's discard debt is reconciled, the rest is asked by hand)."""
     try:
@@ -415,12 +422,15 @@ def _row_closed(session, op, card, dest: str, look: dict) -> bool:
         fail = None if done else t("hidden.fail.not_in_row")
     except _ERRORS as e:
         fail = t("hidden.fail.error", error=e)
-    if fail is None and dest == "discard" and not session._settle(lambda: card.card_id in session._table_discard()):
-        fail = t("hidden.fail.not_in_discard", card=card.title)
+    expected = set(spent) | ({card.card_id} if dest == "discard" else set())
+    if fail is None and spent and set(res.get("spent") or ()) != set(spent):
+        fail = t("hidden.fail.not_in_row")
+    if fail is None and expected and not session._settle(lambda: expected <= session._table_discard()):
+        fail = t("hidden.fail.not_in_discard", card=card.title if dest == "discard" else ", ".join(
+            c.title for c in session.game.players[session.bot].discard if c.card_id in spent))
     if fail is not None:
         session.restore_row_hands(look["guids"])
-        if dest == "discard":
-            session.bot_discarded.discard(card.card_id)
+        session.bot_discarded.difference_update(expected)
         session._mark_dirty()
         where = "" if dest == "hand" else t(f"hidden.fail.where_{dest}", card=card.title)
         session.say(t("hidden.fail.row", fail=fail, where=where), ChatKind.WARNING)

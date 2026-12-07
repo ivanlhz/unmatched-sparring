@@ -121,12 +121,15 @@ def blind_clone(game: Game, me: int, rng: random.Random) -> Game:
     shadow.players[rival] = shell
     g = Game.clone(shadow)
     g.rng = rng
-    g.controllers = {0: Controller(), 1: Controller()}
+    g.controllers = {0: _SimulationController(), 1: _SimulationController()}
     shell = g.players[rival]                 # the clone's rival, still empty: filled below
     known = g.players[me].known
-    sure = [c for c in known.cards(shell)]
-    top = [c for c in known.top(shell) if c not in sure]
-    pool = [c for c in sorted(shell.full_set, key=lambda c: c.card_id) if c not in shell.gone]
+    # Active ONGOINGs are on the table, not in discard or any hidden zone.
+    # This also invalidates a stale observation of that card before it was played.
+    outside = g.public_outside_hidden(rival)
+    sure = [c for c in known.cards(shell) if c not in outside]
+    top = [c for c in known.top(shell) if c not in sure and c not in outside]
+    pool = [c for c in sorted(shell.full_set, key=lambda c: c.card_id) if c not in outside]
     for c in sure:
         if c in pool:
             pool.remove(c)
@@ -171,8 +174,16 @@ class _KnownDefense(Model):
         return [(1.0, max(0, self.defense))]
 
 
+class _SimulationController(Controller):
+    """Controller-free rule previews still use the bot's revival policy."""
+
+    revive_allies_only = True
+
+
 class _SimChooser:
     """Answers the decisions inside a simulated effect: the same rules, but never a nested simulation."""
+
+    revive_allies_only = True
 
     def __init__(self, ai: "EffectAI"):
         self.ai = ai
@@ -804,7 +815,10 @@ class EffectAI:
         its keep value, weighted by how soon the deck brings it back) outweighs the hit point (`W_MEDUSA_HP`)."""
         pact, me = req.extra["pact"], req.player
         hero = game.fighters[pact["fighter"]]
-        dmg = pact["damage"]
+        # Price the effect's actual public cost, including ongoing
+        # modifiers and prevention, before evaluating the optional draw.
+        dmg = (0 if game.effect_shield.get(hero.owner) == game.turn_no
+               else max(0, game.fx.adjust_damage(hero, pact["damage"], "effect")))
         left = hero.hp - dmg
         if left < PACT_FLOOR:
             return False
@@ -897,7 +911,7 @@ class EffectAI:
         junk = min(hand, key=lambda c: (keep_value(c, hand), c.card_id))
         rest = [c for c in hand if c is not junk]
         if "gains_action" in req.extra:
-            return any(c.can_attack or c.is_scheme for c in rest)
+            return game.fx.can_gain_actions(game.turn) and any(c.can_attack or c.is_scheme for c in rest)
         return req.extra["cancels"] > 0 and keep_value(junk, hand) <= CANCEL_MAX_KEEP
 
     @staticmethod
@@ -934,7 +948,7 @@ class EffectAI:
             return self.evaluate(base, me)
         g = base.clone()
         g.rng = random.Random(0)
-        g.controllers = {0: Controller(), 1: Controller()}
+        g.controllers = {0: _SimulationController(), 1: _SimulationController()}
         try:
             ctx = Ctx(owner=owner, this_fid=g.hero(owner).fid, card_id=card.card_id if card else None, moment=label)
             run = EffectRun(copy.deepcopy(ops), ctx, label="sim")

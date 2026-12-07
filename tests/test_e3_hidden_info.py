@@ -490,6 +490,11 @@ def test_perfect_shot_by_the_human_asks_the_prediction_at_revelar_before_the_bot
     twin = twin_session(session, cfg, saved)
     assert twin._paused()[0] == "predict" and twin.panel_labels() == labels
     monkeypatch.setattr(twin.ai, "choose_defense", session.ai.choose_defense)
+    public = []
+    def with_prediction(g, attacker, target, card, number):
+        public.append((card.title, number))
+        return twin.ai.choose_defense(g, attacker, target, attack_card=card)
+    monkeypatch.setattr(twin.ai, "choose_defense_with_prediction", with_prediction, raising=False)
     hp = twin.game.fighters["hellboy"].hp
     if pick == FACE_DOWN:
         click(twin, table, Event.CHOICE, {"i": 6})                       # page 2: 5, 6, 7, Face down
@@ -506,6 +511,7 @@ def test_perfect_shot_by_the_human_asks_the_prediction_at_revelar_before_the_bot
     # 29/10; nothing when it is face down) and the combat resolves in the same click
     assert twin.pending is None and twin._paused() is None
     assert [c.title if c else None for c in defended] == [None if pick == FACE_DOWN else "Perfect Shot"]
+    assert public == ([] if pick == FACE_DOWN else [("Perfect Shot", 0 if pick == 1 else 3)])
     assert said(msgs, "Perfect Shot (+2)") is (extra == 2)
     assert twin.game.fighters["hellboy"].hp == hp - 3 - extra + 2, "3 (+2 if predicted), then On Earth heals 2 (lost)"
     assert human_reads(table) == []

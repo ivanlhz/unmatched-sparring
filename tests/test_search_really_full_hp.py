@@ -150,3 +150,21 @@ def test_the_verdict_changes_with_the_health_it_is_keyed_on():
     hurt = g.clone()
     hurt.fighters["strange"].hp = 6
     assert scheme_moves(ai, g) == [] and [m[1] for m in scheme_moves(ai, hurt)] == [REALLY]
+
+
+def test_root_heal_verdict_does_not_read_the_real_rival_cards():
+    class Opaque:
+        def __getattr__(self, field):
+            raise AssertionError(f"real rival card inspected: {field}")
+
+    ai, g = table()
+    for hurt in (False, True):
+        sample = g.clone()
+        if hurt:
+            sample.fighters["strange"].hp = 6
+        rival=sample.players[1]
+        rival.hand=[Opaque() for _ in rival.hand]
+        rival.deck=[Opaque() for _ in rival.deck]
+        before=sample.rng.getstate()
+        assert bool(scheme_moves(ai,sample)) is hurt
+        assert sample.rng.getstate()==before

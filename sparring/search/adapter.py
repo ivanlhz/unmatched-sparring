@@ -43,16 +43,18 @@ from math import comb, fsum, prod, sqrt
 
 from .. import ai_achilles, ai_blackbeard, ai_double, ai_elektra, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
-from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
-                         can_use, discard_cut, exhaustion_owed, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
+from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, SETUP_CARDS, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
+                         can_return, can_use, discard_cut, exhaustion_owed, finisher_plan, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
 from ..cards import Card, can_be_boost
 from ..combat import is_medusa_card, resolve_combat
 from ..controller import Controller
 from ..effects import ongoing
-from ..effects.inventions import INVENTION_WORTH
+from ..effects.inventions import INVENTION_WORTH, spec_of as invention_spec
 from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
-from ..effects.modifiers import adjacent_only
+from ..effects.events import attack_revealed
+from ..effects.ops_combat import FACE_DOWN, PREDICT_VALUES
+from ..effects.modifiers import adjacent_only, plays_face_up
 from ..guard import boost_reach, guard_dest, free_steps, reach_from, strike_spots
 from ..state import ANUNG, EXHAUST_DAMAGE, Fighter, Game, PlayerState
 from .lethal import known_lethal_reply
@@ -284,12 +286,15 @@ UNSEEN_BEST, UNSEEN_MEAN = 1.0, 2.0     # `EvalWeights.unseen`: the i-th best at
 NO_ATTACK = -1      # in `unseen_values`: a card that cannot attack with that fighter (it still takes a place in the hand)
 
 
-def unseen_values(st: PlayerState, fighter_name: str, piles: bool = False) -> tuple[int, ...]:
-    """The cards `st` may still hold in its hand or deck (its set minus the discard pile and what was removed: public), as the attack value
+def unseen_values(st: PlayerState, fighter_name: str, piles: bool = False, *, active_id: int | None = None) -> tuple[int, ...]:
+    """The cards `st` may still hold in its hand or deck (public piles and the active card excluded), as the attack value
     each gives `fighter_name`, best first; `NO_ATTACK` for the ones that cannot attack with it."""
     gone = frozenset(c.card_id for c in st.gone)
+    if active_id is not None:
+        gone |= {active_id}
     bonus = pile_bonus(st) if piles else 0
-    key = (st.hero_name, fighter_name, gone, bonus)
+    # Distinct tables can use the same public ID for different printed cards.
+    key = (st.hero.slug, st.full_set[0].card_id if st.full_set else None, fighter_name, gone, bonus)
     v = _unseen_values_cache.get(key)
     if v is None:
         if len(_unseen_values_cache) >= MOVES_CACHE_MAX:
@@ -447,9 +452,13 @@ class BoxPricer:
 class SearchController(Controller):
     """Decisions delegated by the engine inside the simulation: fixed, cheap heuristics."""
 
+    revive_allies_only = True
+
     def __init__(self, me: int, state: "EngineState"):
         self.me = me
         self.state = state
+        self.elementary_prediction: int | None = None
+        self.perfect_shot_prediction: int | None = None
 
     def choose_effect(self, game: Game, req):
         """Blackbeard's ransoms in the simulations are answered by `ai_blackbeard.ransom_pays`, for whichever seat is the opponent (29/11/2026: the
@@ -459,8 +468,104 @@ class SearchController(Controller):
         (`ai_pandora.keep_revealing`), for whichever seat plays her: the generic answer to an optional is yes, which walked every simulated
         turn of hers into three feathers (2 to 6 damage a turn over 12 seeds, against 0 in 11 for the live rule: reviewer's probe, 29/11/2026),
         so at 6 hit points or less every line had her dead on her next turn. Anything else keeps the generic answer (None)."""
+        if req.kind == "effect" and req.extra.get("elementary"):
+            # A double attack's second part is already public. The first
+            # prediction, when necessary, was fixed before cards resolved.
+            known = req.extra.get("known_value")
+            number = self.elementary_prediction if known is None else known
+            if number is not None:
+                return [number]
+        if req.kind == "effect" and req.extra.get("face_down") == FACE_DOWN:
+            if self.perfect_shot_prediction is not None:
+                return [self.perfect_shot_prediction]
+        if req.kind == "amount" and req.extra.get("queens"):
+            # The combat values and treasury are public at the DURING
+            # moment. Pay the live price, not the generic one coin.
+            from ..ai_effects import EffectAI
+            return [ai_blackbeard.queens_amount(EffectAI(req.player), game, req)]
+        if req.kind == "amount" and req.extra.get("assign"):
+            # Reuse the lightweight rollout split for damage resolved by
+            # ControllerChooser as well as by SyntheticChooser.
+            from ..ai_yennenga import archer_share
+            return [archer_share(game, req)]
+        if req.kind == "optional" and "draws" in req.extra and req.extra.get("draws_at") == "end_of_turn":
+            # Use the actual bot's draw rule: the generic yes makes Bigfoot
+            # suffer imaginary exhaustion or spend a draw at the hand cap.
+            from ..ai_effects import EffectAI
+            return [EffectAI._free_draw(game, req)]
+        if (req.kind == "optional" and req.player == self.me and req.card_id is None
+                and game.hero_def(req.player).slug == "sun-wukong"
+                and str(req.key).split("/", 1)[0] == "clone_summon"):
+            # A simulated Wukong should not pay a hit point that his
+            # controller would refuse, especially his last one.
+            from .. import ai_wukong
+            from ..ai_effects import EffectAI
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]  # no legitimate rival hand in a pre-sample copy
+            return [ai_wukong.summon_pays(EffectAI(req.player), game, req)]
+        if (req.kind == "optional" and req.player == self.me and req.card_id is None
+                and "doubloon_action" in req.extra and game.hero_def(req.player).slug == "blackbeard"):
+            # Match the live decision before spending a real resource;
+            # never consult the other seat's undeterminized hand.
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]
+            from ..ai_effects import EffectAI
+            return [ai_blackbeard.action_pays(EffectAI(req.player), game, req)]
+        if (req.kind == "optional" and req.player == self.me and "action_buys" in req.extra
+                and game.hero_def(req.player).slug == "she-hulk"):
+            # Same price as the actual bot. This choice only sees
+            # combat values that have already been revealed.
+            if game.turn != req.player or game.paid_actions < 1 or game.attack_only():
+                return [False]
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._action_for_value(game, req)]
+        if (req.kind == "optional" and req.player == self.me and "pact" in req.extra
+                and str(req.key).split("/", 1)[0] == "dark_pact"
+                and game.hero_def(req.player).slug == "doctor-strange"):
+            # Recycle and draw under the live bot's policy. The actor's
+            # hand must be its own information or a determinization.
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._dark_pact(game, req)]
+        if req.kind == "optional" and "rival_value" in req.extra:
+            from ..ai_sherlock import deduce_pays
+            return [deduce_pays(req.extra["rival_value"])]
+        if req.kind == "optional" and "defeats" in req.extra:
+            # Icy Guile and Foul Purpose: simulate whether the live bot
+            # would give up a Red Rider, using the resolved combat values.
+            from ..ai_effects import EffectAI
+            return [EffectAI._fighter_pays(game, req)]
+        if req.kind == "optional" and "damage_buys" in req.extra:
+            # The Day of Your Doom: Patroclus only pays for the actual
+            # benefit (including his fall), not by the default yes.
+            buys = req.extra["damage_buys"]
+            return [ai_achilles.doom_pays(game, game.fighters.get(buys["fighter"]),
+                                          buys["gain"], game.fighters.get(buys["target"]))]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
+        if req.kind == "optional" and ("gains_action" in req.extra or "cancels" in req.extra):
+            # A card to the bottom is a real cost. In combat both sides use
+            # the live bot's decision, not an unconditional yes.
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._card_from_hand_pays(game, req)]
+        if (req.kind == "cards" and req.extra.get("zone") == "hand" and req.extra.get("purpose") == "return"
+                and req.extra.get("position") == "bottom" and req.extra.get("of", req.player) == req.player
+                and req.card_owner == req.player and req.card_id is not None
+                and game.players[req.player].hero.slug == "michelangelo"):
+            card = game.card_of(req.card_id, req.player)
+            if card is not None and card.title in ("Hi-Yaaaaah!!", "Guaranteed Delivery"):
+                from ..ai_effects import EffectAI
+                return EffectAI(req.player).choose_effect(game, req)
+        if req.kind in ("optional", "cards", "order") and req.card_id is not None and game.players[req.player].hero.slug == "liz-sherman":
+            # Pyrotechnics is optional. Returning arbitrary cards predicts a
+            # hand loss the live bot wouldn't take, and ordering them
+            # differently changes what Wildfire can recover next turn.
+            owner = req.player if req.card_owner is None else req.card_owner
+            if owner == req.player and any(c.card_id == req.card_id and c.title == "Pyrotechnics"
+                                           for c in game.players[owner].full_set):
+                from ..ai_effects import EffectAI
+                return EffectAI(req.player).choose_effect(game, req)
         if req.kind == "optional" and "ransom" in req.extra:        # Blackbeard's "unless N doubloons": the live rule, not the generic yes (which paid every ransom in every simulation)
             from ..ai_effects import EffectAI           # ai_effects imports this module
             return [ai_blackbeard.ransom_pays(EffectAI(req.player), game, req)]
@@ -510,6 +615,14 @@ class SearchController(Controller):
         return placement_choice(game, fighter.owner, options)
 
 
+def search_attack_titles(g, p, f, target, observer):
+    """Attack options shared by the search and reconstruction of automatic steps."""
+    return list(dict.fromkeys(c.title for c in g.players[p].hand
+                             if enraged.may_attack_with(g,p,c) and c.usable_by(f.name)
+                             and (target is None or g.attack_card_reaches(f,target,c))
+                             and not (p==observer and (ai_mary.holds_for_third(g,p,c) or ai_elektra.holds(g,p,c)))))
+
+
 class EngineState:
     """`pending`: (attacker fid, target fid, card | None). With card None the play is face down and
     determinization samples it (the bot choosing a defense). `phase`: "start", "action" or a sub-phase
@@ -519,7 +632,7 @@ class EngineState:
 
     def __init__(self, game: Game, observer: int, knowledge: Knowledge | None = None,
                  pending: tuple[str, str, Card | None] | None = None, phase: str = "action",
-                 weights: EvalWeights | None = None):
+                 weights: EvalWeights | None = None, *, public_prediction: int | None = None):
         self.game = game.clone()
         self.game.controllers = {0: SearchController(0, self), 1: SearchController(1, self)}
         # own things in canonical order: with the same seed the decision does not depend on the real order of the deck or
@@ -527,16 +640,28 @@ class EngineState:
         mine = self.game.players[observer]
         mine.hand.sort(key=lambda c: c.card_id)
         mine.deck.sort(key=lambda c: c.card_id)
+        # Card IDs in cached menus only have meaning within this
+        # table's deck numbering, including for any borrowed TRICK.
+        self._table_decks = tuple((st.hero.slug, st.full_set[0].card_id if st.full_set else None)
+                                  for st in self.game.players)
         self.observer = observer
         self.knowledge = knowledge or Knowledge()
         self.weights = weights or EvalWeights()
         self.pending = pending
+        self._public_attack = pending[2].title if pending is not None and pending[2] is not None else None
+        if public_prediction is not None:
+            assert self._public_attack == "Perfect Shot" and public_prediction in PREDICT_VALUES
+        self._perfect_shot_prediction = public_prediction
         self.phase = phase
         self.partial: tuple = ()
         self.variant: str | None = None
         self._eval: float | None = None
         self._sampled = False
-        self._advance()
+        # A combat waiting on a real defense must not resolve in this
+        # undeterminized copy. In particular, its combat effects may shuffle
+        # with the live RNG that Game.clone intentionally shares.
+        if pending is None:
+            self._advance()
 
     # ---------- Protocol ----------
     def clone(self) -> "EngineState":
@@ -546,6 +671,9 @@ class EngineState:
         c.observer, c.knowledge, c.pending, c.weights = self.observer, self.knowledge, self.pending, self.weights
         c.phase, c.partial, c.variant, c._eval = self.phase, self.partial, self.variant, self._eval
         c._sampled = self._sampled
+        c._table_decks = self._table_decks
+        c._public_attack = self._public_attack
+        c._perfect_shot_prediction = self._perfect_shot_prediction
         return c
 
     def player_to_move(self) -> int:
@@ -622,29 +750,89 @@ class EngineState:
             return moves
         p = self.game.turn
         hand = self.game.players[p].hand
+        probe = self
+        if not self._sampled:
+            # At the live root, don't preview schemes whose outcome depends
+            # on a hidden hand or draw. Strange's restore/put-back has no
+            # such input, but the generic comparator still inspects both
+            # sides' zones. Give it a canonical synthetic copy even here.
+            if p != self.observer or self.game.players[p].hero.slug != "doctor-strange" or not any(
+                m[0] == "scheme" and m[1] == "No, Really, I'm a Doctor" for m in moves
+            ):
+                return moves
+            probe = self.clone()
+            probe.determinize(p, random.Random(0))
 
         def spends_only(m) -> bool:
             if m[0] != "scheme" or m[2] is not None:
                 return False
+            if probe is not self and m[1] != "No, Really, I'm a Doctor":
+                return False
             card = by_title(hand, m[1])
-            return not is_medusa_card(card) and self._pure_loss(p, card, m[3])
+            # Confirm Suspicion can learn the rival's hand even if the
+            # named value misses. That is not a pure spend, and filtering
+            # on a sampled match would also give different menus for the
+            # same information. Only the public hand size matters here.
+            if card.title == "Confirm Suspicion" and probe.game.players[1 - p].hand:
+                return False
+            return not is_medusa_card(card) and probe._pure_loss(p, card, m[3])
         return [m for m in moves if not spends_only(m)]
 
     def _signature(self) -> tuple:
         g = self.game
         mover = self.player_to_move()
+        # Mary's own Speak Three Times may be reserved earlier in the turn.
+        # Cache the gate's result, not the underlying draw order or rival hand.
+        mary_reserved = (self.pending is None and self.phase in ("action", "attack_card")
+                         and g.turn == self.observer and ai_mary.is_hers(g, g.turn)
+                         and any(ai_mary.holds_for_third(g, g.turn, c)
+                                 for c in g.players[g.turn].hand))
+        # Her life counter alone does not distinguish an outstanding combo
+        # card from one already in the public discard. Reuse the policy result.
+        elektra_ready = (self.pending is None and g.turn == self.observer
+                         and ai_elektra.is_hers(g, g.turn)
+                         and ai_elektra.combo_ready(g, g.turn))
+        # Houdini only reserves his setup cards as BOOSTs while a finisher is
+        # still in his hand or not yet seen in a public pile. The fact that it
+        # remains is public plus own hand; never examine the unknown deck.
+        houdini_setup = False
+        if self.pending is None and self.phase == "action" and mover == self.observer and g.players[mover].hero.slug == "houdini":
+            hand = g.players[mover].hand
+            setup = next((c for c in hand if c.title in SETUP_CARDS), None)
+            houdini_setup = setup is not None and finisher_plan(g, mover, setup, hand) is not None
+        # Losing the last reviver changes the price of cards exclusive to
+        # a fallen fighter even though the hand and board are unchanged.
+        returning = ()
+        if self.pending is None and self.phase == "action":
+            fallen = [f for f in g.own(mover, alive_only=False) if not f.alive]
+            if fallen:
+                restricted = [c for c in g.players[mover].hand if c.fighter != "any"]
+                returning = tuple(f.fid for f in fallen if any(c.usable_by(f.name) for c in restricted)
+                                  and can_return(g, mover, f, public=not self._sampled))
+        # Defense options can change with Little Red's public basket even if
+        # her hand, fighters and the newly announced attack are unchanged.
+        basket_defense = self.pending is not None and "little-red-riding-hood" in g.fx.dsl_heroes and any(
+            g.fx.may_defend_with(mover, c) for c in g.players[mover].hand)
+        # A pulsing pack can switch from pressing to holding with identical
+        # hand and pieces. Cache the policy result, not a whole turn number.
+        pack_pressing = (self.pending is None and self.phase in ("action", "maneuver_place")
+                         and self._pack_presses(mover))
         # the observer and the weights too: the placements are scored with the weights and the boosts offered depend on whose search it is
         # (`_boost_variants`), and two controllers of one process (ai_duel's A and B) share this cache: without them, one side's lists leaked into the other's search
-        return (self.observer, self.weights, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
+        return (self.observer, self.weights, self._table_decks, g.board.key, g.turn, self.phase, self.partial, self.pending[:2] if self.pending else None,
+                tuple(st.hero.slug in g.fx.dsl_heroes for st in g.players),  # legacy saves may disable one interpreter
                 g.form(1 - g.turn) if self.phase == "start" else None,
-                tuple((f.fid, f.pos, f.hp) for f in g.fighters.values() if f.alive),
+                tuple((f.fid, f.pos, f.hp, f.ranged) for f in g.fighters.values() if f.alive),  # public ranged mode can change (Rosie's Whizbang).
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
-                g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
+                tuple(f.move for f in g.own(g.turn)) if self.phase == "maneuver_place" else (),    # publicly changed move stats, e.g. Polymorphy.
+                g.fx.boost_bonus(g.turn) if self.phase == "maneuver_place" and self.partial[0] is not None else None,
+                g.maneuver_bonus(g.turn, public=not self._sampled),  # only public borrowed TRICKs before sampling
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
-                self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
+                g.fx.may_attack(mover) if self.pending is None else None,    # Pact Of Freedom forbids the first attack action even with an unchanged hand and board.
+                mary_reserved, elektra_ready, houdini_setup, returning, basket_defense, pack_pressing, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
 
     def _kite_reads(self, p: int) -> tuple:
         """What `MedusaAI.survives_two_attacks` and `lethal_blows` read of the game besides the positions (`Model`: the rival's set less the CONTENTS of
@@ -712,6 +900,39 @@ class EngineState:
         moves += [("maneuver", c.title if c else None) for c in self._boost_variants(p)]
         return moves
 
+    def resolve_pending(self, def_card, resolve=None) -> None:
+        """Resolve only the combat, before any automatic turn advancement.
+
+        The search and its combat-only ledger must agree on what was public
+        when a prediction was committed; the sampled hidden card is not it.
+        """
+        g = self.game
+        self._eval = None
+        resolve = resolve_combat if resolve is None else resolve
+        att, tgt, atk_card = self.pending
+        attacker, target = g.fighters[att], g.fighters[tgt]
+        predictor = None
+        if def_card is not None and def_card.title == "Elementary":
+            from ..ai_sherlock import predict_attack_value
+            known = (atk_card.value or 0) if self.defense_observation() is not None else None
+            predictor = g.controllers[target.owner]
+            predictor.elementary_prediction = predict_attack_value(g, target.owner, att, known)
+        shot = None
+        if atk_card.title == "Perfect Shot":
+            shot = g.controllers[attacker.owner]
+            n = self._perfect_shot_prediction
+            shot.perfect_shot_prediction = FACE_DOWN if n is None else n
+        self.pending = None
+        self._public_attack = None
+        self._perfect_shot_prediction = None
+        try:
+            resolve(g, attacker, target, atk_card, def_card)
+        finally:
+            if predictor is not None:
+                predictor.elementary_prediction = None
+            if shot is not None:
+                shot.perfect_shot_prediction = None
+
     def apply(self, move) -> None:
         g = self.game
         kind = move[0]
@@ -719,18 +940,27 @@ class EngineState:
         hand = g.players[p].hand
         self._eval = None
         if kind == "defend":
-            att, tgt, atk_card = self.pending
-            self.pending = None
-            def_card = by_title(hand, move[1]) if move[1] is not None else None
-            resolve_combat(g, g.fighters[att], g.fighters[tgt], atk_card, def_card)
+            self.resolve_pending(by_title(hand, move[1]) if move[1] is not None else None)
         elif kind == "attack":
             self.phase, self.partial = "attack_card", (move[1], move[2])
         elif kind == "attack_card":
             att, tgt = self.partial
             self.phase, self.partial = "action", ()
             g.use_action(attack=True, attack_on=tgt)
-            self.pending = (att, tgt, by_title(hand, move[2]))
-            g.fx.emit("attacked", g.fighters[att], g.fighters[tgt], self.pending[2])   # as Game._declare_attack does
+            attacker, target = g.fighters[att], g.fighters[tgt]
+            card = by_title(hand, move[2])
+            self.pending = (att, tgt, card)
+            # Match Game._declare_attack: observe the reveal before the
+            # attacked trigger (e.g. Uncanny Intuition spends its token).
+            disclosed = plays_face_up(card, g, attacker, target) or attack_revealed(g, target)
+            self._public_attack = card.title if disclosed else None
+            g.fx.emit("attacked", attacker, target, card)
+            if card.title == "Perfect Shot" and g.fx.interprets(attacker.owner):
+                from ..ai_effects import predict_value
+                # Both modeled fighters follow the live bot's choice to
+                # announce. The estimate sees no hidden defense or draw.
+                self._perfect_shot_prediction = predict_value(g, attacker.owner)
+                self._public_attack = card.title
         elif kind == "maneuver":
             self.phase, self.partial = "maneuver_place", (move[1],)
         elif kind == "place":
@@ -738,7 +968,7 @@ class EngineState:
             _, d, policy = move
             self.phase, self.partial = "action", ()
             boost = by_title(hand, title) if title is not None else None
-            plan = sidekick_plan(g, p, (boost.boost if boost else 0) + g.maneuver_bonus(p, boost), policy, hero_dest=d)
+            plan = sidekick_plan(g, p, g.planned_maneuver_extra(p, boost), policy, hero_dest=d)
             g.maneuver(p, dict(((g.hero(p).fid, d),) + plan), boost)
         elif kind == "scheme":
             card = by_title(hand, move[1])
@@ -768,6 +998,14 @@ class EngineState:
         else:
             raise ValueError(f"unknown move: {move!r}")
         self._advance()
+
+    def defense_observation(self) -> str | tuple[str, int] | None:
+        """Public attack title and announcement; never a face-down sample."""
+        if self.pending is None:
+            return None
+        if self._perfect_shot_prediction is not None:
+            return ("Perfect Shot", self._perfect_shot_prediction)
+        return self._public_attack
 
     def observe(self, move, viewer: int):
         if move[0] == "attack_card" and self.game.fighters[move[1]].owner != viewer:
@@ -840,6 +1078,15 @@ class EngineState:
         boost = rng.choice(boosts[1:]) if len(boosts) > 1 and rng.random() < ROLLOUT_BOOST_PROB else None
         return ("maneuver", boost.title if boost else None)
 
+    def can_be_face_down_attack(self, card: Card) -> bool:
+        """Filter hypotheticals using only the attacker, target and public card rules."""
+        g = self.game
+        attacker, target = (g.fighters[fid] for fid in self.pending[:2])
+        return (enraged.may_attack_with(g, attacker.owner, card)
+                and card.usable_by(attacker.name)
+                and g.attack_card_reaches(attacker, target, card)
+                and not plays_face_up(card, g, attacker, target))
+
     def determinize(self, observer: int, rng: random.Random) -> None:
         g = self.game
         self._eval = None
@@ -847,10 +1094,21 @@ class EngineState:
         g.rng = random.Random(rng.random())     # a shuffle inside a simulated effect never moves the live game's rng
         for p, st in enumerate(g.players):
             if p == observer:
-                st.deck.sort(key=lambda c: c.card_id)   # the order of the deck itself is hidden too: from the canonical one
+                # The reveal-to-top effect told the holder explicitly. Ignore the
+                # rival's *private* looks at this deck: only the opt-in stamp can
+                # preserve a card, never its current hidden position.
+                watcher=g.players[1-p].known
+                marked=watcher.public_top_to_holder
+                public = (next((c for c in st.deck if c.card_id==marked),None)
+                          if watcher.top_of_deck and watcher.top_of_deck[0]==marked else None)
+                if public is not None:
+                    st.deck.remove(public)
+                st.deck.sort(key=lambda c: c.card_id)   # never rely on the real order
                 rng.shuffle(st.deck)
+                if public is not None:
+                    st.deck.insert(0,public)
                 continue
-            gone = st.gone
+            gone = g.public_outside_hidden(p)
             known = [c for c in self.knowledge.known_in_hand.get(p, ()) if c not in gone]
             if self.pending is not None and self.pending[2] is not None and g.fighters[self.pending[0]].owner == p \
                     and self.pending[2] not in known:
@@ -861,12 +1119,13 @@ class EngineState:
                           key=lambda c: c.card_id)
             face_down = self.pending is not None and self.pending[2] is None and g.fighters[self.pending[0]].owner == p
             if face_down and not self.weights.hidden_attack:
-                attacker = g.fighters[self.pending[0]]
-                legal = [c for c in known if c.can_attack and c.usable_by(attacker.name)]
+                legal = list(filter(self.can_be_face_down_attack, known))
                 if not legal:
-                    legal = [c for c in pool if c.can_attack and c.usable_by(attacker.name)]
-                # out-of-sync discard (what is public does not explain the attack): any card of the pool, or of the whole deck
-                card = rng.choice(legal or pool or list(st.full_set))
+                    legal = list(filter(self.can_be_face_down_attack, pool))
+                # Recover from a table that disagrees with public piles without
+                # moving a discarded card into a sampled hand if a pool exists.
+                card = rng.choice(legal or pool or list(filter(self.can_be_face_down_attack, st.full_set))
+                                  or list(st.full_set))
                 if card not in known:
                     known.append(card)
                     if card in pool:
@@ -898,21 +1157,23 @@ class EngineState:
         hand holds, each card as likely as any other, so a hand with a known Fireball and four hidden cards plays it about one time in five and
         not every time. A hand that holds none (what is public does not explain the attack) is given one from the cards still unseen, in place of
         a sampled one; a pool without any, or a set that cannot attack, plays any card of the set."""
-        g = self.game
-        attacker = g.fighters[self.pending[0]]
-        usable = lambda cards: [c for c in cards if c.can_attack and c.usable_by(attacker.name)]
-        legal = usable(st.hand)
+        legal = list(filter(self.can_be_face_down_attack, st.hand))
         if not legal:
-            legal = usable(st.deck) or list(st.full_set)
+            top = set(self.knowledge.top_of_deck.get(self.game.fighters[self.pending[0]].owner, ()))
+            unknown_deck = [c for c in st.deck if c not in top]
+            legal = (list(filter(self.can_be_face_down_attack, unknown_deck))
+                     or unknown_deck or st.hand
+                     or list(filter(self.can_be_face_down_attack, st.full_set)) or list(st.full_set))
             card = rng.choice(legal)
-            if card in st.deck:
-                st.deck.remove(card)
-            swap = [c for c in st.hand if c not in known] or st.hand
-            if swap:
-                out = rng.choice(swap)
-                st.hand.remove(out)
-                st.deck.append(out)
-            st.hand.append(card)
+            if card not in st.hand:
+                if card in st.deck:
+                    st.deck.remove(card)
+                swap = [c for c in st.hand if c not in known] or st.hand
+                if swap:
+                    out = rng.choice(swap)
+                    st.hand.remove(out)
+                    st.deck.append(out)
+                st.hand.append(card)
         else:
             card = rng.choice(legal)
         self.pending = (self.pending[0], self.pending[1], card)
@@ -998,15 +1259,14 @@ class EngineState:
         target = g.fighters[self.pending[1]]
         out, seen = [("defend", None)], set()
         for c in g.players[target.owner].hand:
-            if c.can_defend and c.usable_by(target.name) and c.title not in seen:
+            if (c.can_defend or g.fx.may_defend_with(target.owner, c)) and c.usable_by(target.name) and c.title not in seen:
                 seen.add(c.title)
                 out.append(("defend", c.title))
         return out
 
     def _attack_titles(self, p: int, f: Fighter, target: Fighter | None = None) -> list[str]:
         """The titles `f` may attack with; with `target`, only the cards that can reach it (an adjacent-only attack)."""
-        return list(dict.fromkeys(c.title for c in self.game.players[p].hand if enraged.may_attack_with(self.game, p, c) and c.usable_by(f.name)
-                                  and (target is None or self.game.attack_card_reaches(f, target, c)) and not (p == self.observer and (ai_mary.holds_for_third(self.game, p, c) or ai_elektra.holds(self.game, p, c)))))
+        return search_attack_titles(self.game,p,f,target,self.observer)
 
     def _attack_moves(self, p: int) -> list:
         g = self.game
@@ -1085,6 +1345,10 @@ class EngineState:
         g = self.game
         if not g.players[p].deck:
             return False
+        # A played invention installs its persistent bonus even when its
+        # immediate effect has no target (e.g. Smoke bomb with no used schemes).
+        if g.fx.interprets(p) and invention_spec(g, p, card) is not None:
+            return False
         after = g.clone()
         after.rng = random.Random(0)        # the clone shares the game's rng: a simulated shuffle must not move it
         after.drawn = list(g.drawn)         # `Game.clone` resets the draw counter the signatures compare
@@ -1104,7 +1368,7 @@ class EngineState:
         different): at most three reaches."""
         may = maneuver_may_spend if p == self.observer else can_be_boost     # Iván's bans are the bot's own; the modelled rival boosts as the rules allow
         every = self.game.players[p].hand
-        usable = {c.card_id: can_use(self.game, p, c) for c in every}
+        usable = {c.card_id: can_use(self.game, p, c, public=not self._sampled) for c in every}
         defenders = [c for c in every if c.can_defend and usable[c.card_id]]
         last_defence = defenders[0] if len(defenders) == 1 and p == self.observer else None     # the bot's only defence card: the dearest of the hand
         worth = lambda c: (0.0 if not usable[c.card_id] else card_worth(c) + (LAST_DEFENCE_WORTH if c is last_defence else 0.0))    # a card nobody alive can use is the cheapest of all
@@ -1125,7 +1389,7 @@ class EngineState:
     def _extra(self) -> int:
         title, g = self.partial[0], self.game
         boost = by_title(g.players[g.turn].hand, title) if title is not None else None
-        return (boost.boost if boost is not None else 0) + g.maneuver_bonus(g.turn, boost)
+        return g.planned_maneuver_extra(g.turn, boost, public=not self._sampled)
 
     def _approach_dest(self, dests: list[int], rng: random.Random) -> int:
         """Hero destination in the rollout: a space from which it strikes a rival; if there is none, the closest.
@@ -1229,7 +1493,7 @@ class EngineState:
             hero.pos = d
             best = float("-inf")
             for b in boosts:
-                extra2 = (b.boost if b is not None else 0) + g.maneuver_bonus(p, b)
+                extra2 = g.planned_maneuver_extra(p, b)
                 for d2 in sorted(reach(g, hero, hero.move + extra2) | {d}):
                     for pol in policies:
                         plan = sidekick_plan(g, p, extra2, pol, hero_dest=d2)
@@ -1534,6 +1798,7 @@ class EngineState:
         """(expected damage in hit points, probability of being killed) for `hero`, a fighter of `victim`'s life pool, in the
         rival's next turn; None when no rival reaches it."""
         g, w = self.game, self.weights
+        reduction = g.fx.combat_damage_reduction(hero)       # public rule, only for the fighter it protects
         attacker = 1 - victim
         hand = g.players[victim].hand
         defenses = sorted((c.value for c in hand if c.can_defend and c.usable_by(hero.name)), reverse=True)
@@ -1553,7 +1818,8 @@ class EngineState:
         in_range: list[list[tuple[float, float]]] = []      # per blow, (cost, p. of killing) of whoever is already in range
         after_move: list[list[tuple[float, float]]] = []    # same for whoever arrives by maneuvering (factor already applied)
         for e in g.foes(victim):
-            values = (unseen_values(g.players[attacker], e.name, bool(w.piles)) if w.unseen else attack_values(g.players[attacker], e.name, bool(w.piles)))
+            values = (unseen_values(g.players[attacker], e.name, bool(w.piles), active_id=g.fx.ongoing_card_id(attacker))
+                      if w.unseen else attack_values(g.players[attacker], e.name, bool(w.piles)))
             if w.unseen == UNSEEN_MEAN:
                 values = tuple(v for v in values if v != NO_ATTACK)
             if not values or values[0] == NO_ATTACK:
@@ -1579,8 +1845,15 @@ class EngineState:
                     blows.append(blows[0])
                     continue
                 delta = bonus + (rank if chained else 0) - answer
-                net, kill = best_attack_stats(values, cards, rank, delta, hero.hp) if w.unseen == UNSEEN_BEST else attack_stats(values, delta, hero.hp)
-                cost = net + (w.defend_card_hp if answer and (net or w.unseen != UNSEEN_BEST) else 0.0)     # no blow, no defense card spent
+                net, kill = (best_attack_stats(values, cards, rank, delta - reduction, hero.hp)
+                             if w.unseen == UNSEEN_BEST else attack_stats(values, delta - reduction, hero.hp))
+                # HP may be protected without making a spent defense free.
+                # Preserve the old material criterion if reduction absorbed
+                # every positive remainder from the played defense.
+                spend = net or w.unseen != UNSEEN_BEST or (
+                    reduction and rank < min(cards, len(values)) and values[rank] != NO_ATTACK
+                    and values[rank] + delta > 0)
+                cost = net + (w.defend_card_hp if answer and spend else 0.0)
                 if blows:           # `reserve` below 1: part of the way from the best defense to this one
                     first_cost, first_kill = blows[0]
                     cost, kill = first_cost + w.reserve * (cost - first_cost), first_kill + w.reserve * (kill - first_kill)
