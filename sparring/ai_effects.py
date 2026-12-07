@@ -815,7 +815,10 @@ class EffectAI:
         its keep value, weighted by how soon the deck brings it back) outweighs the hit point (`W_MEDUSA_HP`)."""
         pact, me = req.extra["pact"], req.player
         hero = game.fighters[pact["fighter"]]
-        dmg = pact["damage"]
+        # Price the effect's actual public cost, including ongoing
+        # modifiers and prevention, before evaluating the optional draw.
+        dmg = (0 if game.effect_shield.get(hero.owner) == game.turn_no
+               else max(0, game.fx.adjust_damage(hero, pact["damage"], "effect")))
         left = hero.hp - dmg
         if left < PACT_FLOOR:
             return False
