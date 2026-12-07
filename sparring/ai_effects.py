@@ -124,9 +124,12 @@ def blind_clone(game: Game, me: int, rng: random.Random) -> Game:
     g.controllers = {0: Controller(), 1: Controller()}
     shell = g.players[rival]                 # the clone's rival, still empty: filled below
     known = g.players[me].known
-    sure = [c for c in known.cards(shell)]
-    top = [c for c in known.top(shell) if c not in sure]
-    pool = [c for c in sorted(shell.full_set, key=lambda c: c.card_id) if c not in shell.gone]
+    # Active ONGOINGs are on the table, not in discard or any hidden zone.
+    # This also invalidates a stale observation of that card before it was played.
+    outside = g.public_outside_hidden(rival)
+    sure = [c for c in known.cards(shell) if c not in outside]
+    top = [c for c in known.top(shell) if c not in sure and c not in outside]
+    pool = [c for c in sorted(shell.full_set, key=lambda c: c.card_id) if c not in outside]
     for c in sure:
         if c in pool:
             pool.remove(c)
