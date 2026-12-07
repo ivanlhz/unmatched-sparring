@@ -542,15 +542,26 @@ class Game:
         """A card has left `owner`'s hand (played, discarded, lost): their rival stops counting on it."""
         self.players[1 - owner].known.forget(card)
 
+    def public_outside_hidden(self, player: int) -> list[Card]:
+        """Copies that are publicly outside this player's hand and deck."""
+        st = self.players[player]
+        gone = st.gone
+        active_id = self.fx.ongoing_card_id(player)
+        if active_id is None:
+            return gone
+        active = next((c for c in st.full_set if c.card_id == active_id), None)
+        return gone if active is None or active in gone else [*gone, active]
+
     def hidden_hand(self, viewer: int, hand_size: int | None = None) -> tuple[list[Card], list[Card], int]:
         """To sample `viewer`'s rival hand without cheating: (known cards, multiset of candidates
         for the rest, how many are left to draw). The candidates are the rival's cards that are in no
         public pile (discard) nor among the known ones; deck and hand are indistinguishable from outside."""
         rival = self.players[1 - viewer]
-        known = self.players[viewer].known.cards(rival)
+        gone = self.public_outside_hidden(1 - viewer)
+        known = [c for c in self.players[viewer].known.cards(rival) if c not in gone]
         size = len(rival.hand) if hand_size is None else hand_size
         pool = list(rival.full_set)
-        for c in (*rival.gone, *known):
+        for c in (*gone, *known):
             if c in pool:
                 pool.remove(c)
         return list(known), pool, max(0, size - len(known))

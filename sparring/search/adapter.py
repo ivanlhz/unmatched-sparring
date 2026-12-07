@@ -284,10 +284,12 @@ UNSEEN_BEST, UNSEEN_MEAN = 1.0, 2.0     # `EvalWeights.unseen`: the i-th best at
 NO_ATTACK = -1      # in `unseen_values`: a card that cannot attack with that fighter (it still takes a place in the hand)
 
 
-def unseen_values(st: PlayerState, fighter_name: str, piles: bool = False) -> tuple[int, ...]:
-    """The cards `st` may still hold in its hand or deck (its set minus the discard pile and what was removed: public), as the attack value
+def unseen_values(st: PlayerState, fighter_name: str, piles: bool = False, *, active_id: int | None = None) -> tuple[int, ...]:
+    """The cards `st` may still hold in its hand or deck (public piles and the active card excluded), as the attack value
     each gives `fighter_name`, best first; `NO_ATTACK` for the ones that cannot attack with it."""
     gone = frozenset(c.card_id for c in st.gone)
+    if active_id is not None:
+        gone |= {active_id}
     bonus = pile_bonus(st) if piles else 0
     key = (st.hero_name, fighter_name, gone, bonus)
     v = _unseen_values_cache.get(key)
@@ -931,7 +933,7 @@ class EngineState:
                 if public is not None:
                     st.deck.insert(0,public)
                 continue
-            gone = st.gone
+            gone = g.public_outside_hidden(p)
             known = [c for c in self.knowledge.known_in_hand.get(p, ()) if c not in gone]
             if self.pending is not None and self.pending[2] is not None and g.fighters[self.pending[0]].owner == p \
                     and self.pending[2] not in known:
@@ -1636,7 +1638,8 @@ class EngineState:
         in_range: list[list[tuple[float, float]]] = []      # per blow, (cost, p. of killing) of whoever is already in range
         after_move: list[list[tuple[float, float]]] = []    # same for whoever arrives by maneuvering (factor already applied)
         for e in g.foes(victim):
-            values = (unseen_values(g.players[attacker], e.name, bool(w.piles)) if w.unseen else attack_values(g.players[attacker], e.name, bool(w.piles)))
+            values = (unseen_values(g.players[attacker], e.name, bool(w.piles), active_id=g.fx.ongoing_card_id(attacker))
+                      if w.unseen else attack_values(g.players[attacker], e.name, bool(w.piles)))
             if w.unseen == UNSEEN_MEAN:
                 values = tuple(v for v in values if v != NO_ATTACK)
             if not values or values[0] == NO_ATTACK:

@@ -37,7 +37,7 @@ def beliefs(state: EngineState) -> list[tuple[Card, float]]:
     attacker = g.fighters[state.pending[0]]
     p = attacker.owner
     st = g.players[p]
-    gone = st.gone
+    gone = g.public_outside_hidden(p)
     known = [c for c in state.knowledge.known_in_hand.get(p, ()) if c not in gone]
     top = [c for c in state.knowledge.top_of_deck.get(p, ()) if c not in gone and c not in known]
     pool = [c for c in st.full_set if c not in gone and c not in known and c not in top]

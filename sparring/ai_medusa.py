@@ -500,7 +500,8 @@ class Model:
     def __init__(self, game: Game, me: int):
         self.game, self.me, self.opp = game, me, 1 - me
         st = game.players[self.opp]
-        self.pool = [c for c in st.full_set if c not in st.gone]
+        gone = game.public_outside_hidden(self.opp)
+        self.pool = [c for c in st.full_set if c not in gone]
         self.n, self.h = len(self.pool), len(st.hand)
         self.voyages = voyage_count(game, self.opp)       # the rival's VOYAGE cards in its discard pile: +1 to each VOYAGE attack it plays
         self._cache: dict = {}
