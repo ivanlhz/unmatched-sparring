@@ -478,6 +478,11 @@ class SearchController(Controller):
         if req.kind == "effect" and req.extra.get("face_down") == FACE_DOWN:
             if self.perfect_shot_prediction is not None:
                 return [self.perfect_shot_prediction]
+        if req.kind == "amount" and req.extra.get("assign"):
+            # Reuse the lightweight rollout split for damage resolved by
+            # ControllerChooser as well as by SyntheticChooser.
+            from ..ai_yennenga import archer_share
+            return [archer_share(game, req)]
         if req.kind == "optional" and "draws" in req.extra and req.extra.get("draws_at") == "end_of_turn":
             # Use the actual bot's draw rule: the generic yes makes Bigfoot
             # suffer imaginary exhaustion or spend a draw at the hand cap.
