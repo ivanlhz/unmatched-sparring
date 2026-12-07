@@ -498,6 +498,19 @@ class SearchController(Controller):
             return [deduce_pays(req.extra["rival_value"])]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
+        if req.kind == "optional" and ("gains_action" in req.extra or "cancels" in req.extra):
+            # A card to the bottom is a real cost. In combat both sides use
+            # the live bot's decision, not an unconditional yes.
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._card_from_hand_pays(game, req)]
+        if (req.kind == "cards" and req.extra.get("zone") == "hand" and req.extra.get("purpose") == "return"
+                and req.extra.get("position") == "bottom" and req.extra.get("of", req.player) == req.player
+                and req.card_owner == req.player and req.card_id is not None
+                and game.players[req.player].hero.slug == "michelangelo"):
+            card = game.card_of(req.card_id, req.player)
+            if card is not None and card.title in ("Hi-Yaaaaah!!", "Guaranteed Delivery"):
+                from ..ai_effects import EffectAI
+                return EffectAI(req.player).choose_effect(game, req)
         if req.kind in ("optional", "cards", "order") and req.card_id is not None and game.players[req.player].hero.slug == "liz-sherman":
             # Pyrotechnics is optional. Returning arbitrary cards predicts a
             # hand loss the live bot wouldn't take, and ordering them

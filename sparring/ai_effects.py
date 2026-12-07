@@ -908,7 +908,7 @@ class EffectAI:
         junk = min(hand, key=lambda c: (keep_value(c, hand), c.card_id))
         rest = [c for c in hand if c is not junk]
         if "gains_action" in req.extra:
-            return any(c.can_attack or c.is_scheme for c in rest)
+            return game.fx.can_gain_actions(game.turn) and any(c.can_attack or c.is_scheme for c in rest)
         return req.extra["cancels"] > 0 and keep_value(junk, hand) <= CANCEL_MAX_KEEP
 
     @staticmethod
