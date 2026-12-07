@@ -511,6 +511,14 @@ class SearchController(Controller):
                 return [False]
             from ..ai_effects import EffectAI
             return [ai_blackbeard.action_pays(EffectAI(req.player), game, req)]
+        if (req.kind == "optional" and req.player == self.me and "action_buys" in req.extra
+                and game.hero_def(req.player).slug == "she-hulk"):
+            # Same price as the actual bot. This choice only sees
+            # combat values that have already been revealed.
+            if game.turn != req.player or game.paid_actions < 1 or game.attack_only():
+                return [False]
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._action_for_value(game, req)]
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
