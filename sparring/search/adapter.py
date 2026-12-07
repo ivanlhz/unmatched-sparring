@@ -675,7 +675,7 @@ class EngineState:
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
                 tuple(f.move for f in g.own(g.turn)) if self.phase == "maneuver_place" else (),    # publicly changed move stats, e.g. Polymorphy.
                 g.fx.boost_bonus(g.turn) if self.phase == "maneuver_place" and self.partial[0] is not None else None,
-                g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
+                g.maneuver_bonus(g.turn, public=not self._sampled),  # only public borrowed TRICKs before sampling
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
@@ -1183,7 +1183,7 @@ class EngineState:
     def _extra(self) -> int:
         title, g = self.partial[0], self.game
         boost = by_title(g.players[g.turn].hand, title) if title is not None else None
-        return g.planned_maneuver_extra(g.turn, boost)
+        return g.planned_maneuver_extra(g.turn, boost, public=not self._sampled)
 
     def _approach_dest(self, dests: list[int], rng: random.Random) -> int:
         """Hero destination in the rollout: a space from which it strikes a rival; if there is none, the closest.
