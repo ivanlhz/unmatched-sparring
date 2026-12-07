@@ -634,18 +634,26 @@ class EngineState:
             return moves
         p = self.game.turn
         hand = self.game.players[p].hand
+        probe = self
         if not self._sampled:
-            # At the live root, scheme legality is public, but a preview's result
-            # need not be. E.g. a simulated reveal can act on the unseen top card.
-            # Only prune after the game is determinized; never preview the live
-            # opponent's real hand or deck just to decide whether to play a card.
-            return moves
+            # At the live root, don't preview schemes whose outcome depends
+            # on a hidden hand or draw. Strange's restore/put-back has no
+            # such input, but the generic comparator still inspects both
+            # sides' zones. Give it a canonical synthetic copy even here.
+            if p != self.observer or self.game.players[p].hero.slug != "doctor-strange" or not any(
+                m[0] == "scheme" and m[1] == "No, Really, I'm a Doctor" for m in moves
+            ):
+                return moves
+            probe = self.clone()
+            probe.determinize(p, random.Random(0))
 
         def spends_only(m) -> bool:
             if m[0] != "scheme" or m[2] is not None:
                 return False
+            if probe is not self and m[1] != "No, Really, I'm a Doctor":
+                return False
             card = by_title(hand, m[1])
-            return not is_medusa_card(card) and self._pure_loss(p, card, m[3])
+            return not is_medusa_card(card) and probe._pure_loss(p, card, m[3])
         return [m for m in moves if not spends_only(m)]
 
     def _signature(self) -> tuple:
