@@ -4128,7 +4128,7 @@ class Session:
     def _scheme_idle(self, act, sig_before: tuple | None) -> bool:
         """The scheme changed nothing but its own action (`play_signature`): cards of both players, pieces, ONGOINGs,
         statuses, modifiers, counters and draws."""
-        return sig_before is not None and sig_before == play_signature(self.game, self.bot, act.card)
+        return sig_before is not None and sig_before == play_signature(self.game, self.bot, act.card, public=True)
 
     def _action_text(self, act, seen: int, before: dict, hp0: dict[str, float], sig_before: tuple | None = None,
                      actions0: int | None = None, fx_before: dict | None = None) -> str:
@@ -4333,7 +4333,7 @@ class Session:
                 exhausting = act.kind == "maneuver" and not g.players[self.bot].deck
                 fx_before = bot_effects.snapshot(self)
                 actions0 = g.actions_left
-                sig_before = play_signature(g, self.bot, act.card) if act.kind == "scheme" else None
+                sig_before = play_signature(g, self.bot, act.card, public=True) if act.kind == "scheme" else None
                 if act.kind in ("scheme", "glance", "frenzy"):
                     self.zoom_ids.add(act.card.card_id)       # the human reads it when it leaves the hand for the discard
                 self.ai.execute(g, act)

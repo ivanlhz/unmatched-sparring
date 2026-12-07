@@ -656,17 +656,27 @@ class Model:
         return sum(1 for c in self.pool if c.destiny)
 
 
-def play_signature(g: Game, me: int, card) -> tuple:
+def play_signature(g: Game, me: int, card, *, public: bool = False) -> tuple:
     """What a scheme may change, as comparable data, with the played card ignored (it moves from the hand to the
     discard pile): both players' cards (decks sorted: a shuffle that moved nothing is no change, but a rival deck top
     that was reordered does show up through the rival's unsorted deck), the pieces, the ONGOINGs, the statuses,
     modifiers and counters, and the draws."""
     ids = lambda cards: [c.card_id for c in cards if c.card_id != card.card_id]
     mine, rival = g.players[me], g.players[1 - me]
-    return (ids(mine.hand), sorted(ids(mine.deck)), ids(mine.discard), g.drawn[me],
-            ids(rival.hand), ids(rival.deck), ids(rival.discard),
-            [(fid, f.hp, f.pos, f.alive) for fid, f in sorted(g.fighters.items())],
-            [g.fx.ongoing_card_id(p) for p in (0, 1)], repr(g.fx.statuses), repr(g.fx.modifiers), repr(g.fx.counters))
+    # The opt-in live view is for narration, not search simulations. Never
+    # compare the hidden/virtual rival card identities or deck order there.
+    rival_zones = (len(rival.hand), len(rival.deck)) if public else (ids(rival.hand), ids(rival.deck))
+    snapshot = (ids(mine.hand), sorted(ids(mine.deck)), ids(mine.discard), g.drawn[me],
+                *rival_zones, ids(rival.discard),
+                [(fid, f.hp, f.pos, f.alive) for fid, f in sorted(g.fighters.items())],
+                [g.fx.ongoing_card_id(p) for p in (0, 1)], repr(g.fx.statuses), repr(g.fx.modifiers), repr(g.fx.counters))
+    if not public:
+        return snapshot
+    known = mine.known
+    seen = (tuple(sorted(known.seen)), tuple(sorted(known.possible)),
+            known.possible_lo, known.possible_hi, tuple(known.top_of_deck),
+            tuple(sorted(known.foreign)))
+    return snapshot + (seen,)
 
 
 def weight(t: Fighter) -> float:
