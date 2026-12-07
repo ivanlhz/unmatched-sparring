@@ -1425,7 +1425,7 @@ class MedusaAI(Controller):
         beside = self.beside_hero_stake(game) > 0 and not self.can_hit_now(game)     # an attack to make now always beats standing next to the hero
         by_extra: dict[tuple, list[int]] = {}    # the best destinations depend only on the reach, not on the card
         for boost, cost in variants:
-            extra = (boost.boost if boost else 0) + game.maneuver_bonus(self.me, boost)        # + the hero's ability (Sinbad's VOYAGE cards)
+            extra = game.planned_maneuver_extra(self.me, boost)        # + the hero's ability (Sinbad's VOYAGE cards)
             places = boost is not None and game.fx.hero_rule(self.me, "maneuver_boost_places_hero")     # ESCAPE ARTIST
             if (extra, places) not in by_extra:
                 if places:

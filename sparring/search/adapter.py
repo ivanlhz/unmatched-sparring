@@ -673,6 +673,7 @@ class EngineState:
                 tuple((f.fid, f.pos, f.hp) for f in g.fighters.values() if f.alive),
                 tuple(sorted(tricks.zone_id(g.players[mover], c) for c in g.players[mover].hand)),       # a TRICK of Loki's in the hand is a card of its own, whatever CardID a card of the hand's own deck has
                 tuple(f.fid for f in g.fighters.values() if f.alive and not g.fx.can_move(f)),    # pinned by an effect
+                g.fx.boost_bonus(g.turn) if self.phase == "maneuver_place" and self.partial[0] is not None else None,
                 g.maneuver_bonus(g.turn),      # the Maneuver's reach moves with the hero's ability (Sinbad's VOYAGE cards in the pile)
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
@@ -771,7 +772,7 @@ class EngineState:
             _, d, policy = move
             self.phase, self.partial = "action", ()
             boost = by_title(hand, title) if title is not None else None
-            plan = sidekick_plan(g, p, (boost.boost if boost else 0) + g.maneuver_bonus(p, boost), policy, hero_dest=d)
+            plan = sidekick_plan(g, p, g.planned_maneuver_extra(p, boost), policy, hero_dest=d)
             g.maneuver(p, dict(((g.hero(p).fid, d),) + plan), boost)
         elif kind == "scheme":
             card = by_title(hand, move[1])
@@ -1180,7 +1181,7 @@ class EngineState:
     def _extra(self) -> int:
         title, g = self.partial[0], self.game
         boost = by_title(g.players[g.turn].hand, title) if title is not None else None
-        return (boost.boost if boost is not None else 0) + g.maneuver_bonus(g.turn, boost)
+        return g.planned_maneuver_extra(g.turn, boost)
 
     def _approach_dest(self, dests: list[int], rng: random.Random) -> int:
         """Hero destination in the rollout: a space from which it strikes a rival; if there is none, the closest.
@@ -1284,7 +1285,7 @@ class EngineState:
             hero.pos = d
             best = float("-inf")
             for b in boosts:
-                extra2 = (b.boost if b is not None else 0) + g.maneuver_bonus(p, b)
+                extra2 = g.planned_maneuver_extra(p, b)
                 for d2 in sorted(reach(g, hero, hero.move + extra2) | {d}):
                     for pol in policies:
                         plan = sidekick_plan(g, p, extra2, pol, hero_dest=d2)

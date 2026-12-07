@@ -236,7 +236,7 @@ class IsmctsMedusa(Controller):
         if kind == "maneuver":
             boost = by_title(hand, first[1]) if first[1] is not None else None
             _, dest, policy = sub.get("place", ("place", hero.pos, "stay"))
-            extra = (boost.boost if boost else 0) + game.maneuver_bonus(self.me, boost)
+            extra = game.planned_maneuver_extra(self.me, boost)
             plan = sidekick_plan(game, self.me, extra, policy, hero_dest=dest)
             if boost is not None and self._boost_is_idle(game, boost, dest, policy, plan):
                 boost = None        # the same squares without the card: spending it is a pure loss (Elektra's 2nd maneuver, 12:08)

@@ -424,6 +424,11 @@ class Game:
         from .effects.maneuver import maneuver_bonus
         return maneuver_bonus(self, player, boost)
 
+    def planned_maneuver_extra(self, player: int, boost: Card | None = None) -> int:
+        """Extra steps at the moment of planning, before the BOOST is spent."""
+        card_extra = boost.boost + self.fx.boost_bonus(player) if boost is not None else 0
+        return card_extra + self.maneuver_bonus(player, boost)
+
     def destiny_count(self, player: int) -> int:
         return self.counter(player, "destiny") if "destiny" in self.players[player].hero.counters else 0
 
