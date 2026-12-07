@@ -1887,7 +1887,7 @@ class MedusaAI(Controller):
         if a.kind == "attack":
             game.attack(game.fighters[a.fid], game.fighters[a.target], a.card)
         elif a.kind == "maneuver":
-            game.maneuver(me, a.moves, a.boost)
+            a.boost = game.maneuver(me, a.moves, a.boost)
         elif a.kind == "glance":
             game.play_scheme(me, game.hero(me), a.card, target=game.fighters[a.target])
         elif a.kind == "frenzy":

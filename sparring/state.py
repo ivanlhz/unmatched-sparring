@@ -818,10 +818,16 @@ class Game:
         self.turn_no += 1
 
     # actions
-    def maneuver(self, player: int, moves: dict[str, int], boost_card: Card | None = None) -> None:
-        """Checked before anything is spent: the boost card and the movers (a RuleError leaves the game as it was)."""
+    def maneuver(self, player: int, moves: dict[str, int], boost_card: Card | None = None) -> Card | None:
+        """Draw, then BOOST if the selected card is still held; return the card actually spent.
+
+        Validate the declared card and movers before spending the action. The
+        draw can trigger a defeat and force discards before BOOST is possible.
+        """
         if boost_card is not None and not can_be_boost(boost_card):
             raise RuleError(t("err.no_boost_value", title=boost_card.title))
+        if boost_card is not None and boost_card not in self.players[player].hand:
+            raise RuleError(t("err.not_in_hand", title=boost_card.title, fid=self.hero(player).fid))
         for fid in moves:
             f = self.fighters.get(fid)
             if f is None or f.owner != player or not f.alive:
@@ -835,13 +841,16 @@ class Game:
             return
         moves = {fid: d for fid, d in moves.items() if fid not in alive0 or self.fighters[fid].alive}
         extra = 0
+        lost_boost = boost_card is not None and boost_card not in self.players[player].hand
+        if lost_boost:
+            boost_card = None
         if boost_card is not None:
             extra = boost_card.boost + self.fx.boost_bonus(player)
             self.discard_card(player, boost_card)
             self.fx.emit("card_boosted", player, boost_card)
             self.fx.boost_effects(player, boost_card)       # its BOOSTED WITH resolves before anything moves
             if self.winner is not None:
-                return
+                return boost_card
             moves = {fid: d for fid, d in moves.items() if self.fighters[fid].alive}      # Misdirection may have felled a mover
         placing = boost_card is not None and self.fx.hero_rule(player, "maneuver_boost_places_hero")
         for fid, dest in moves.items():
@@ -851,8 +860,12 @@ class Game:
             if placing and f.hero:
                 self.place_fighter(f, dest)       # ESCAPE ARTIST: boosting, the hero goes to any space instead of moving
             else:
-                self.move_fighter(f, dest, f.move + extra + self.maneuver_bonus(player))
+                steps = f.move + extra + self.maneuver_bonus(player)
+                if lost_boost and dest != f.pos and dest not in self.legal_moves(f, steps):
+                    continue  # actual unboosted maneuver: keep any still-legal destinations
+                self.move_fighter(f, dest, steps)
         self.fx.emit("after_maneuver", player)
+        return boost_card
 
     def play_scheme(self, player: int, fighter: Fighter, card: Card, target: Fighter | None = None,
                     choosers: dict | None = None):
