@@ -510,6 +510,14 @@ class SearchController(Controller):
         return placement_choice(game, fighter.owner, options)
 
 
+def search_attack_titles(g, p, f, target, observer):
+    """Attack options shared by the search and reconstruction of automatic steps."""
+    return list(dict.fromkeys(c.title for c in g.players[p].hand
+                             if enraged.may_attack_with(g,p,c) and c.usable_by(f.name)
+                             and (target is None or g.attack_card_reaches(f,target,c))
+                             and not (p==observer and (ai_mary.holds_for_third(g,p,c) or ai_elektra.holds(g,p,c)))))
+
+
 class EngineState:
     """`pending`: (attacker fid, target fid, card | None). With card None the play is face down and
     determinization samples it (the bot choosing a defense). `phase`: "start", "action" or a sub-phase
@@ -1011,8 +1019,7 @@ class EngineState:
 
     def _attack_titles(self, p: int, f: Fighter, target: Fighter | None = None) -> list[str]:
         """The titles `f` may attack with; with `target`, only the cards that can reach it (an adjacent-only attack)."""
-        return list(dict.fromkeys(c.title for c in self.game.players[p].hand if enraged.may_attack_with(self.game, p, c) and c.usable_by(f.name)
-                                  and (target is None or self.game.attack_card_reaches(f, target, c)) and not (p == self.observer and (ai_mary.holds_for_third(self.game, p, c) or ai_elektra.holds(self.game, p, c)))))
+        return search_attack_titles(self.game,p,f,target,self.observer)
 
     def _attack_moves(self, p: int) -> list:
         g = self.game

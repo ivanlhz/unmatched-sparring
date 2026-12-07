@@ -24,6 +24,7 @@ from ..controller import Controller
 from ..state import Fighter, Game
 from .adapter import EngineState, EvalWeights, hero_weights, Knowledge, by_title, plan_frenzy, reach, sidekick_plan
 from .defense import settle
+from .adapter import search_attack_titles
 from .plans import compare_plans
 from .ismcts import ISMCTS, SearchConfig, SearchReport
 
@@ -223,7 +224,14 @@ class IsmctsMedusa(Controller):
             fighter = game.fighters[first[1]]
             titles = list(dict.fromkeys(c.title for c in hand if enraged.may_attack_with(game, self.me, c) and c.usable_by(fighter.name)
                                         and game.attack_card_reaches(fighter, game.fighters[first[2]], c)))
-            card = sub["attack_card"][2] if "attack_card" in sub else titles[0]
+            if "attack_card" in sub:
+                card=sub["attack_card"][2]
+            else:
+                # The adapter omits automatically resolved singleton steps. A
+                # merely playable card can be reserved by the search (e.g.
+                # Speak Three Times); reconstruct the same eligible singleton.
+                allowed=search_attack_titles(game,self.me,fighter,game.fighters[first[2]],self.me)
+                card=allowed[0] if len(allowed)==1 else titles[0]
             return Act("attack", fid=first[1], target=first[2], card=by_title(hand, card))
         if kind == "maneuver":
             boost = by_title(hand, first[1]) if first[1] is not None else None
