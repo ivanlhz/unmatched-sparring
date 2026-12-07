@@ -519,6 +519,15 @@ class SearchController(Controller):
                 return [False]
             from ..ai_effects import EffectAI
             return [EffectAI(req.player)._action_for_value(game, req)]
+        if (req.kind == "optional" and req.player == self.me and "pact" in req.extra
+                and str(req.key).split("/", 1)[0] == "dark_pact"
+                and game.hero_def(req.player).slug == "doctor-strange"):
+            # Recycle and draw under the live bot's policy. The actor's
+            # hand must be its own information or a determinization.
+            if not self.state._sampled and req.player != self.state.observer:
+                return [False]
+            from ..ai_effects import EffectAI
+            return [EffectAI(req.player)._dark_pact(game, req)]
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
