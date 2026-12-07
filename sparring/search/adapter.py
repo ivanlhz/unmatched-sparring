@@ -49,7 +49,7 @@ from ..cards import Card, can_be_boost
 from ..combat import is_medusa_card, resolve_combat
 from ..controller import Controller
 from ..effects import ongoing
-from ..effects.inventions import INVENTION_WORTH
+from ..effects.inventions import INVENTION_WORTH, spec_of as invention_spec
 from ..effects.choose import KITE, SCHEME_VARIANTS, SyntheticChooser
 from ..effects.model import load_effects, walk_ops
 from ..effects.events import attack_revealed
@@ -1276,6 +1276,10 @@ class EngineState:
         and the random placements of the maneuvers it competes with are noisier than that."""
         g = self.game
         if not g.players[p].deck:
+            return False
+        # A played invention installs its persistent bonus even when its
+        # immediate effect has no target (e.g. Smoke bomb with no used schemes).
+        if g.fx.interprets(p) and invention_spec(g, p, card) is not None:
             return False
         after = g.clone()
         after.rng = random.Random(0)        # the clone shares the game's rng: a simulated shuffle must not move it
