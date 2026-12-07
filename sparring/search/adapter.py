@@ -861,8 +861,19 @@ class EngineState:
         g.rng = random.Random(rng.random())     # a shuffle inside a simulated effect never moves the live game's rng
         for p, st in enumerate(g.players):
             if p == observer:
-                st.deck.sort(key=lambda c: c.card_id)   # the order of the deck itself is hidden too: from the canonical one
+                # The reveal-to-top effect told the holder explicitly. Ignore the
+                # rival's *private* looks at this deck: only the opt-in stamp can
+                # preserve a card, never its current hidden position.
+                watcher=g.players[1-p].known
+                marked=watcher.public_top_to_holder
+                public = (next((c for c in st.deck if c.card_id==marked),None)
+                          if watcher.top_of_deck and watcher.top_of_deck[0]==marked else None)
+                if public is not None:
+                    st.deck.remove(public)
+                st.deck.sort(key=lambda c: c.card_id)   # never rely on the real order
                 rng.shuffle(st.deck)
+                if public is not None:
+                    st.deck.insert(0,public)
                 continue
             gone = st.gone
             known = [c for c in self.knowledge.known_in_hand.get(p, ()) if c not in gone]

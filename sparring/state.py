@@ -64,6 +64,7 @@ class KnownHand:
     possible_hi: int = 0
     top_of_deck: list[int] = field(default_factory=list)
     foreign: list[int] = field(default_factory=list)   # Loki: CardIDs of HIS OWN TRICKs that lie in the rival's hand (public: played or discarded face up); never the rival's ids
+    public_top_to_holder: int | None = None  # explicit shared reveal/placement only
 
     def observe(self, cards: list[Card], turn_no: int) -> None:
         """Replaces what was known: a new look is the complete snapshot of the hand at that moment."""
@@ -132,23 +133,30 @@ class KnownHand:
         return [by_id[i] for i in self.foreign if i in by_id]
 
     # ---- known deck top
-    def set_top(self, ids: list[int]) -> None:
+    def set_top(self, ids: list[int], *, visible_to_holder:bool=False) -> None:
         self.top_of_deck = list(ids)
+        self.public_top_to_holder = ids[0] if ids and visible_to_holder else None
 
     def push_top(self, ids: list[int]) -> None:
         """`ids` (top first) were put on top of the deck in plain sight."""
         self.top_of_deck = list(ids) + self.top_of_deck
+        if ids:
+            self.public_top_to_holder=None
 
     def drop_top(self, card_id: int) -> None:
         """A card left the deck by a route that is not a draw: it is no longer part of the known prefix."""
         if card_id in self.top_of_deck:
             self.top_of_deck.remove(card_id)
+        if card_id==self.public_top_to_holder:
+            self.public_top_to_holder=None
 
     def clear_top(self) -> None:
         self.top_of_deck = []
+        self.public_top_to_holder=None
 
     def drawn(self, card: Card, turn_no: int) -> None:
         """The rival drew `card`; if it was the known top, it is now a seen card in their hand."""
+        self.public_top_to_holder=None
         if self.possible:        # a blind draw may bring back one of them; the identity is not looked at
             self.possible_hi = min(len(self.possible), self.possible_hi + 1)
         if not self.top_of_deck:
@@ -181,7 +189,7 @@ class KnownHand:
 
     def copy(self) -> "KnownHand":
         return KnownHand(list(self.seen), self.turn_no, list(self.possible), self.possible_lo, self.possible_hi,
-                         list(self.top_of_deck), list(self.foreign))
+                         list(self.top_of_deck), list(self.foreign), self.public_top_to_holder)
 
     def is_empty(self) -> bool:
         return not (self.seen or self.possible or self.top_of_deck or self.foreign)
@@ -197,6 +205,8 @@ class KnownHand:
             out["possible"] = {"ids": list(self.possible), "lo": self.possible_lo, "hi": self.possible_hi}
         if self.top_of_deck:
             out["top"] = list(self.top_of_deck)
+            if self.public_top_to_holder==self.top_of_deck[0]:
+                out["public_top_to_holder"]=self.public_top_to_holder
         if self.foreign:
             out["foreign"] = list(self.foreign)
         return out
@@ -207,7 +217,8 @@ class KnownHand:
         poss = raw.get("possible") or {}
         return cls([int(i) for i in raw.get("seen", [])], raw.get("turn_no"), [int(i) for i in poss.get("ids", [])],
                    int(poss.get("lo", 0)), int(poss.get("hi", 0)), [int(i) for i in raw.get("top", [])],
-                   [int(i) for i in raw.get("foreign", [])])
+                   [int(i) for i in raw.get("foreign", [])],
+                   int(raw["public_top_to_holder"]) if raw.get("public_top_to_holder") is not None else None)
 
 
 @dataclass
