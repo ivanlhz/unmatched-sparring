@@ -376,7 +376,7 @@ def revivers(game: Game, player: int) -> list:
     return _REVIVERS[key]
 
 
-def can_return(game: Game, player: int, fighter) -> bool:
+def can_return(game: Game, player: int, fighter, *, public: bool = False) -> bool:
     """The not-alive `fighter` of `player` can still come back: a card in the deck or the hand revives it (one fallen on the board) or summons
     it (one still in the reserve, `select.defeated` tells them apart) and a living fighter can play that card. An ONGOING in play or a card in
     the discard pile is spent: only the deck and the hand count."""
@@ -388,18 +388,22 @@ def can_return(game: Game, player: int, fighter) -> bool:
         if fighter.name not in names and "*" not in names:
             continue
         if ids is None:
-            ids = {c.card_id for c in mine.deck} | {c.card_id for c in mine.hand}
+            if public:
+                spent = {c.card_id for c in mine.gone} | {game.fx.ongoing_card_id(player)}
+                ids = {c.card_id for c in mine.full_set if c.card_id not in spent}
+            else:
+                ids = {c.card_id for c in mine.deck} | {c.card_id for c in mine.hand}
         if card.card_id in ids and any(card.usable_by(f.name) for f in game.own(player)):
             return True
     return False
 
 
-def can_use(game: Game, player: int, card) -> bool:
+def can_use(game: Game, player: int, card, *, public: bool = False) -> bool:
     """Some fighter of `player` can play the card: a living one, or one that can still come back (`can_return`). Otherwise it is dead weight
     (a card of The Porter once he has fallen)."""
     if card.fighter == "any" or any(card.usable_by(f.name) for f in game.own(player)):
         return True
-    return any(card.usable_by(f.name) and can_return(game, player, f) for f in game.own(player, alive_only=False) if not f.alive)
+    return any(card.usable_by(f.name) and can_return(game, player, f, public=public) for f in game.own(player, alive_only=False) if not f.alive)
 
 
 def defence_keeper(game: Game, player: int, cards, key):

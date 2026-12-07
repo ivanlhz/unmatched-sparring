@@ -44,7 +44,7 @@ from math import comb, fsum, prod, sqrt
 from .. import ai_achilles, ai_blackbeard, ai_double, ai_elektra, ai_mary, ai_pandora, ai_pandora_cards, enraged, off_board, pack, tracks, tricks
 from ..ai_hazards import zone_cover_factor, zone_damage, zone_exposed
 from ..ai_medusa import (ATTACKS_PER_TURN, DRAWS_PER_TURN, GAZE, LONG_GAME, MIN_NET, SETUP_CARDS, MedusaAI, beside_stake, boost_effect_value, bot_may_spend,
-                         can_use, discard_cut, exhaustion_owed, finisher_plan, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
+                         can_return, can_use, discard_cut, exhaustion_owed, finisher_plan, held_for_plan, maneuver_may_spend, play_signature, scheme_fighter)
 from ..cards import Card, can_be_boost
 from ..combat import is_medusa_card, resolve_combat
 from ..controller import Controller
@@ -678,6 +678,15 @@ class EngineState:
             hand = g.players[mover].hand
             setup = next((c for c in hand if c.title in SETUP_CARDS), None)
             houdini_setup = setup is not None and finisher_plan(g, mover, setup, hand) is not None
+        # Losing the last reviver changes the price of cards exclusive to
+        # a fallen fighter even though the hand and board are unchanged.
+        returning = ()
+        if self.pending is None and self.phase == "action":
+            fallen = [f for f in g.own(mover, alive_only=False) if not f.alive]
+            if fallen:
+                restricted = [c for c in g.players[mover].hand if c.fighter != "any"]
+                returning = tuple(f.fid for f in fallen if any(c.usable_by(f.name) for c in restricted)
+                                  and can_return(g, mover, f, public=not self._sampled))
         # Defense options can change with Little Red's public basket even if
         # her hand, fighters and the newly announced attack are unchanged.
         basket_defense = self.pending is not None and "little-red-riding-hood" in g.fx.dsl_heroes and any(
@@ -696,7 +705,7 @@ class EngineState:
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
                 g.fx.may_attack(mover) if self.pending is None else None,    # Pact Of Freedom forbids the first attack action even with an unchanged hand and board.
-                mary_reserved, elektra_ready, houdini_setup, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
+                mary_reserved, elektra_ready, houdini_setup, returning, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
 
     def _kite_reads(self, p: int) -> tuple:
         """What `MedusaAI.survives_two_attacks` and `lethal_blows` read of the game besides the positions (`Model`: the rival's set less the CONTENTS of
@@ -1178,7 +1187,7 @@ class EngineState:
         different): at most three reaches."""
         may = maneuver_may_spend if p == self.observer else can_be_boost     # Iván's bans are the bot's own; the modelled rival boosts as the rules allow
         every = self.game.players[p].hand
-        usable = {c.card_id: can_use(self.game, p, c) for c in every}
+        usable = {c.card_id: can_use(self.game, p, c, public=not self._sampled) for c in every}
         defenders = [c for c in every if c.can_defend and usable[c.card_id]]
         last_defence = defenders[0] if len(defenders) == 1 and p == self.observer else None     # the bot's only defence card: the dearest of the hand
         worth = lambda c: (0.0 if not usable[c.card_id] else card_worth(c) + (LAST_DEFENCE_WORTH if c is last_defence else 0.0))    # a card nobody alive can use is the cheapest of all
