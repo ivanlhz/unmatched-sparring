@@ -496,6 +496,17 @@ class SearchController(Controller):
         if req.kind == "optional" and "rival_value" in req.extra:
             from ..ai_sherlock import deduce_pays
             return [deduce_pays(req.extra["rival_value"])]
+        if req.kind == "optional" and "defeats" in req.extra:
+            # Icy Guile and Foul Purpose: simulate whether the live bot
+            # would give up a Red Rider, using the resolved combat values.
+            from ..ai_effects import EffectAI
+            return [EffectAI._fighter_pays(game, req)]
+        if req.kind == "optional" and "damage_buys" in req.extra:
+            # The Day of Your Doom: Patroclus only pays for the actual
+            # benefit (including his fall), not by the default yes.
+            buys = req.extra["damage_buys"]
+            return [ai_achilles.doom_pays(game, game.fighters.get(buys["fighter"]),
+                                          buys["gain"], game.fighters.get(buys["target"]))]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
         if req.kind == "optional" and ("gains_action" in req.extra or "cancels" in req.extra):
