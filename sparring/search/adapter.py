@@ -544,7 +544,11 @@ class EngineState:
         self.variant: str | None = None
         self._eval: float | None = None
         self._sampled = False
-        self._advance()
+        # A combat waiting on a real defense must not resolve in this
+        # undeterminized copy. In particular, its combat effects may shuffle
+        # with the live RNG that Game.clone intentionally shares.
+        if pending is None:
+            self._advance()
 
     # ---------- Protocol ----------
     def clone(self) -> "EngineState":

@@ -199,8 +199,8 @@ class IsmctsMedusa(Controller):
         root = EngineState(game, observer=self.me, knowledge=self.knowledge(game),
                            pending=(attacker.fid, target.fid, attack_card),
                            weights=hero_weights(self.weights, game.players[self.me].hero.slug, self.explicit))
-        if root.pending is None:              # the attack known (face up) and no defense card: the root resolved it
-            return None
+        if root.legal_moves() == [("defend", None)]:
+            return None                       # no choice to search, so do not preview the real combat
         move = self._decide(root)[0]
         move = settle(root, self.last_report, move, self.config.seed)
         card = by_title(game.players[self.me].hand, move[1]) if move[1] is not None else None
