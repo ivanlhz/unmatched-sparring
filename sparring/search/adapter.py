@@ -453,6 +453,7 @@ class SearchController(Controller):
     def __init__(self, me: int, state: "EngineState"):
         self.me = me
         self.state = state
+        self.elementary_prediction: int | None = None
 
     def choose_effect(self, game: Game, req):
         """Blackbeard's ransoms in the simulations are answered by `ai_blackbeard.ransom_pays`, for whichever seat is the opponent (29/11/2026: the
@@ -462,6 +463,13 @@ class SearchController(Controller):
         (`ai_pandora.keep_revealing`), for whichever seat plays her: the generic answer to an optional is yes, which walked every simulated
         turn of hers into three feathers (2 to 6 damage a turn over 12 seeds, against 0 in 11 for the live rule: reviewer's probe, 29/11/2026),
         so at 6 hit points or less every line had her dead on her next turn. Anything else keeps the generic answer (None)."""
+        if req.kind == "effect" and req.extra.get("elementary"):
+            # A double attack's second part is already public. The first
+            # prediction, when necessary, was fixed before cards resolved.
+            known = req.extra.get("known_value")
+            number = self.elementary_prediction if known is None else known
+            if number is not None:
+                return [number]
         if req.kind == "optional" and str(req.key).startswith(ai_pandora.BOX_KEY) and req.extra.get("box") == "open":
             return [ai_pandora.keep_revealing_simulated(BoxPricer(), game, req)]      # only the Box's own question: not another optional of that run
         if req.kind == "optional" and "ransom" in req.extra:        # Blackbeard's "unless N doubloons": the live rule, not the generic yes (which paid every ransom in every simulation)
@@ -790,10 +798,21 @@ class EngineState:
         self._eval = None
         if kind == "defend":
             att, tgt, atk_card = self.pending
+            attacker, target = g.fighters[att], g.fighters[tgt]
+            def_card = by_title(hand, move[1]) if move[1] is not None else None
+            predictor = None
+            if def_card is not None and def_card.title == "Elementary":
+                from ..ai_sherlock import predict_attack_value
+                known = (atk_card.value or 0) if self.defense_observation() is not None else None
+                predictor = g.controllers[target.owner]
+                predictor.elementary_prediction = predict_attack_value(g, target.owner, att, known)
             self.pending = None
             self._public_attack = None
-            def_card = by_title(hand, move[1]) if move[1] is not None else None
-            resolve_combat(g, g.fighters[att], g.fighters[tgt], atk_card, def_card)
+            try:
+                resolve_combat(g, attacker, target, atk_card, def_card)
+            finally:
+                if predictor is not None:
+                    predictor.elementary_prediction = None
         elif kind == "attack":
             self.phase, self.partial = "attack_card", (move[1], move[2])
         elif kind == "attack_card":
