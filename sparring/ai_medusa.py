@@ -694,8 +694,10 @@ def stake(game: Game, f: Fighter, prof: dict) -> float:
     shared (`kill_value`): each piece killed is one attacker less."""
     left = unseen_copies(game, f.owner)
     total = sum(e["impact"] * max(0, min(e["copies"], left[e["title"]])) for e in prof["exclusive"] if e["impact"] > 0)
+    # A revived former team leader now acts as a sidekick, but still
+    # carries its printed leader profile, without sidekick-only metadata.
     total += sum(r["impact"] * (1 if r["kind"] == "ability" else max(0, min(r["copies"], left[r["source"]])))
-                 for r in prof["requires_alive"])
+                 for r in prof.get("requires_alive", ()))
     alive = sum(1 for x in game.own(f.owner) if x.name == f.name)
     return total / (alive * alive)
 
