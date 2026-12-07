@@ -678,6 +678,7 @@ class EngineState:
                 g.actions_left if self.weights.lookahead or pack.passive(g, g.turn) or ai_elektra.is_hers(g, g.turn) else None,    # a pack's last action (and Elektra's) is spent on a blow, not on a walk (`_generate_moves`)
                 g.fx.counter_value(g.turn, "life") if ai_elektra.is_hers(g, g.turn) else None,    # her gates read which life she is in (`ai_elektra.holds`)
                 tuple(map(tuple, g.fx.tracks)), tracks.attack_only(g), tuple(g.free_attacks),      # John Henry's tracks decide his walks, and a free action to attack allows nothing else (and Wyatt Earp's can be bound to a fighter)
+                g.fx.may_attack(mover) if self.pending is None else None,    # Pact Of Freedom forbids the first attack action even with an unchanged hand and board.
                 mary_reserved, elektra_ready, basket_defense, self._forged_kites())      # `_boost_variants` leaves Forged out of the Maneuvers of a Pandora that R4 plays it: it reads the rival's hand size and the actions left
 
     def _kite_reads(self, p: int) -> tuple:
