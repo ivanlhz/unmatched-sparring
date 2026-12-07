@@ -478,6 +478,11 @@ class SearchController(Controller):
         if req.kind == "effect" and req.extra.get("face_down") == FACE_DOWN:
             if self.perfect_shot_prediction is not None:
                 return [self.perfect_shot_prediction]
+        if req.kind == "amount" and req.extra.get("queens"):
+            # The combat values and treasury are public at the DURING
+            # moment. Pay the live price, not the generic one coin.
+            from ..ai_effects import EffectAI
+            return [ai_blackbeard.queens_amount(EffectAI(req.player), game, req)]
         if req.kind == "amount" and req.extra.get("assign"):
             # Reuse the lightweight rollout split for damage resolved by
             # ControllerChooser as well as by SyntheticChooser.
