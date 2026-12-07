@@ -293,7 +293,8 @@ def unseen_values(st: PlayerState, fighter_name: str, piles: bool = False, *, ac
     if active_id is not None:
         gone |= {active_id}
     bonus = pile_bonus(st) if piles else 0
-    key = (st.hero_name, fighter_name, gone, bonus)
+    # Distinct tables can use the same public ID for different printed cards.
+    key = (st.hero.slug, st.full_set[0].card_id if st.full_set else None, fighter_name, gone, bonus)
     v = _unseen_values_cache.get(key)
     if v is None:
         if len(_unseen_values_cache) >= MOVES_CACHE_MAX:
