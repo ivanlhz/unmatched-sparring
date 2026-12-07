@@ -1798,6 +1798,7 @@ class EngineState:
         """(expected damage in hit points, probability of being killed) for `hero`, a fighter of `victim`'s life pool, in the
         rival's next turn; None when no rival reaches it."""
         g, w = self.game, self.weights
+        reduction = g.fx.combat_damage_reduction(hero)       # public rule, only for the fighter it protects
         attacker = 1 - victim
         hand = g.players[victim].hand
         defenses = sorted((c.value for c in hand if c.can_defend and c.usable_by(hero.name)), reverse=True)
@@ -1844,8 +1845,15 @@ class EngineState:
                     blows.append(blows[0])
                     continue
                 delta = bonus + (rank if chained else 0) - answer
-                net, kill = best_attack_stats(values, cards, rank, delta, hero.hp) if w.unseen == UNSEEN_BEST else attack_stats(values, delta, hero.hp)
-                cost = net + (w.defend_card_hp if answer and (net or w.unseen != UNSEEN_BEST) else 0.0)     # no blow, no defense card spent
+                net, kill = (best_attack_stats(values, cards, rank, delta - reduction, hero.hp)
+                             if w.unseen == UNSEEN_BEST else attack_stats(values, delta - reduction, hero.hp))
+                # HP may be protected without making a spent defense free.
+                # Preserve the old material criterion if reduction absorbed
+                # every positive remainder from the played defense.
+                spend = net or w.unseen != UNSEEN_BEST or (
+                    reduction and rank < min(cards, len(values)) and values[rank] != NO_ATTACK
+                    and values[rank] + delta > 0)
+                cost = net + (w.defend_card_hp if answer and spend else 0.0)
                 if blows:           # `reserve` below 1: part of the way from the best defense to this one
                     first_cost, first_kill = blows[0]
                     cost, kill = first_cost + w.reserve * (cost - first_cost), first_kill + w.reserve * (kill - first_kill)
