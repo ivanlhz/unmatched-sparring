@@ -16,7 +16,7 @@ from sparring.ai_medusa import Act
 from sparring.board import edge_key
 from sparring.tts.ui import Event
 from test_batch import click
-from test_d3_table_effects import FxTable, bot_turn, build, human_hand, said
+from test_d3_table_effects import FxTable, bot_turn, build, human_hand, said, set_hand
 from test_human_pile_to_hand import HandTable
 from test_e2_human_cards import put_adjacent  # noqa: F401
 
@@ -270,9 +270,9 @@ def test_the_bots_boosted_maneuver_takes_the_soldier_it_crossed_off_the_table(tm
         edge = edge_key(row[0], row[1])
         foot.add(game, 1, edge)
         table.lay(edge)
-        boost = next(c for c in game.players[0].full_set if c.boost > 0 and c not in game.players[0].hand)
-        game.players[0].hand.append(boost)
-        table.set_hand = None
+        title = next(c.title for c in game.players[0].full_set if c.boost > 0)
+        set_hand(session, table, game, title)      # on the table too: the session reads the bot's hand back before it acts
+        boost = game.players[0].hand[0]
         game.turn, game.actions_left = 0, 2
         plan = [Act("maneuver", fid="hellboy", moves={"hellboy": row[1]}, boost=boost)]
         session.ai.plan = lambda g: plan.pop(0) if plan else Act("maneuver", moves={})
