@@ -102,7 +102,7 @@ def test_plans_keep_the_action_the_tree_clearly_preferred(monkeypatch):
     game = build("ciri_strange_t15_hit_and_withdraw", ai)
     root = EngineState(game, observer=0, knowledge=ai.knowledge(game), weights=ai.weights)
 
-    def fixed_outcome(sample, line, rng, turns, withdraw=False):
+    def fixed_outcome(sample, line, rng, turns, withdraw=False, staging=False):
         if line[0] == scheme[0]:
             return 0.365
         return 0.405 if withdraw else 0.30
