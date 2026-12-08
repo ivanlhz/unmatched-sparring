@@ -171,5 +171,5 @@ def _reveal_to_top(run, game, spec):
         st.deck.insert(0, card)
         table.intent(game, op="reveal_show", player=owner, cards=[card.card_id])
         table.intent(game, op="return_to_deck", player=owner, zone="hand", cards=[card.card_id], position="top")
-    game.players[1 - owner].known.set_top([card.card_id])
+    game.players[1 - owner].known.set_top([card.card_id], visible_to_holder=True)
     run.bind("cards", name, [card.card_id])

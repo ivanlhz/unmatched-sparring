@@ -18,6 +18,7 @@ from __future__ import annotations
 import random
 import time
 
+from .. import tricks
 from ..cards import Card
 from ..combat import resolve_combat
 from .adapter import EngineState, by_title
@@ -37,11 +38,16 @@ def beliefs(state: EngineState) -> list[tuple[Card, float]]:
     attacker = g.fighters[state.pending[0]]
     p = attacker.owner
     st = g.players[p]
-    gone = st.gone
+    gone = g.public_outside_hidden(p)
+    # An opposing Loki's borrowed TRICK in our own hand is an actual
+    # physical copy outside his deck and hand, whether or not a peek is stale.
+    if tricks.in_game(g):
+        gone = [*gone, *(c for c in g.players[state.observer].hand if c in st.full_set)]
     known = [c for c in state.knowledge.known_in_hand.get(p, ()) if c not in gone]
     top = [c for c in state.knowledge.top_of_deck.get(p, ()) if c not in gone and c not in known]
     pool = [c for c in st.full_set if c not in gone and c not in known and c not in top]
-    usable = lambda cards: [c for c in cards if c.can_attack and c.usable_by(attacker.name)]
+    def usable(cards):
+        return filter(state.can_be_face_down_attack, cards)
     places = max(0, len(st.hand) - len(known))
     maybe = [c for c in state.knowledge.possible_in_hand.get(p, ()) if c in pool]
     held = 0.0              # how many of the cards seen once, maybe gone face down, the hand still holds: any count between its bounds
@@ -66,7 +72,6 @@ def ledger(root: EngineState, seed: int) -> dict:
     """move -> expected loss of the defender's side in the combat, in hit points: those its fighters lose (less those they recover), the
     cards its hand ends short of at `card_hp` each, and the hero falling. Empty when no attack card can be named."""
     me = root.player_to_move()
-    att, tgt, _ = root.pending
     moves = root.legal_moves()
     price = root.weights.card_hp or root.weights.defend_card_hp
     cards = beliefs(root)
@@ -79,11 +84,12 @@ def ledger(root: EngineState, seed: int) -> dict:
             world.commit(card)
             stream = rng.getrandbits(64)
             for move in moves:
-                g = world.clone().game
+                trial = world.clone()
+                g = trial.game
                 g.rng = random.Random(stream)       # the same shuffles and draws for every defense
                 mine = g.players[me]
                 hp, held = sum(f.hp for f in g.own(me)), len(mine.hand)      # of the fighters standing: one in the supply (a Clone) holds hit points too
-                resolve_combat(g, g.fighters[att], g.fighters[tgt], card, by_title(mine.hand, move[1]) if move[1] is not None else None)
+                trial.resolve_pending(by_title(mine.hand, move[1]) if move[1] is not None else None, resolve=resolve_combat)
                 lost = hp - sum(f.hp for f in g.own(me)) + price * (held - len(mine.hand))
                 loss[move] += weight / WORLDS * (lost + (FALLEN if g.winner == 1 - me else 0.0))
     return loss

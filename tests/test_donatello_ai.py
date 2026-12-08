@@ -7,6 +7,29 @@ from sparring.ai_medusa import MedusaAI, keep_value
 from test_donatello_effects import adjacent, attack, g, give, make, to_discard  # noqa: F401
 
 
+def test_search_keeps_smoke_bomb_without_schemes_to_remove(g):
+    from random import Random
+
+    from sparring.search.adapter import EngineState
+
+    smoke = give(g, "Smoke bomb")
+    next_scheme = give(g, "Donatello does machines")
+    assert not g.players[0].discard
+    original = g.rng.getstate(), tuple(g.players[0].deck), tuple(g.players[1].hand)
+    for seed in (71, 72):
+        s = EngineState(g, observer=0)
+        s.determinize(0, Random(seed))
+        offered = [m for m in s.legal_moves() if m[0] == "scheme" and m[1] == smoke.title]
+        assert offered, "the invention has value even without reclaiming an action on this play"
+        s.apply(offered[0])
+        assert smoke in s.game.players[0].tucked
+        assert s.game.actions_left == 1
+        further = next(m for m in s.legal_moves() if m[0] == "scheme" and m[1] == next_scheme.title)
+        s.apply(further)
+        assert s.game.turn == 0 and s.game.actions_left == 1
+    assert (g.rng.getstate(), tuple(g.players[0].deck), tuple(g.players[1].hand)) == original
+
+
 def test_the_bot_never_gives_up_an_invention_before_a_plain_card(g):
     hand = [give(g, t) for t in ("Electro grenade", "Self defense grid", "Smoke bomb", "Quick strike", "Turtle power!")]
     worst = sorted(hand, key=lambda c: (keep_value(c, hand), c.card_id))[:2]       # the cheapest two: a defence card is kept anyway

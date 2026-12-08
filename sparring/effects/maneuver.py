@@ -10,7 +10,7 @@ from .model import load_effects
 RULE = "maneuver_move_per_counter"
 
 
-def maneuver_bonus(game, player: int, boost=None) -> int:
+def maneuver_bonus(game, player: int, boost=None, *, public: bool = False) -> int:
     """Spaces added to each of `player`'s fighters in a Maneuver. `boost`: the card about to be spent as the Maneuver's BOOST that
     is not in the discard pile yet (a planner asks before it happens); a boost card that carries the counter's tag is counted
     because it reaches the pile before anyone moves. 0 for a hero without the rule."""
@@ -21,5 +21,11 @@ def maneuver_bonus(game, player: int, boost=None) -> int:
     for passive in load_effects(hero.slug).passives:
         if passive["kind"] == "rule" and passive["rule"] == RULE:
             counter = hero.counters[passive["counter"]]
-            total += game.counter(player, passive["counter"]) + (1 if boost is not None and counter.tag in boost.tags else 0)
+            if public and counter.pile == "rival_hand":
+                owner = game.players[player]
+                total += sum(counter.tag in card.tags for card in set(owner.known.foreign_cards(owner)))
+            else:
+                total += game.counter(player, passive["counter"])
+            if boost is not None and counter.tag in boost.tags:
+                total += 1
     return total

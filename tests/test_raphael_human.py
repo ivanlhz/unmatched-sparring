@@ -44,13 +44,17 @@ TRAINING = "B.P.R.D. Training"      # a defense of value 3 that does not hurt Ra
 @with_rig(TRAINING, TRAINING)
 def test_anger_issues_the_first_lost_attack_gives_an_action_back_and_the_second_does_not(rig, monkeypatch):
     session, table, game, fake, cfg = rig
-    defends(session, game, monkeypatch, TRAINING)
+    first_defense = defends(session, game, monkeypatch, TRAINING)
     human_hand(table, game, "Let's do this!", "Let's do this!")
     msgs = attack(session, table, game, "raphael", "Let's do this!")
     assert said(msgs, "Tu habilidad: ANGER ISSUES: ganas 1 accion") and game.actions_left == 2 and game.fx.lost == [0, 1]
     click(session, table, Event.END_ACTION)
-    set_hand(session, table, game, TRAINING)
-    defends(session, game, monkeypatch, TRAINING)
+    # The second copy was already in hand. Rebuilding the fake hand by
+    # title here would select the first copy again, now in the discard.
+    second_defense = defends(session, game, monkeypatch, TRAINING)
+    assert first_defense in game.players[0].discard
+    assert second_defense is not None and second_defense != first_defense
+    assert second_defense.card_id in table.bot_hand
     msgs = attack(session, table, game, "raphael", "Let's do this!")
     assert not said(msgs, "ANGER ISSUES") and game.actions_left == 1 and game.fx.lost == [0, 2]
 

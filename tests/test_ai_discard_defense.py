@@ -289,12 +289,14 @@ def test_a_pact_of_mortality_in_play_is_spent_but_in_the_deck_it_is_not():
         me.discard.append(c)
     pacts = [c for c in me.full_set if c.title == "Pact Of Mortality"]
     assert can_use(g, 0, koschei)                  # a Pact is still in the deck
+    assert can_use(g, 0, koschei, public=True)
     for c in pacts[1:]:
         me.deck.remove(c)
         me.discard.append(c)
     me.deck.remove(pacts[0])
     ongoing.enter_play(g, 0, pacts[0])
     assert not can_use(g, 0, koschei)              # the last one is in play, in no pile
+    assert not can_use(g, 0, koschei, public=True)
 
 
 def test_a_reserve_fighter_is_brought_in_only_by_a_summon(monkeypatch):

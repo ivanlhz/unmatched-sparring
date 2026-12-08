@@ -86,9 +86,15 @@ def test_place_swap_and_revive_report_the_pieces_they_put_elsewhere(rig):
     assert intents in ([{"op": "place", "fid": "hellboy", "owner": session.human}], []), "only a piece that ended elsewhere"
     assert free is not None
     game.fighters["hellboy"].alive = False
-    intents = run_ops(game, session.bot, [{"op": "revive", "target": {"side": "enemy", "state": "defeated"},
-                                           "where": {"any": True}, "hp": 3, "chooser": "owner"}])
-    assert intents == [{"op": "revive", "fid": "hellboy", "owner": session.human}]
+    revive = {"op": "revive", "target": {"side": "enemy", "state": "defeated"},
+              "where": {"any": True}, "hp": 3, "chooser": "owner"}
+    assert run_ops(game, session.bot, [revive]) == []
+    assert not game.fighters["hellboy"].alive
+    # Validate that the translator still reports an allowed revival.
+    game.fighters["abe"].alive = False
+    intents = run_ops(game, session.bot, [{**revive, "target": {"side": "own", "state": "defeated"}}])
+    assert intents == [{"op": "revive", "fid": "abe", "owner": session.bot}]
+    assert game.fighters["abe"].alive
 
 
 @with_rig(*HELLBOY_VS_ABE)

@@ -66,10 +66,19 @@ class Edge:
 
 
 class Node:
-    __slots__ = ("edges",)
+    __slots__ = ("edges", "observations")
 
     def __init__(self):
         self.edges: dict[Hashable, Edge] = {}
+        self.observations: dict[Hashable, Node] | None = None
+
+    def after_observation(self, key: Hashable) -> Node:
+        if self.observations is None:
+            self.observations = {}
+        node = self.observations.get(key)
+        if node is None:
+            node = self.observations[key] = Node()
+        return node
 
 
 class ISMCTS:
@@ -130,6 +139,7 @@ class ISMCTS:
         path: list[tuple[Edge, int]] = []
         applied: list[tuple[Move, int]] = []
         owner0 = root.turn_owner()
+        defense_observation = getattr(s, 'defense_observation', None)
         while not s.is_terminal():
             if self.cfg.turn_horizon and s.turn_owner() != owner0:
                 break
@@ -143,6 +153,11 @@ class ISMCTS:
                     node = edge.node
                 cursor[mover] = node
             node = cursor[mover]
+            # The root already represents its actual observation. Deeper
+            # defenses can see public reveals (even automatic declarations),
+            # but still pool every face-down title into the original node.
+            if applied and defense_observation is not None and (seen := defense_observation()) is not None:
+                node = cursor[mover] = node.after_observation(seen)
             moves = s.legal_moves()
             untried = [m for m in moves if m not in node.edges]
             for m in moves:

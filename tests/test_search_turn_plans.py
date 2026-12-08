@@ -81,20 +81,40 @@ CIRI_T15_TREE = {("scheme", "Child of the Elder Blood", None, None): 0.4666, ("m
                  ("maneuver", "The lady of space and time"): 0.4191}
 
 
-def test_plans_keep_the_action_the_tree_clearly_preferred():
-    """Seed 0 reproduces the live comparison (tree 0.365, hit and withdraw 0.405). The +0.040 gain is consistent across samples,
-    so only the tree's own 0.042 preference for the scheme keeps it; without the tree's values the swap that lost 5 life comes back."""
+def test_plans_keep_the_scheme_in_the_live_ciri_regression():
+    # The concrete rollout scores changed when search learned to play Dark
+    # Pact. The regression is the harmful swap, not the historical scores.
     scheme = [("scheme", "Child of the Elder Blood", None, None)]
-    picks = {}
-    for tree_values in (None, CIRI_T15_TREE):
-        ai = make_ai("ismcts", new_eval=True)
-        game = build("ciri_strange_t15_hit_and_withdraw", ai)
-        root = EngineState(game, observer=0, knowledge=ai.knowledge(game), weights=ai.weights)
-        line, result = compare_plans(root, scheme, ai.config, deadline=None, tree_values=tree_values)
-        picks[tree_values is not None] = (result["selected"], line)
-        assert round(result["tree"], 3) == 0.365 and round(result["hit_and_withdraw"], 3) == 0.405
-    assert picks[False][0] == "hit_and_withdraw"
-    assert picks[True] == ("tree", scheme)
+    ai = make_ai("ismcts", new_eval=True)
+    game = build("ciri_strange_t15_hit_and_withdraw", ai)
+    root = EngineState(game, observer=0, knowledge=ai.knowledge(game), weights=ai.weights)
+    line, result = compare_plans(root, scheme, ai.config, deadline=None, tree_values=CIRI_T15_TREE)
+    assert result["samples"] == 16
+    assert result["pressure_line"][0] == ("attack", "ciri", "strange")
+    assert result["gains"]["hit_and_withdraw"]["tree_preference"] == 0.0416
+    assert (result["selected"], line) == ("tree", scheme)
+
+
+def test_plans_keep_the_action_the_tree_clearly_preferred(monkeypatch):
+    scheme = [("scheme", "Child of the Elder Blood", None, None)]
+    ai = make_ai("ismcts", new_eval=True)
+    game = build("ciri_strange_t15_hit_and_withdraw", ai)
+    root = EngineState(game, observer=0, knowledge=ai.knowledge(game), weights=ai.weights)
+
+    def fixed_outcome(sample, line, rng, turns, withdraw=False):
+        if line[0] == scheme[0]:
+            return 0.365
+        return 0.405 if withdraw else 0.30
+
+    # Isolate the comparator's margin from changes to the game simulator:
+    # this positive, low-variance gain is smaller than the tree preference.
+    monkeypatch.setattr("sparring.search.plans.continuation", fixed_outcome)
+    loose, accepted = compare_plans(root, scheme, ai.config, deadline=None)
+    kept, rejected = compare_plans(root, scheme, ai.config, deadline=None, tree_values=CIRI_T15_TREE)
+    assert accepted["selected"] == "hit_and_withdraw"
+    assert loose[0] == ("attack", "ciri", "strange")
+    assert (rejected["selected"], kept) == ("tree", scheme)
+    assert accepted["samples"] == rejected["samples"] == 16
 
 
 def test_tree_preference_is_zero_when_the_tree_did_not_weigh_the_plans_first_action():
