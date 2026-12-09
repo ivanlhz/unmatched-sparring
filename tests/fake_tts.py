@@ -7,6 +7,8 @@ import socket
 import threading
 import time
 
+from sparring.tts.client import PORT_RETRIES
+
 
 class FakeTTS:
     def __init__(self, reply_port: int | None = None, return_value=None):
@@ -17,6 +19,7 @@ class FakeTTS:
         self.received: list[dict] = []
         self.reply_port = reply_port
         self.return_value = return_value
+        self.push_errors: list[OSError] = []   # replies the server thread could not deliver (`_reply`)
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._loop, daemon=True)
         self._t.start()
@@ -48,9 +51,17 @@ class FakeTTS:
                         reply["err"] = value["__error__"]
                     else:
                         reply["value"] = value if isinstance(value, str) else json.dumps(value)
-                    self.push({"messageID": 4, "customMessage": reply})
+                    self._reply({"messageID": 4, "customMessage": reply})
                 elif isinstance(value, dict) and "__error__" in value:
-                    self.push({"messageID": 3, "error": value["__error__"]})
+                    self._reply({"messageID": 3, "error": value["__error__"]})
+
+    def _reply(self, payload: dict) -> None:
+        """A reply that cannot be delivered fails that call (the client times out), never the server thread: a dead thread left every
+        later message unanswered and the test hung for good (08-09/12: WinError 10048 with the suite in 6-16 parallel shards)."""
+        try:
+            self.push(payload)
+        except OSError as exc:
+            self.push_errors.append(exc)
 
     @property
     def lua_messages(self) -> int:
@@ -61,13 +72,13 @@ class FakeTTS:
         """A full suite opens thousands of short connections: on Windows the pool of ephemeral ports runs out
         (WinError 10048) while the previous ones are still in TIME_WAIT; it retries for a while instead of failing."""
         data = json.dumps(payload).encode("utf-8")
-        for attempt in range(20):
+        for attempt in range(PORT_RETRIES):
             try:
                 with socket.create_connection(("127.0.0.1", port or self.reply_port), timeout=2) as s:
                     s.sendall(data)
                 return
             except OSError as e:
-                if getattr(e, "winerror", None) != 10048 or attempt == 19:
+                if getattr(e, "winerror", None) != 10048 or attempt == PORT_RETRIES - 1:
                     raise
                 time.sleep(0.25)
 
