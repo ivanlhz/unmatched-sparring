@@ -20,7 +20,7 @@ MSG_CUSTOM = 2
 MSG_EXECUTE = 3
 ALLOWED_OUT = frozenset({MSG_CUSTOM, MSG_EXECUTE})
 WSAEADDRINUSE = 10048     # Windows: no ephemeral port free (the previous connections are still in TIME_WAIT)
-PORT_RETRIES = 20
+PORT_RETRIES = 240        # up to a minute: the full suite in parallel shards can keep the pool empty for longer than 5 s
 PORT_RETRY_WAIT = 0.25
 
 IN_NEW_GAME, IN_PRINT, IN_ERROR, IN_CUSTOM, IN_RETURN, IN_SAVED = 1, 2, 3, 4, 5, 6
