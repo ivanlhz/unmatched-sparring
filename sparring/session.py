@@ -418,7 +418,7 @@ class Session:
         self.first_turn_pending = False          # the new game's first start-of-turn triggers have not fired yet
         self.start_line: str | None = None      # what the bot Hellboy start-of-turn trigger (ANUNG or DETECTIVE) did, said before the first write
         self.wildfire_scene: dict | None = None  # what the bot's Wildfire did at the turn change, shown at its first write
-        self.human_wildfire: dict | None = None  # the human Liz's Wildfire the bot did at this turn start: {"burning", "hp"}, told once by `_announce_human_start` (transient)
+        self.human_wildfire_scene: dict | None = None  # the human Liz's Wildfire the bot did at this turn start: {"burning", "hp"}, told once by `_announce_human_start` (transient)
         self.said_returns: set[int] = set()      # cards whose return to the bot's hand the Wildfire scene already announced
         self.limit_waived = False
         self.wildfire_owed: set[int] = set()     # burning cards a forced discard left on the pile this turn: Wildfire returns them to the hand when he picks them up
@@ -3940,12 +3940,18 @@ class Session:
             res = self._w(lua.deck_bottom_to_discard(cfg.human_deck_guid, cfg.human_discard_zone, cfg.human_card_ids,
                                                      identity=self._identity("human"), zoom=self.zoom(),
                                                      **self._deck_kw("human")), "cards").result
-        except TABLE_ERRORS + (ValueError, TypeError) as e:
+        except (ValueError, TypeError) as e:      # the script was refused before anything was sent: nothing moved
             self.say(t("wildfire.auto_failed", why=e), ChatKind.WARNING)
+            return
+        except TABLE_ERRORS as e:                 # the script may have run: the card may already lie on the pile
+            self.say(t("wildfire.maybe_moved", why=e), ChatKind.WARNING)
             return
         res = res if isinstance(res, dict) else {}
         own = {c.card_id: c for c in st.full_set}
         moved = [i for i in res.get("moved") or [] if i in own]
+        if res.get("moved") and len(moved) != 1:  # a card left the deck but is not one the engine knows
+            self.say(t("wildfire.maybe_moved", why=t("wildfire.why_unknown_card")), ChatKind.WARNING)
+            return
         if res.get("deck") is not True or res.get("zone") is not True or len(moved) != 1:
             self.say(t("wildfire.auto_failed", why=t("wildfire.why_table")), ChatKind.WARNING)
             return
@@ -3960,12 +3966,12 @@ class Session:
         except TABLE_ERRORS as e:
             self.say(t("wildfire.show_fail", err=e), ChatKind.WARNING)
         fx.wildfire_turn, fx.wildfire_card = g.turn_no, card.card_id
-        self.human_wildfire = {"burning": "burning" in card.tags, "hp": {fid: f.hp for fid, f in g.fighters.items()}}
+        self.human_wildfire_scene = {"burning": "burning" in card.tags, "hp": {fid: f.hp for fid, f in g.fighters.items()}}
 
     def _say_human_wildfire(self) -> None:
         """What is left to the human after the bot did their Wildfire and the engine ran it (`_wildfire_take`): Liz's move, by hand
         and closed with End action, or that no fighter in her zone was there to burn. A target still to choose says nothing yet."""
-        scene, self.human_wildfire = self.human_wildfire, None
+        scene, self.human_wildfire_scene = self.human_wildfire_scene, None
         g = self.game
         if scene is None or g.fx.wildfire_turn != g.turn_no or self._paused() is not None:
             return

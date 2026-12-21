@@ -3717,9 +3717,11 @@ def _deck_cards_to_discard(name: str, n: int, bottom: bool, deck_guid: str, zone
     zoom_def = _zoom_lua(zoom) if zoom is not None else ""
     zoom_card = "  if zoomed then sparringZoom(card) end\n" if zoom is not None else ""
     take = ('  if cur ~= nil and cur.type == "Deck" then\n'
-            "    local entries = cur.getData().ContainedObjects or {}\n"
-            "    local last = entries[#entries]\n"
-            "    card = last and cur.takeObject({guid = last.GUID, position = to, rotation = Vector(0, turn, 0), smooth = false})\n"
+            "    local data = cur.getData()\n"
+            "    local entries = data.ContainedObjects or {}\n"
+            "    local last = #entries\n"
+            "    while last >= 1 and not cardOurs(entries[last], data.CustomDeck) do last = last - 1 end\n"
+            "    card = last >= 1 and cur.takeObject({index = last - 1, position = to, rotation = Vector(0, turn, 0), smooth = false})\n"
             if bottom else
             '  if cur ~= nil and cur.type == "Deck" then\n'
             "    card = cur.takeObject({position = to, rotation = Vector(0, turn, 0), smooth = false})\n")

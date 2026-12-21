@@ -27,6 +27,8 @@ class WildfireTable(HandTable):
         self.bottom_moves = 0
         self.bottom_error = False
         self.bottom_gives_nothing = False
+        self.error_after_move = False          # the card left the deck but the reply never came back
+        self.foreign_card = False              # the card that left the deck is not one of Liz's
 
     def do_deck_bottom_to_discard(self, s):
         self.bottom_moves += 1
@@ -36,6 +38,10 @@ class WildfireTable(HandTable):
             return {"moved": [], "count": 0, "deck": False, "zone": True}
         card = self.human_deck.pop()
         self.human_discard.append(card)
+        if self.error_after_move:
+            return {"__error__": "timeout"}
+        if self.foreign_card:
+            return {"moved": [19800], "count": 1, "deck": True, "zone": True}
         return {"moved": [card], "count": 1, "deck": True, "zone": True}
 
 
@@ -156,14 +162,14 @@ def test_wildfire_auto_off_leaves_it_to_the_human_as_before(rig):
 
 
 @pytest.mark.parametrize("failure", ["error", "nothing"])
-def test_a_table_that_refuses_the_move_leaves_it_to_the_human(rig, failure):
+def test_a_table_that_refuses_the_move_leaves_it_to_the_human(rig, failure):      # an error may hide a move: it asks to check the pile
     session, table, game, fake, cfg = rig
     table.bottom_error, table.bottom_gives_nothing = failure == "error", failure == "nothing"
     human_hand(table, game, "Evade", "Pyrotechnics")
     set_bottom(game, table, "Fireball")
     msgs = end_human_turn(session, table)
     assert table.bottom_moves == 1 and not table.human_discard and table.human_deck
-    assert said(msgs, "No pude coger la carta del fondo de tu mazo para Wildfire"), msgs
+    assert said(msgs, "No pude coger la carta del fondo de tu mazo para Wildfire" if failure == "nothing" else "la carta del fondo ya pudo llegar a tu pila"), msgs
     assert session.ability_wait is not None and said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo")
     assert not game.players[1].discard
 
@@ -201,3 +207,16 @@ def test_a_lethal_wildfire_hit_ends_the_game_with_the_game_over_line_and_no_your
     assert said(msgs, t("game.over", winner=1)), msgs
     assert not said(msgs, "Tu turno."), msgs
     assert dial_of(cfg, table, "hellboy") == 0 and dialogs == [1]
+
+
+@pytest.mark.parametrize("failure", ["error_after_move", "foreign_card"])
+def test_a_card_that_may_already_be_on_the_pile_is_never_asked_to_be_taken_again_by_hand(rig, failure):
+    session, table, game, fake, cfg = rig
+    setattr(table, failure, True)
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    msgs = end_human_turn(session, table)
+    assert table.human_discard, "the card did move on the table"
+    assert said(msgs, "la carta del fondo ya pudo llegar a tu pila"), msgs
+    assert not said(msgs, "hazlo tu en la mesa como siempre"), msgs
+    assert not game.players[1].discard and session.ability_wait is not None

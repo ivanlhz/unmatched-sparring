@@ -113,7 +113,7 @@ function mkobj(o)
       return nil
     end
     for i, c in ipairs(o.cards or {}) do
-      if c.guid == t.guid or (t.guid == nil and i == 1) then
+      if (t.index ~= nil and i == t.index + 1) or (t.index == nil and (c.guid == t.guid or (t.guid == nil and i == 1))) then   -- `index` is zero-based, as in live TTS
         table.remove(o.cards, i)
         -- like live TTS: the card comes out where and turned as asked, and one dropped inside a hand zone goes to that hand
         local card = mkobj({guid = c.guid, type = "Card", cid = c.cid, owner = c.owner, deck_key = c.deck_key, custom = c.custom, pos = Vector(t.position),

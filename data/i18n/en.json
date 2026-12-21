@@ -754,6 +754,8 @@
  "wildfire.stays": "Not a fire card: {liz} stays where she is",
  "wildfire.auto_failed": "I could not take the bottom card of your deck for Wildfire ({why}): do it by hand on the table as usual.",
  "wildfire.why_table": "the table did not give it",
+ "wildfire.maybe_moved": "Wildfire: the bottom card may already be on your pile ({why}). Check it: if it is there, do not take another and resolve its effect by hand; if not, do it by hand as usual.",
+ "wildfire.why_unknown_card": "the table moved a card that is not yours",
  "wildfire.no_target": "Wildfire: there is no one else in {liz}'s zone to burn.",
  "wildfire.move_hint": "Wildfire: not a fire card, move {liz} up to {squares} and press [[panel.end_action]] when you are done.",
  "anung.start": "ANUNG UN RAMA: the bot discards {title} (BOOST {boost}) and moves {name} up to {boost}: {where}.",

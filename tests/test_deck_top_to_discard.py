@@ -80,3 +80,11 @@ def test_the_bottom_card_can_be_shown_as_a_big_copy(rt):
     script = to_discard_from_bottom("deck01", "zone1", zoom=zoom)
     assert "sparringZoom(card)" in script
     assert run(rt, script)["moved"] == [103]
+
+
+def test_the_bottom_card_is_taken_by_its_place_in_the_deck_not_by_a_guid_that_may_repeat(rt):
+    rt.execute("""mkobj({guid = 'deck01', type = 'Deck', pos = Vector(0, 1, 0), rot = Vector(0, 0, 180), cards = {
+  {cid = 101, guid = 'dup', owner = 'x'}, {cid = 102, guid = 'dup', owner = 'x'}}})""")
+    pile(rt)
+    assert run(rt, to_discard_from_bottom("deck01", "zone1"))["moved"] == [102]
+    assert rt.eval('getObjectFromGUID("dup").cid') == 101      # the last card left is a loose Card with the other card's GUID
