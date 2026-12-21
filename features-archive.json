@@ -1,0 +1,360 @@
+{
+  "project": "unmatched-sparring",
+  "goal": "Sparring bot for Unmatched in Tabletop Simulator. Phase 1: the bot plays Medusa against a human with Hellboy on the B.P.R.D. HQ map.",
+  "archivedAt": "2026-12-21",
+  "archivedStatuses": "done: finished features moved out of features.json; nothing was deleted",
+  "features": [
+    {
+      "id": "F01",
+      "title": "Game model and map",
+      "status": "done",
+      "criteria": [
+        "Loads data/maps/bprd-hq.json and data/maps/azuchi-castle.json into a graph with symmetric adjacency and zones per space",
+        "Legal movement: up to N spaces, passes through own fighters, does not pass through rivals unless an effect allows it (Winged Frenzy), ends on an empty space",
+        "Attack reach: melee = adjacent; range = adjacent or sharing at least one zone",
+        "State: fighters (hero and sidekicks) with life, space and owner; deck, hand, discard per player; remaining actions; whose turn it is",
+        "Exhaustion: drawing with an empty deck deals 2 damage to each own fighter",
+        "End of turn: discard down to 7 cards in hand"
+      ]
+    },
+    {
+      "id": "F02",
+      "title": "Combate",
+      "status": "done",
+      "criteria": [
+        "Card restriction by fighter (fighter name or any)",
+        "IMMEDIATELY, DURING and AFTER COMBAT windows; in the same window the defender resolves first",
+        "Feint cancels all the effects of the rival card",
+        "Combat damage = attack - defense (minimum 0); the attacker wins if it deals 1 or more combat damage, otherwise the defender wins",
+        "BOOST: Second Shot allows a boost during combat adding the boost of the discarded card",
+        "All of Medusa's cards (data/heroes/medusa.json, generated from unmatched-memory + data/heroes/overlay/medusa.json) have their effect implemented and tested",
+        "Hellboy's cards (data/heroes/hellboy.json, generated from ../unmatched-memory/data/heroes/hellboy.json + data/heroes/overlay/hellboy.json) have value, boost, type, fighter and destiny tag; their effects are resolved by the human, but the engine records life, position, discard and form (OCCULT DETECTIVE with 5 or fewer destinies in the discard, ANUNG UN RAMA with 6 or more)"
+      ],
+      "source": "Hellboy form rules: ../unmatched-hellboy-cartas/2026-10-23_2239/unmatched-hellboy-4-personajes.html, section \"AHH CRAP!\" (the form is recomputed from the discard; it is not permanent)"
+    },
+    {
+      "id": "F03",
+      "title": "Medusa AI (heuristic)",
+      "status": "done",
+      "criteria": [
+        "At the start of her turn she uses her ability (1 damage to a rival in her zone) when there is a target, prioritizing killing Lobster Johnson if he has 1 life",
+        "Chooses 2 actions among maneuver, attack and scheme with a documented evaluation function (Hellboy's threat: movement 2 + possible boost, ANUNG UN RAMA +2 to the attack and free movement). She always spends her 2 actions (she cannot pass; a maneuver without moving still draws)",
+        "Kites: prefers to end out of Hellboy's attack reach on his next turn",
+        "Chooses a defense (Hiss and Slither, Feint, versatile or nothing) according to the expected value of the rival's attack and Hellboy's form",
+        "Avoids Clutching Claws and Hiss and Slither when Hellboy is a few destinies short of transforming (discarding speeds up his form), unless she wins the combat decisively",
+        "It is deterministic with a fixed seed so it can be tested",
+        "Terminal simulation: python -m sparring.sim plays Medusa(AI) games against a simple scripted Hellboy and finishes without exceptions in 100 games with different seeds"
+      ]
+    },
+    {
+      "id": "F04",
+      "title": "Bridge to Tabletop Simulator (not tried live)",
+      "status": "done",
+      "criteria": [
+        "Python client of the External Editor API: sends JSON to 127.0.0.1:39999 and listens on 127.0.0.1:39998",
+        "Only uses messageID 2 (custom message) and 3 (execute Lua). Never messageID 1 (Save & Play), which reloads the user's game",
+        "Lua snippets to: read the position of miniatures by nickname and turn it into a space (nearest snap point of the Custom_Board with board.positionToWorld), read cards from the bot seat's hand zone and from the discard by CardID, move a miniature to a space, play a card face down at a position, turn it",
+        "Does not touch the global UI (the Global's UI.setXml overwrites the savegame's roster selection): the human's button panel lives on an object of its own created by the bot with obj.UI.setXml",
+        "Tests with a fake TTS server (mock) that verify the messages sent; no test opens a connection to the real TTS"
+      ],
+      "note": "Only verified against a fake TTS server; the Lua snippets have not been run in real TTS."
+    },
+    {
+      "id": "F12",
+      "title": "Ping of attacker and target on the bot's attacks",
+      "status": "done",
+      "note": "Tried live by Ivan on 28/10: the pings are seen (they come out in their color, White, and he finds it fine). Not yet checked: the ping on Hellboy in his alternate form.",
+      "criteria": [
+        "When a bot fighter attacks, the bot pings its attacking fighter and the human's target fighter, to see who attacks whom without reading the message",
+        "It goes in the same script of the attack step (no extra messages to TTS) and uses neither messageID 1 nor the Global UI",
+        "Tried with FakeTTS and in a live game"
+      ]
+    },
+    {
+      "id": "F-DEVIL-EMPTY-DECK",
+      "title": "Cards go back into an empty draw deck (Devil of Hell's Kitchen, v0.5.0 bug)",
+      "status": "done",
+      "criteria": [
+        "With the bot's draw deck empty (no Deck object in TTS) the bot's Devil of Hell's Kitchen is worth 8 and its AFTER puts itself and the last four cards of the discard pile into a new face-down deck where the deck lay: the table deck and the engine deck hold the same 5 cards",
+        "The bot's own combat card is moved by the GUID the session placed it with, also in non-batch mode where the reveal turned it face up",
+        "shuffle_into_deck, card_to_deck_top, card_to_deck_bottom, hand_to_deck, return_hand_to_deck and resolve_hand_row (deck destination) lay the first card down as the deck when there is none, run on the Lua stub; with no zone and no spot they refuse as before (deck = false) and move nothing",
+        "A lone Card (the last card of a deck) reports quantity 1, not TTS's -1",
+        "The human's deck gone (Relentless-style moves of their cards) is handled the same way",
+        "The FakeTTS deck writers refuse an empty deck unless the script was given a place to lay one, and the fake's flip_card really turns the card face up"
+      ]
+    },
+    {
+      "id": "F-EFFECT-MOVE-THROUGH",
+      "title": "The human's own miniature walked by hand by an effect is checked against that effect's movement rules",
+      "status": "done",
+      "criteria": [
+        "A `move` op that leaves the human's own miniature to the table records {steps, up_to, through} in game.hand_moves (saved and cloned; cleared when the granting action ends or at the human's next action; the turn change keeps it)",
+        "When the table is read (End action, AFTER gate), a walk that crosses a rival the card does not let it cross (through_enemies / through_sidekicks), goes farther than the steps or is shorter than an exact move is refused: the engine keeps the piece where it was, the chat says why (the same words as the Done flow) and the action does not end until it is put right",
+        "Several pieces moved by one effect (Winged Frenzy, hero + sidekick) are checked against where the TABLE shows the others: a swap or a chain is accepted, two pieces ending on one space are refused (\"occupied\")",
+        "The permission survives the turn change (every entry) and is settled at the human's next action (`_begin_action`: legal walk accepted, piece left in place drops it, an illegal walk refuses the new action without consuming it) or at End action; the new action's own rules never judge the old effect's walk",
+        "A walk read outside End action (the human's AFTER effect on a defense card, in the bot's turn) is refused in the chat at that read, the engine keeps the old position and the permission survives the turn change until the piece is put right",
+        "Skirmish (2 spaces, no crossing) through an enemy is refused, a legal 2-space walk is accepted; Hoax (through_enemies) still accepts the same walk",
+        "Tests: tests/test_hand_move_rules.py (incl. an exact move that stops short, the permission through a save and a clone, and the AFTER gate staying closed over a bad walk)"
+      ]
+    },
+    {
+      "id": "F-DEFENSE-CANCEL-VALUE",
+      "title": "The defense values what the committed attack card's effects do, and what a cancel-effects card prevents",
+      "status": "done",
+      "criteria": [
+        "Model.committed_harm_by_value: the committed attack is a distribution over the rival's possible CARDS (public pool minus discard, hand size), reduced to value -> (forced discards, damage to my fighters, direct harm) read from the card effects data (sparring/ai_hazards.py attack_harm); no cheating",
+        "MedusaAI.attack_effect_harm subtracts that harm from every defense option; a card that cancels all effects (cancels_effects, from the data, not by title) leaves none of it; forced discards are capped by the hand left after paying for the defense card (min(discards, hand_after))",
+        "A cancel does not cancel what cannot be canceled: against a card whose effects are uncancelable (modifiers.is_uncancelable: the card's own rule, or its hero's, Ciri at SOURCE 7) a cancel-effects defense is left with that card's whole harm (ai_medusa.uncancelable_harm, Model.committed_harm_by_value(uncancelable=True), also for an attack card seen face up). Test: Bigfoot chooses Feint over an equal plain defense against Ciri at SOURCE 6 and not at SOURCE 7; with nothing harmful left Feint and its plain twin are valued exactly the same (no flat bonus for the title)",
+        "The flat Feint +0.3 in eval_defense is gone; KEEP_SPECIAL (hand keeping) is untouched",
+        "Test: a Bigfoot bot attacked by a Harpy whose only attack left is Clutching Claws chooses Feint over a plain defense of equal value and boost",
+        "Test: the cancel value scales with the probability of harmful cards: with none left, Feint is not preferred for its effect",
+        "attack_harm never raises on a reference value (`cards: \"$memory\"`, Baba Yaga): it counts one discard at half weight",
+        "Whose effects run: Cloak Of Levitation only zeroes the value, so the committed card's effects are still priced; The Mists Of Munnopor discard the committed card without effects and the REVEALED replacement's run (doctor-strange.json), so with the Mists the harm is priced on the replacement distribution (MedusaAI.mists_harm, the same cards as mists_dist), never on the committed card",
+        "attack_harm reads choices: an `optional` or `choose_effect` the defender decides (Merigold's Hailstorm, Legalese won) counts its cheapest option(s), compared by what each harm costs (ai_hazards DISCARD_COST / DAMAGE_COST, pinned by a test to the heuristic's CARD_VALUE / W_MEDUSA_HP; the hero's price per point whoever is hit, since the target is unknown per card), not by raw units; an option that only a plugin performs (mill 4) costs UNREAD_OPTION_HARM, not nothing; a `choose_effect` the attacker decides counts the average option",
+        "attack_harm reads damage to a fighter of `side: any` (Iron Teeth, Savagery, Ricochet) at half the amount (ANY_SIDE_SHARE: the attacker aims it at one of mine when one qualifies, which is not known per card) and a status aimed at a fighter (`target: opposing`: Burning Barrier, Nerve Cluster Strike) like one aimed at the player",
+        "ISMCTS: defense already simulates the cancel (determinization picks a concrete attack card and resolve_combat runs its effects); no change needed",
+        "Tests: tests/test_ai_defense_cancel.py (incl. the Baba Yaga regression, Mists and Cloak against a harmful card, the discard cap, the choices, the any-side damage and the fighter statuses)"
+      ]
+    },
+    {
+      "id": "F-RIVAL-ZONE-DAMAGE",
+      "title": "The end-of-turn position pays for the rival hero's start-of-turn damage to fighters in its zone",
+      "status": "done",
+      "criteria": [
+        "sparring/ai_hazards.py zone_hazard / zone_damage: expected damage of the rival hero's start_of_turn triggers that hit a fighter zone_of hero, read from the effects data (Medusa's gaze 1, She-Hulk's throw = average boost, Liz's wildfire weighted by the share of burning cards left); an `if` on a card tag is weighted by the pool share, any other condition counts half",
+        "A damage that needs a card deals nothing when the rival has none there: Liz with an empty deck fires no wildfire, She-Hulk with an empty hand throws nothing (the zone is read from the op that binds the card: a discard names it, a plugin that binds one takes it from the hand); a throw from the hand also costs the rival that card (zone_hazard returns (damage, cards paid))",
+        "MedusaAI.position_value subtracts zone_hazard_cost (the dearest of my fighters in the rival hero's zone: hero W_MEDUSA_HP x damage plus LETHAL when it would die, sidekick HARPY_VALUE x max HP x the share of its remaining hit points the damage takes; less CARD_VALUE per card the rival pays for it, never below zero); Model.zone_hazard(game) reads the position being valued and is memoized by what the reading depends on (rival hero alive, hand empty or not, deck empty or not, which cards are gone), so a model built earlier never keeps a stale value",
+        "The search's threat() adds the same exposure for the hero (fraction of HP, lethal when the damage covers its HP), under the same victim_moves_first urgency",
+        "Test: with Medusa as rival, a destination outside her zone costs nothing and one inside costs at least W_MEDUSA_HP; a rival without damaging start-of-turn abilities costs nothing; threat() grows by 1/hp inside her zone only",
+        "Defenses in hand ease the hit points, never the lethal part (owner's decision): ai_hazards.zone_cover_factor = 1 - ZONE_COVER_RELIEF x cover, ZONE_COVER_RELIEF = 0.5, cover = min(1, sum over the exposed fighter's two best playable defenses of min(d, v) / (2 x v)), v = the rival hero's expected attack (mean of Model.attack_dist in the heuristic, mean of attack_values in the search). zone_hazard_cost multiplies the damage by it for the hero and for a sidekick and leaves LETHAL whole; threat() multiplies the fraction of HP and leaves the chance of dying",
+        "A sidekick the zone damage kills for sure (damage >= its hit points: 1 HP in Medusa's zone) costs HARPY_VALUE x max HP whole, with no relief for the defenses in hand, like the hero's lethal part: no card stops the gaze. Test: the Jackalope alone in Medusa's zone costs 1/6 of that at full health, 1/3 at 3 HP (less with a defense in hand, never below the relief floor) and all of it at 1 HP whatever the hand",
+        "Test: the factor is 1.0 with no defense, between 0.5 and 1 with one, never below 0.5 with two or more (a third adds nothing); at 1 HP the cost keeps the whole LETHAL and threat() still reports a certain kill; threat() grows by factor/hp inside the zone. The tests that pin the exact cost empty the bot's hand",
+        "Houdini far from Medusa with the Big Reveal plan and her gaze on: with no defense in hand he ends out of her reach; with Grand Escape in hand he places next to her and plays The Big Reveal with two boosts",
+        "Owner's rule, pinned by a test: with no defense in hand Houdini keeps out of the rival hero's reach unless the blow is a sure kill (her health is what The Big Reveal with two boosts deals through the best defense she could still hold, and nothing of hers cancels it): then he places next to her, plays it and wins",
+        "maneuver_acts keeps, besides the three best destinations and the two best striking ones, the two best that reach a rival HERO: a space that only reaches a sidekick can outrank them by a hair (Houdini against Medusa: space 18, Harpies only, 0.05 ahead of 21). Test: with All Part of the Show in hand and the gaze on he approaches on space 21",
+        "tests/test_houdini_ai.py runs with the gaze on everywhere (no gaze-off fixture): far_setup gives Houdini a defense (Grand Escape by default) for the two tests that tune cancels against Medusa; a Houdini test plans the same scene with and without the gaze: two spaces from Medusa he ends outside her zone with it and inside without it",
+        "Tests: tests/test_ai_rival_zone_damage.py"
+      ]
+    },
+    {
+      "id": "F-YT-BAG",
+      "title": "The Yennefer & Triss bag is one family of two variants (the player's panel asks which heroine leads)",
+      "status": "done",
+      "criteria": [
+        "The real bag of the tournament save (inner bag eaf05e: one shared deck, two miniatures, two sidekick tokens, four life dials = 9 objects) is recognised by the pre-game gate as the family of yennefer-triss and triss-yennefer, not as 'a bag I do not recognise'; a loose shared deck is the same family instead of 'two heroes on a half'",
+        "A bag that already holds only one variant's pieces still resolves to that variant without a question",
+        "When the human's half holds the family, Prepare asks on the panel which heroine leads (btn_choice_1/2, one button per variant, texts in en.json and es.json); nothing is unpacked or moved until the answer; Clean table or a new Prepare cancels the question",
+        "The setup takes from the bag only the chosen variant's objects (shared deck, hero miniature and dial, sidekick token and dial); the other heroine's four objects are not placed and the dropped bag is destroyed once only those are left",
+        "The shared deck's second character card (the other variant's) leaves the deck too and is destroyed, so the deck is the 30 cards of the range",
+        "When the bot's half holds the family, the bot leads with the variant fixed in config bot_hero if it belongs to the family, else with yennefer-triss",
+        "The family on both halves, or two variants of it, is refused with one clear line naming the heroines, and nothing is touched",
+        "A bag of the box without its deck plus the shared deck loose is one box (like any hero's bag and deck), on either half; the same box twice on a half is a duplicate; a bag that fits only one variant plus the loose shared deck is that variant",
+        "A hero miniature of one variant lying on the player's half settles the variant without a question (a prepared table is never asked again); a miniature on the other half, or both miniatures, decide nothing",
+        "A hero of the box fixed in the configuration (human_hero, command line included) answers the question for the player and wins over the panel, so Start game cannot begin with the other heroine; the bot's variant is the CONFIGURED bot_hero, not the hero of the last game",
+        "The calibration tool, which has no panel, words an unanswered box for the console and still resolves it by a miniature",
+        "The gate fake models the real 32-card shared deck (351 and 352): a prepared table ends with 30 cards, ONE character card laid and the other destroyed; a choice with no question open, or outside the buttons, changes nothing; a bag that is not the player's drop is never destroyed for holding only spare objects",
+        "The tests use the 9 real GUIDs and types of the tournament save (data/tts/yennefer-triss.json and triss-yennefer.json, checked against the save when it is present), never a five-object table"
+      ],
+      "note": "Live check pending (risks only a real table clears): docs/live-checklist.md, section Yennefer & Triss, item F-YT-BAG."
+    },
+    {
+      "id": "F-DRAW-HAND-LIMIT",
+      "title": "A card drawn past the hand limit is worth nothing to the bot",
+      "status": "done",
+      "criteria": [
+        "sparring/ai_medusa.py hand_room(game, player): the cards the player still holds once the hand limit closes the turn being played (Game.fx.hand_limit over Game.hand_cap: 7, Michelangelo 3, 3 for everyone under Pact Of Secrecy); None on the rival's turn, when the limit is a whole own turn away. An action still to play counts for nothing either way (a maneuver draws one more, an attack or a scheme spends at least one)",
+        "kept_hand_value(game, player): the keep value of the best cards up to hand_room; EffectAI.evaluate counts the hand with it, so a card past the limit only adds the worse card it pushes out",
+        "MedusaAI.scheme_act credits CARD_VALUE only for the drawn cards that fit in hand_room (Riches Beyond Compare: 3 from a hand of five, 1 from seven, 0 from eight); terminal_value discards down to the same limit, ONGOING included",
+        "EffectAI._effect: an option that only draws, with the hand at its limit and no action left, counts as doing nothing (no gain, last in a tie), like the end-of-turn draw _free_draw refuses; with an action left or with room for part of the draw the evaluation decides",
+        "A scheme whose simulation changes nothing and hands no action back is not offered as an act while the deck holds cards (a card and an action for nothing); with an empty deck it stays: it is the pass that does not exhaust",
+        "The live scene (Hellboy, 8 cards, one action, full health, empty discard pile, Pancakes! in hand): the plan is not Pancakes!; played anyway it draws nothing. Hurt and with cards to return it is played for heal + return and the hand ends at 7",
+        "With a short hand Pancakes! still draws 2; from a hand of seven (six after the scheme) the draw that half fits is still taken",
+        "Tests: tests/test_draw_hand_limit.py (each rule checked by mutation)"
+      ]
+    },
+    {
+      "id": "F-SINBAD-AI-AFTER",
+      "title": "The heuristic AI prices the AFTER of Sinbad's cards: an attack that draws is not outbid by a maneuver",
+      "status": "done",
+      "criteria": [
+        "Live: Sinbad kept choosing Maneuver with seven cards in hand and barely attacked with his versatile cards. Cause: MedusaAI.attack_outcome priced the AFTER of a card only through AFTER_BONUS, which had no entry for Exploit (draw 1), By Fortune and Fate (draw 2), the VOYAGE cards (Serendib draw 1, Voyage Home takes the VOYAGE cards back, Whale heals 2, Apes 2 damage, Creature strips a card, Snakes looks at the hand, Cannibals moves) or Toil and Danger / Leap Away (moves); a maneuver's flat CARD_VALUE draw outbid them",
+        "sparring/ai_sinbad.py after_value(...): those AFTERs in the AI's units; draws and the cards Voyage Home returns count only up to the room the hand limit leaves (MedusaAI.room_after_play over hand_room); MedusaAI.attack_outcome and eval_defense (a card that defends) add it",
+        "Heuristic sim, 40 games: Sinbad vs Bigfoot maneuvers taken with 7+ cards 1.40 -> 0.45 per game, maneuvers with an attack available 5.03 -> 2.80; vs Hellboy 3.42 -> 2.77; other heroes unchanged except Baba Yaga's Exploit draw and Abe Sapien's Leap Away (same title, same text, same rule)",
+        "Only the full-hand maneuver is addressed: versatile cards are still under-used as attacks (17 of 29 non-scheme cards, 26% of attacks; Exploit 0.2 and Leap Away 0.1 plays per game) - follow-up F-VERSATILE-KEEP",
+        "Not changed: the ISMCTS search plays the engine's real draws, so it never lacked the value; its remaining maneuvers at a full hand with an attack available fall from 0.33 to 0.08 per game when the iterations go from 30 to 200 (noise of the small budget)",
+        "Tests: tests/test_sinbad_ai_after.py (each rule checked by mutation)"
+      ]
+    },
+    {
+      "id": "F-MAP-CENTER",
+      "title": "Each map knows its central spaces: the ones from which every other space is easiest to reach",
+      "status": "done",
+      "criteria": [
+        "Board.center / Board.eccentricity: spaces of minimal eccentricity over the walking graph (adjacency + secret passages, one-way edges honored); several, possibly apart; an optional \"center\" list in the map JSON overrides it (ids validated)",
+        "Matches the reference maps site: bprd-hq [14], baskerville-manor [0,10,23,31], point-pleasant [0,1,2,3], king-solomons-mine [0,2,4,5,9,10,11,18,25]",
+        "tools/map_checker.py shows the center ringed with eN labels, recomputes it live on edge/passage/one-way edits, and lets a map set or reset an override",
+        "Not yet used by the bot's decisions",
+        "Tests: tests/test_board_state.py, tests/test_map_checker.py, tests/test_map_checker_page.py"
+      ]
+    },
+    {
+      "id": "F-STRANGE-PACT-DRAW",
+      "title": "Bot Doctor Strange: DARK PACT sends the card to the bottom and draws from the top (report: the bot drew the card it had just put at the bottom)",
+      "status": "done",
+      "criteria": [
+        "Confirmed live 12/11: the bot's Doctor Strange paid DARK PACT and the card came back to its HAND. Engine and session were right (the engine puts the card at the bottom and draws deck[0]; the session queues card_to_deck_bottom before deal_cards in the same composite). The cause was in the table script: sparring/tts/lua.py _deck_insert turned the deck over with setRotation, called putObject and turned it back in one frame, and on the real table the card lay on the draw TOP, so the pact's own deal took it. hand_to_deck(bottom=True) used the same trick",
+        "The bottom of a deck is no longer reached with putObject: the deck is spawned again from its data (sparring/tts/lua_deck.py BURY_LUA) with the cards appended at the end of ContainedObjects (entry 1 is the draw top), DeckIDs rebuilt in step and CustomDeck merged; the new deck is spawned first at the old one's place and rotation and only then the old deck and the loose cards are destroyed. A deck that is one last Card becomes Deck data around that card; with no deck, one card is laid as the deck (layFirst) and two or more are spawned as a deck where the deck lay. The fix does not depend on which of the two live explanations holds (setRotation not applied within the frame, or putObject always on top)",
+        "The rebuild runs on a LATER frame (Wait.condition: the deck must keep its size for BURY_QUIET_FRAMES = 15 frames, at most 1 s), so a deal queued after the move in the same composite takes the real top card from the untouched deck; several moves to the same deck end in ONE rebuild, in order (the last card is the very bottom). composite waits while a rebuild is under way (global sparringBury.busy) before reading the table, so the snapshot never sees the card still loose or in the hand",
+        "The reply keeps its shape (placed, deck, quantity) and says what will be; inside a composite it is corrected when the deck is rebuilt, through the settle callback each op gives to bury(): placed = false for a card that was gone or a spawn the table refused, deck = the NEW deck's GUID, plus asked = the GUID asked for. The session adopts that GUID (session._adopt_rebuilt -> _adopt_deck in _flush), because the snapshot counts the human's deck by GUID; with a stale GUID findDeck still finds the deck in its zone or at its spot. card_to_deck_top (plain putObject, seen live) is untouched. Without batch (one message per op, not the live default) the reply is the promise only and a table read may still see the card loose for a moment",
+        "tests/lua_stub.lua now models what the table did: putObject lays the card at the draw top whatever the deck's facing (it used to honour the turned deck, which is why the Lua tests passed). It also spawns decks from data (refusing DeckIDs out of step or a card without its CustomDeck image) and has a frame mode (FRAME_MODE + tick(): Wait.frames / Wait.condition deferred, destruct at the end of the frame, a spawned deck `spawning` for a frame)",
+        "Tests: tests/test_deck_bottom_lua.py (Lua level, 17 tests: the DARK PACT sequence bottom + deal in one composite, which fails on the old code with hand [555] instead of [101]; the composite replies only with the deck whole; several cards in one rebuild; top insert in the same script; a deal that empties the deck; a card gone meanwhile; multi-card deck, last-card deck, no deck, stale GUID; hand_to_deck bottom in each case; deck_top_to_bottom and deck_reorder inside a composite), the rewritten turned-deck tests of tests/test_effects_bridge.py and tests/test_donatello_future_lua.py, and tests/test_strange_pact_draw.py (session level on the fake table: attacking, defending, and the session following the rebuilt deck's GUID). The session tests alone could not catch the bug: their fake table keeps the deck as a Python list",
+        "The two other writers that used the turned-deck trick go the same way, since the corrected stub showed them equally wrong: deck_top_to_bottom (session_peek: the human's top card sent under) and the `bottom` cards of deck_reorder (session_jill: blind reorder). Their lifted cards wait locked above the deck until the rebuild; deck_reorder's `quantity` and `last` are read back from the rebuilt deck inside the composite, so the session's existing check still tells a failure"
+      ],
+      "note": "Needs a live recheck (docs/live-checklist.md section 6): bot Strange pays DARK PACT -> the card dealt is the old top card and the played card lies UNDER the deck; the deck does not jump, double or lose cards when it is respawned; the next draws and a later bottom insert still find it (new GUID); the same with a last-card deck, with the human's deck (Strange human), with hand_to_deck bottom (Pyrotechnics / INVENTIVE), with the human's top card sent under (peek) and a blind reorder with a bottom card. Never seen live: spawnObjectData of deck data built from loose cards, and whether 15 quiet frames are enough when the same composite deals several cards."
+    },
+    {
+      "id": "F-SLEIGHT-BIG-REVEAL",
+      "title": "Human Houdini: ANY card played instead of Sleight of Hand resolves all its effects as if played from the start, its free BOOST included (live 12/11: swapped to The Big Reveal, the combat resolved at once and said \"The Big Reveal: no effect\")",
+      "status": "done",
+      "criteria": [
+        "Root cause: the human's boost cards are read from the table BEFORE the combat runs (Session._await_boost at Reveal, for the card revealed); a card swapped in during the combat (houdini:sleight_of_hand) reached its DURING boost prompt inside the flow and Session._drive_flow answered it on the spot with 'no card'",
+        "After the swap the running combat stops at the new card's free BOOST and asks for it like after a Reveal (cards from the hand to the discard pile, Continue / No boost): The Big Reveal up to two cards, a third refused by name, Flourish one; a card without a boost resolves at once as before",
+        "The boost cards are answered inside the running flow (BOOSTED WITH effects, values), and The Big Reveal's AFTER then offers the boosted cards to return (a single one comes back without a question); the returned Sleight of Hand may be one of the boosts",
+        "Asked once per combat; a save at the wait resumes there; Reveal pressed meanwhile repeats what to do; a boost put down before the swap (An Illusion of My Own Design) counts against the new card's limit",
+        "When the bot itself has just sent Sleight of Hand back to the human's hand (left next to the new card), the hand-count check of the boost is skipped (the card may still be in flight)",
+        "Generic, no per-card case: the pause is taken at the flow's own boost prompt of whatever card was swapped in; IMMEDIATELY (flow.again) and AFTER of the new card already ran through the normal pipeline",
+        "Parity tests on two identical tables (same seed and hands), the card played face down from the start vs through Sleight of Hand: same prompts in the same order, same combat / effect lines, health, positions, piles, deals and actions, for The Big Reveal (0, 1 and 2 boosts), Flourish (a boost whose BOOSTED WITH asks a question), Misdirection (IMMEDIATELY cancel), Smoke and Mirrors (IMMEDIATELY question), An Illusion of My Own Design (IMMEDIATELY + boost), For My Next Trick and Vanishing Act (AFTER questions)",
+        "Tests: tests/test_sleight_big_reveal.py (19); tests/test_houdini_sleight_table.py updated (two swaps to Flourish now answer its boost)"
+      ],
+      "note": "Needs a live check (docs/live-checklist.md, Sleight of Hand (H)): attack with Sleight of Hand, Yes, put The Big Reveal, Done: the chat must ask for up to 2 boosts and show Continue / No boost; boost with two cards and take one back. Also the case where Sleight is left next to the new card and the bot moves it. docs/heroes/houdini.md: the open question about the boost after a swap is answered."
+    },
+    {
+      "id": "F-STRANGE-AGGRO",
+      "title": "Bot Doctor Strange attacks more and presses the rival under ISMCTS instead of maneuvering or scheming (Ivan 13/11)",
+      "status": "done",
+      "criteria": [
+        "search.adapter.EvalWeights.caution (default 1.0) scales the expected damage of the blows the rival can land on the bot's own hero in threat() (the lethal-risk term and the zone hazard keep their weight); HERO_EVAL['doctor-strange'] = {caution: 0.3} is applied by hero_weights() to every field the configuration did not set (keys of ai_eval count as set even at the default); other heroes keep the default weights",
+        "EvalWeights.beside stays 0 (Wong's adjacency is still not sought: it cost attacks); a 'pressure' multiplier on the threat against the rival was tried and dropped (no gain)",
+        "Measured with tools/strange_measure.py (ISMCTS, 200 iterations, bprd-hq; base = no profile): seeds 60-119, 240 games per mode, pooled over Hellboy and Medusa as the rival hero against the scripted and the chasing opponent: attacks per bot turn 1.298 -> 1.364, blows given up per game 0.80 -> 0.54, schemes per game 1.53 -> 1.33, win rate 85% -> 85%. The gain is against the CHASING rival (attacks per turn 1.200 -> 1.292; Hellboy chase 1.070 -> 1.201 with wins 62% -> 70%, Medusa chase 1.384 -> 1.411 with wins 90% -> 85%); against the scripted rival it is about neutral (1.429 -> 1.448; Hellboy script 1.380 -> 1.442, Medusa script 1.484 -> 1.455). An earlier run on seeds 0-59 showed a larger gain (about +0.14) that did not reproduce on unseen seeds; read the effect as small (about +0.07 attacks per turn pooled, fewer given-up blows and schemes). Reproduce with tools/strange_measure.py",
+        "Second round (Ivan 13/11: aggressive also against rivals that do not chase), unseen seeds 120-179, 240 games per mode, same cells, no weight shipped beyond caution 0.3: base / caution 0.3 / caution 0.1 / caution 0.0 attacks per turn 1.234 / 1.347 / 1.321 / 1.327 (scripted rivals 1.376 / 1.465 / 1.381 / 1.390; chasing 1.124 / 1.252 / 1.267 / 1.271), win rates 79% / 80% / 78% / 78% (+-3), so a lower caution adds nothing and 0.3 stays. A per-scheme cost in the evaluation (0.15 and 0.4 hero HP) cut schemes from 1.47 to 0.58 and 0.15 per game but also attacks per turn (1.347 -> 1.301 and 1.205) and wins (80% -> 79% and 76%): the schemes played are not what costs attacks, so it was dropped. Wong never staying or retreating in the tree (advance / guard / beside only) gave attacks per turn 1.352 (scripted 1.431, chasing 1.287) and wins 86%: no clear attack gain, not shipped. DARK PACT was not tuned: it trades a hit point for a draw and does not decide between attacking and maneuvering. Over both unseen seed sets (60-119 and 120-179, 120 scripted games each) the scripted rivals go from 1.40 to 1.46 attacks per turn (win rate 94% both ways): a modest gain; scripted cells were already close to the 2-actions ceiling, with about 0.5 blows given up per game left.",
+        "Tests: tests/test_strange_aggro.py (9): only Strange has a profile, the configuration wins (also caution=1.0), caution scales the in-reach threat and not the lethal risk nor the zone hazard, four positions (6 search seeds) where the default weights mostly maneuvered or played a scheme and the profile attacks"
+      ],
+      "note": "Live check: Strange with a rival in reach should attack rather than maneuver away; watch that he does not die more often at low hit points."
+    },
+    {
+      "id": "F-STRANGE-REALLY-FULL-HP",
+      "title": "ISMCTS does not play a scheme that only spends cards and an action (live 12/11: turn 1, Doctor Strange at 14/14 played No, Really, I'm a Doctor, healing nobody and putting a hand card back on the deck)",
+      "status": "done",
+      "criteria": [
+        "Root cause: search/adapter.py EngineState._scheme_moves offered every interpreted scheme in hand, without the heuristic's 'a scheme that does nothing is not an act' (MedusaAI.scheme_act). The leaf evaluation prices a hand card at EvalWeights.hand / hand limit (0.15 / 7 = 0.02 of a hero's life) and the maneuvers it competes with carry more noise than that from their random placements, so the no-op won by visits (root values 0.7175 scheme vs 0.7168 maneuver at 400 iterations)",
+        "EngineState._pure_loss: the scheme is played on a clone exactly as apply would (same SyntheticChooser variant); it is not a move when nothing but the mover's own hand and deck changed (ai_medusa.play_signature from the discard on: pieces, health, ONGOINGs, statuses, modifiers, counters, rival cards, draws), no card was gained and no action handed back. Generic, no title case",
+        "Kept as a move: with an empty deck (the pass that does not exhaust, as in the heuristic), and whenever it heals (Strange hurt, or a hurt Wong beside him; a hurt Wong away from him is nobody to heal)",
+        "The verdict is taken on the very state at every legal_moves call (EngineState._without_pure_losses), outside the module-level moves cache: it reads what the cache key does not hold (piles, hidden hands), so no verdict of another node or of an earlier search is reused (review: the nodes cached after the first action's maneuver handed the scheme to the second action's root)",
+        "The simulated play keeps the turn's draw counter (Game.clone resets it; otherwise a draw earlier in the turn read as the scheme's and nothing was a pure loss inside the tree) and runs on a private rng (the root state shares the live game's rng until it is determinized: a simulated shuffle, Eye of Agamotto, must not move it)",
+        "Medusa's own schemes (A Momentary Glance, Winged Frenzy) untouched; sparring/ai_medusa.py not edited (play_signature only imported)",
+        "Tests: tests/test_search_really_full_hp.py (13): no scheme move at full health; the plan is not the scheme on 3 seeds (300 iterations); still a move with Strange at 6/14, with a hurt Wong beside him, with an empty deck; not a move with a hurt Wong two spaces away; Strange at 4/14 plays it; not a move at a node inside the tree after a draw; second action (first maneuver played for real, planned again, 8 seeds): neither offered nor played; the live rng is unchanged after legal_moves (Really, Eye of Agamotto)"
+      ],
+      "note": "Needs a live check (--ai ismcts): bot Strange at full health must not play No, Really, I'm a Doctor; hurt, it still may. Not changed: the evaluation's price of a hand card (EvalWeights.hand), which stays low against the noise of the rollouts for schemes that do a little for many cards."
+    },
+    {
+      "id": "F-SCHEME-DUP-DETECT",
+      "title": "A scheme Wildfire returned to the hand is recognised when the human plays it (live 12/11)",
+      "status": "done",
+      "criteria": [
+        "Root cause: Session._scheme took the baseline from the ENGINE's pile, and sync_human keeps a card that left the table pile until two buttons miss it (_gone). Wildfire's burning Searing Clarity, taken back to the hand, was still in that baseline, so laid on the pile again it was 'no new scheme card' (session_effects.recognize_scheme diffs by CardID): no action gained, no shuffle. Each copy has its own CardID: a true second copy was already recognised",
+        "Session._scheme records scheme_returned = {cards, hand}: the baseline cards first missed at the Scheme button, only when the table hand grew by at least as many at that same button (sync_human: _hand_grew); a lone missed read with the hand unchanged records nothing. Saved and restored with the session, cleared with the baseline",
+        "recognize_scheme: only when no other scheme was seen (neither a new CardID on the pile nor a card on the ONGOING spot), a returned scheme that lies on the table pile again AND with the table hand smaller than at the press is the scheme played",
+        "A stray read that misses a scheme at the Scheme button plays nothing (the end.no_scheme warning); a scheme on the ONGOING spot is the only one played even if the returned card is back on the pile; a scheme that stays on the pile is never read as played",
+        "Tests: tests/test_scheme_dup_detect.py (7): the live sequence; stray miss at the press; returned card back with the hand unchanged; ONGOING spot plus returned card; save and resume; a scheme that stays on the pile; a second copy over one on the pile (a guard: that path already worked)"
+      ],
+      "note": "Needs a live check: Liz human, Wildfire discards a burning scheme, take it back to the hand, press Scheme and play it. Not changed: the Maneuver boost baseline (session.py _maneuver) has the same staleness for a card taken back from the pile and then spent as a BOOST."
+    },
+    {
+      "id": "F-LIZ-REAL-BOTTOM",
+      "title": "Bot Liz: Wildfire and Flame Lash discard the bottom card of the REAL deck (live 16/11: a burning card back in the hand every turn)",
+      "status": "done",
+      "criteria": [
+        "Root cause: Session.read_bot_hand rebuilds the engine deck at every button in the order of the card list (session_peek.engine_order), so the engine's last card was the last copy of the list in no hand and no pile (Fight Or Flight, then Searing Clarity twice); the bottom card of the real, shuffled deck was never read and the table moved the engine's card out of the middle of the deck",
+        "lua.peek_deck_bottom (read only): the last entry of the deck's ContainedObjects (entry 1 is the draw top), a lone card is its own bottom; same identity check as peek_deck_top",
+        "session_peek.read_bottom: just before the engine resolves an effect that discards the bottom card of the bot's deck, the real bottom card is read and becomes the engine's last; the rest of the engine order stays. Queued writes go out first. A deck of one card is not read",
+        "Read at the three places a bot turn starts (Session._after_human_action, start_bot_turn, _start_first_turn) only for a hero whose start-of-turn trigger discards the deck bottom (modifiers.start_of_turn_discards_bottom, from the effects data), and in Session._resolve_combat when the bot's card boosts with the deck bottom (combat.deck_boost: Flame Lash, Untested enhancements). Never to decide a play: Ivan's hidden-information rule",
+        "In a combat the card is pinned (peek_pins bottom) so a hand read at a pause keeps it last, and the pin is dropped when the combat closes (a cancelled Flame Lash leaves no knowledge behind)",
+        "A table that does not give the card: the chat says so (peek.own_bottom_failed) and the engine order decides as before",
+        "A card discarded from the bot's deck that an effect returns to its hand in the same step (Flame Lash on a burning bottom card; Wildfire with wildfire_hold 0) is taken out of the real deck by CardID (session_bot_effects._bot_cards -> session_search.take with `returned`: no shuffle, its own chat line search.returned); before, the table dealt the TOP card in its place",
+        "Tests: tests/test_liz_deck_bottom.py (11): ISMCTS bot in a batch session, real bottom Feint -> Wildfire discards Feint and Liz moves; burning real bottom returns to the hand; unreadable deck falls back and says so; one-card deck and a hero without the effect are never read; Flame Lash adds the real bottom card's BOOST; Flame Lash on a burning bottom card moves that card to the hand; the pin survives a hand read and is forgotten; three Lua tests on the stub. The fake table answers peek_deck_bottom with the last entry of its top-first bot_deck",
+        "Tests changed: test_pact_peace_end_of_turn (bot Liz defended with Pyrotechnics and put a Searing Clarity under her deck; Wildfire now turns that card and Baba, in her zone, takes 1 more: 11, not 12); test_multihero_bridge (Liz's bot turn budget 4 -> 5 messages: the read); test_review4 (the new read-only builder in the allowlist)"
+      ],
+      "note": "Needs a live check: the card Wildfire turns is the one physically under the deck (turn the deck over before ending your turn), also right after Pyrotechnics put two cards there; Flame Lash the same; one extra message at the start of Liz's turn and one when Flame Lash resolves."
+    },
+    {
+      "id": "F-AI-DECISION-LOG",
+      "title": "AI phase 0: decision journal (what the bot thought, chose and what really happened) and a bot-vs-bot strength bench",
+      "status": "done",
+      "criteria": [
+        "Every bot decision taken by the search, turn plan AND defence, writes one JSON line to state/decisions.jsonl (same folder rules as session.log, launcher included): game id, turn, decision kind, AI in use (heuristic/ismcts) with its time budget and iterations, own hand/deck/discard sizes and the rival's hand/deck/discard sizes, the rival's cards known in hand, every root alternative with visits and mean value, the chosen move, and whether the heuristic fallback decided (today that only goes to the Python logger)",
+        "The header of each game in session.log and decisions.jsonl names the AI and its budget (today the log cannot tell which AI played: 1 win in 24 could not be attributed)",
+        "After the decision resolves, a linked outcome line records what really happened (damage dealt and taken, cards spent, defence played by the rival when public) so expected and real can be compared",
+        "The heuristic's own decisions (plan and defence) write the same line shape with its scored candidates, so both AIs are reviewable",
+        "tools/review_decisions.py reads one game and lists the turns where the outcome was far from what the bot expected, and the turns where the top two alternatives were within noise",
+        "tools/ai_duel.py plays bot A against bot B (two configs in one process, or two checkouts like tools/style_matchups.py) with shared seeds and swapped seats, several jobs in parallel, and reports win rate with a 95% interval; it can stop early with a sequential test",
+        "The three live games of 15-16/11 (Raptors bot vs Hellboy, Raptors bot vs Liz, Liz bot vs Raptors) give regression positions rebuilt with persist.apply_game (turn 2 defence of Echo, turn 1 card spending, Liz's double maneuvers) in tests/fixtures, each with the decision a good player takes",
+        "Journal writing never blocks or breaks a live game: an error is logged and the game goes on; the files go to an ignored folder (state/), never to commits",
+        "Tests only on the touched files; the full suite is left to the CI or to Ivan"
+      ],
+      "note": "Approved by Ivan 16/11/2026 (phases 0 and 1 of the AI review). Diagnosis and its review live in this session's report; the video notes PDF is estado/guia-planes-de-partida_2026-11-16_1716/. Ivan launches the bot from the terminal. Built 16/11: sparring/decision_log.py (journal, header, outcome lines), hooks in sparring/ai_medusa.py and sparring/search/controller.py, wiring in sparring/session.py, sparring/game_log.py (AI in the header) and sparring/play.py; tools/review_decisions.py; tools/ai_duel.py; tests/test_decision_log.py, tests/test_ai_regression_positions.py (xfail baseline: 8 cases the bot still gets wrong), tests/ai_positions.py and tests/fixtures/ai_positions.json. The regression positions are rebuilt with persist.apply_game from the logs (no saved state of those games exists), so spaces, hands and turn are live and the rest is approximate. Review fixes 16/11: lines are built only when a journal is attached and inside the protection; alternatives_total and the chosen move always written; resume keeps the id; Hellboy position added (6 positions, 8 xfail cases). Criteria decided by Ivan 16/11: (1) a turn spends at most ONE card on pure movement (a scheme that only moves, like Working Things Out, or any maneuver boost; attack and defence cards do not count); (2) Echo keeps its last defence card against a face-down jab unless the chance that it kills is above 25 % (computed from the known cards and the unseen pool; above it the test skips). review_decisions joins resumed segments of a game."
+    },
+    {
+      "id": "F-RANDOM-DISCARD-TEXT",
+      "title": "Random discard of the human's hand says how many cards it was drawn among, and shouts it once",
+      "status": "done",
+      "criteria": [
+        "The random-position text says the hand size: 'la carta 2 de las 3 de tu mano, contando desde la izquierda' / 'cards 1 and 3 of the 5 in your hand' (ops.random_positions with {size}), in es and en",
+        "A separate chat line in capitals and ChatKind.WARNING is said once per draw: 'DESCARTE AL AZAR: CARTA 2 DE 3 (DESDE LA IZQUIERDA)' / 'RANDOM DISCARD: CARD 2 OF 3 (FROM THE LEFT)'; at most 64 characters, only whitelisted chat characters; it is not repeated when the op reruns (the draw is memoized in run.flags)",
+        "Both paths show it: Fleeting Moments and the other force_discard random discards (Session._owe_discard) and the Ambush family (session_pile.start, discard_random_known)",
+        "Draw distribution: 500 fresh runs over a hand of 5 give all 5 positions and none above 30 %",
+        "The notice is tied to the request: a random discard that is never shown (owed cards, a veto, a forced answer) leaves nothing for the next discard; the draw counts the cards the player still holds after what they owe; a hand of one card says so and shouts nothing",
+        "Tests only on the touched files; the full suite is left to the CI or to Ivan"
+      ],
+      "note": "Asked by Ivan 16/11/2026. The draw was already uniform; the human did not know among how many cards it was made."
+    },
+    {
+      "id": "F-DISCARD-THEN-MOVE",
+      "title": "A discard settled by End action does not close a hand walk the human still owes (live 17/11, Toil and Danger after Fleeting Moments)",
+      "status": "done",
+      "criteria": [
+        "While a discard is pending, End action does not spend the walks an effect let the human do by hand (Game.hand_moves); the walk survives a press that does not settle the discard (tests/test_discard_then_after_move.py::test_a_press_that_does_not_settle_the_discard_keeps_the_walk_open)",
+        "The press that settles the discard deals the owed cards, says 'Descarte hecho. Ahora mueve a <nombre> hasta N casillas y pulsa Fin de accion' (end.walk_after_discard*) and waits: the bot does not go on until a second End action (test_discard_alone_then_the_walk_gets_its_own_step, test_after_the_second_press_the_bot_does_one_action)",
+        "If the miniature already moved before the press, nothing more is asked (test_discard_and_walk_before_one_press_ask_nothing_more); staying still is legal with the second press (test_staying_put_is_legal_with_a_second_press)",
+        "The text offers leaving the piece only for 'up to' walks, in singular and plural, never for 'exactly' (test_the_text_fits_exactly_and_several_miniatures); a dead fighter is not asked to move (test_a_dead_fighter_is_not_asked_to_move)",
+        "Both orders: the defender's AFTER walk (Liz bot / Sinbad human) and the human attacker's own walk with the bot's Confront discard (test_abe_hits_with_faster_stronger_and_confront_leaves_a_named_discard); a resume keeps waiting (test_a_resume_after_the_discard_keeps_waiting_for_the_walk)",
+        "The permission a plan grants in the same press survives and a longer walk is refused, also with a hand-limit discard after the last action (test_a_plan_move_keeps_its_permission_and_a_longer_walk_is_refused, test_a_plan_move_as_the_last_action_with_a_hand_limit_discard_keeps_the_walk)",
+        "Tests only on the touched files; the full suite is left to the CI or to Ivan"
+      ],
+      "note": "Chosen: always ask the walk in its own step when the discard is settled in the same press, because 'up to' makes standing still legal and the press cannot tell a skipped walk from one not yet made."
+    },
+    {
+      "id": "BUG-CIRI-SOURCE7-CANCEL",
+      "title": "Ciri: Ivan saw the Source dial at 7 and could cancel Lion cub of Cintra with Feint (not a bug)",
+      "status": "done",
+      "criteria": [
+        "Diagnosis from the live log 20261119 (session.log 22:10:24, TURN 21): bot Ciri attacks Doctor Strange with Lion cub of Cintra (17601), Ivan defends with Feint. Orb cards in her discard before the combat: 17610, 17613, 17616, 17627, 17602, 17600 = 6. The engine reads Source 6 (the card being resolved is not in the pile yet, docs/heroes/ciri.md rule 1), so UNCONTAINABLE POWER is off and the cancel is legal: Lion cub stays at 2 vs 2, no damage",
+        "DECIDED by Ivan on 20/11: rule (a). The card being resolved does not count toward its own Source (docs/heroes/ciri.md rule 1): the engine already does this",
+        "Not a bug (checked 20/11 against session.log 22:10:15-22:10:28): the whole combat resolves on Reveal (22:10:24) and only then does Lion cub reach her discard. While Ivan chose his defence the Source was 6; the 7 on dial 46aa92 was written after the combat and is the right count then (6 + Lion cub)",
+        "No code change: a dial guard for a card on the pile during an open combat was written and dropped, since the live path never reaches that state (its test had to force the card onto the pile)",
+        "Rule 2 (Ivan, 2026-11-19, merged 20/11 from fix/ciri-uncontainable 6867a56 without its dial part): UNCONTAINABLE POWER protects only the cards Ciri herself plays; Ihuarraquax's can be canceled at SOURCE 7+. modifiers.is_uncancelable(card, game, fighter) takes the fighter that plays the card (tests/test_ciri_effects.py)"
+      ],
+      "note": "Reported by Ivan in a live game on 19/11/2026 (launcher, bot Ciri vs human Doctor Strange). After the combat Ivan took 5 damage off Strange by hand (10 -> 5)."
+    },
+    {
+      "id": "BUG-AFTER-GATE-HAND-MOVE",
+      "title": "The attacker's AFTER effect ran before the human defender's move by hand (live 20/11, Right Hand Of Doom vs Power Through)",
+      "status": "done",
+      "criteria": [
+        "Diagnosis from the live log 20/11 (session.log 06:57, TURN 10): bot Hellboy attacks John Henry with Right Hand Of Doom, Ivan defends with Power Through. The defender's AFTER goes first, but its move is done by hand on the table; the AFTER gate only waited for hand steps (table.hand_step_pending), so Right Hand Of Doom moved Hellboy 12->11 and John Henry 11->10 on the old positions before Ivan did Power Through",
+        "The AFTER gate also waits for a miniature the human moves, places, swaps, revives or summons by hand (table.table_step_pending, BOARD_OPS), but only when the next effect is the bot's (the engine resolves it) and reads the board (table.reads_board: moves pieces or picks fighters/spaces by adjacency, zone or range). The human's own next effect is done on the table in order; a bot effect that does not read the board (Insightful Deduction, Foul Purpose) does not wait. End action reads the table and the bot's AFTER runs on where the fighters stand",
+        "tests/test_after_gate.py::test_the_defenders_move_by_hand_comes_before_the_attackers_after (John walks away on the table before End action; Right Hand Of Doom finds him no longer adjacent; fails without the fix). Updated on purpose to expect the gate: tests/test_bullseye_human.py Tactical Retreat (placed by hand before Hellboy's AFTER) and tests/test_eredin_human.py Wild Hunt (Lobster moved by B.P.R.D. Training before the adjacency damage)"
+      ],
+      "note": "Reported by Ivan in a live game on 20/11/2026 (launcher, bot Hellboy vs human John Henry)."
+    }
+  ]
+}
