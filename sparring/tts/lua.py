@@ -3759,7 +3759,7 @@ for _ = 1, {_i(n)} do
       card.setPosition(to)
     end
   end
-  if card == nil then break end
+  if not card then break end
 {zoom_card}  table.insert(moved, card.getData().CardID)
 end
 return JSON.encode({{moved = moved, count = #moved, deck = true, zone = true}})

@@ -607,9 +607,10 @@ class Session:
             return
         if g.turn != self.bot:
             self._wildfire_take()
-            hp0, fx_before = {fid: f.hp for fid, f in g.fighters.items()}, bot_effects.snapshot(self)
+            hp0, fx_before, pieces0 = {fid: f.hp for fid, f in g.fighters.items()}, bot_effects.snapshot(self), self._snapshot_bot()
             g.start_first_turn()
             if self.human_wildfire_scene is not None:      # the bot did the human Liz's Wildfire: the table shows what the engine did with it
+                self._mark_dirty(pieces0)
                 try:
                     fin_fx = self._project_effects(fx_before)
                     self._flush_table()
@@ -4473,12 +4474,13 @@ class Session:
         in_play = g.fx.ongoing_card_id(self.human)
         hp0 = {fid: f.hp for fid, f in g.fighters.items()}
         self._attack_announced = None
+        pieces0 = self._snapshot_bot()
         g.end_turn()                              # may discard for hand limit: that is also a table debt
         expired = self._begin_turn(g)             # the human Liz's Wildfire hits here too
         hurt_at_end = any(f.hp != hp0[fid] for fid, f in g.fighters.items())      # Pact Of Peace hurts who attacked; Wildfire, who burns
         if len(g.players[self.bot].discard) > seen:
             self.say(t("combat.bot_discards", list=self._discard_list(seen, {}, t("cause.hand_limit"))))
-        self._mark_dirty()
+        self._mark_dirty(pieces0)                 # a bot fighter the Wildfire killed leaves the board
         self._persist()
         for n, label in (expired if in_play is None else []):      # a DSL card in play is said by `left_play`
             self.say(t("scheme.expired", label=label, n=n), ChatKind.SCHEME)
@@ -4523,7 +4525,8 @@ class Session:
         self._say_human_wildfire()
         paused = self._paused()
         if paused is not None and paused[0] == "parked":
-            self.say(human_effects.ABILITY_TEXT.get(paused[2].label, paused[2].label).replace("{hero}", self._name(g.hero(self.human))), ChatKind.YOUR_TURN)
+            if not (paused[2].label == fx_table.WILDFIRE_START and g.fx.wildfire_turn == g.turn_no):     # the bot already did the discard
+                self.say(human_effects.ABILITY_TEXT.get(paused[2].label, paused[2].label).replace("{hero}", self._name(g.hero(self.human))), ChatKind.YOUR_TURN)
             self._show_choice(paused[2].awaiting)
 
     # ---------- table I/O: snapshot, write queue and composite script ----------

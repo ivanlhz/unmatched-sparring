@@ -196,7 +196,7 @@ def test_a_game_with_any_pair_starts_and_the_buttons_cost_what_they_cost_before(
     # before her first action, D3): one message more, and one more to read the bottom card of her real deck first
     # (F-LIZ-REAL-BOTTOM: the engine's deck order is not the table's)
     budget = {"maneuver": 1, "end action": 1, "attack": 1, "reveal": 3,
-              "bot turn": 5 if cfg.heroes[0] == "liz-sherman" else 3}
+              "bot turn": 5 if "liz-sherman" in cfg.heroes else 3}      # a human Liz: the bot takes her bottom card (a move and a broadcast) at the turn change
     assert spent.keys() == budget.keys() and all(0 < spent[k] <= budget[k] for k in budget), spent
 
 

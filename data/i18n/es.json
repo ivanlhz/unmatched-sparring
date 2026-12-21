@@ -755,7 +755,7 @@
  "wildfire.auto_failed": "No pude coger la carta del fondo de tu mazo para Wildfire ({why}): hazlo tu en la mesa como siempre.",
  "wildfire.why_table": "la mesa no la dio",
  "wildfire.maybe_moved": "Wildfire: la carta del fondo ya pudo llegar a tu pila ({why}). Mirala: si esta, no cojas otra y resuelve su efecto tu a mano; si no esta, hazlo tu como siempre.",
- "wildfire.why_unknown_card": "la mesa no respondio bien",
+ "wildfire.why_unknown_card": "la mesa movio una carta que no es tuya",
  "wildfire.no_target": "Wildfire: no hay nadie mas en la zona de {liz} a quien quemar.",
  "wildfire.move_hint": "Wildfire: no es de fuego, mueve a {liz} hasta {squares} y pulsa [[panel.end_action]] cuando termines.",
  "anung.start": "ANUNG UN RAMA: el bot descarta {title} (BOOST {boost}) y mueve {name} hasta {boost}: {where}.",

@@ -28,7 +28,12 @@ class WildfireTable(HandTable):
         self.bottom_error = False
         self.bottom_gives_nothing = False
         self.error_after_move = False          # the card left the deck but the reply never came back
+        self.dialogs: list[str] = []
         self.foreign_card = False              # the card that left the deck is not one of Liz's
+
+    def do_info_dialog(self, s):
+        self.dialogs.append(s)
+        return {"dialog": True}
 
     def do_deck_bottom_to_discard(self, s):
         self.bottom_moves += 1
@@ -277,3 +282,68 @@ def test_a_human_who_is_not_liz_is_never_touched(tmp_path):
     finally:
         client.close()
         fake.close()
+
+
+# ---------------------------------------------------------------- a bot fighter killed by the automatic hit leaves the board
+
+def lobster_alone_in_her_zone(game, table, cfg, hp=1):
+    far_from_liz(game, table, cfg)
+    put_adjacent(game, table, cfg, "lobster", "liz")
+    game.fighters["lobster"].hp = hp
+    dial = cfg.session_config().dials["lobster"]
+    table.dials[dial]["value"] = hp
+    return dial
+
+
+def test_a_sidekick_killed_by_the_single_target_hit_is_taken_off_the_table_and_the_game_goes_on(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    dial = lobster_alone_in_her_zone(game, table, cfg)
+    session.dials_written[dial] = 1
+    nick = cfg.nicknames["lobster"]
+    msgs = end_human_turn(session, table)
+    assert not game.fighters["lobster"].alive and game.winner is None
+    assert not table.positions.get(nick), f"{nick} still on the board: {table.positions.get(nick)}"
+    assert table.dials[dial]["value"] == 0
+    assert said(msgs, "cae: la he apartado fuera del tablero"), msgs
+    assert said(msgs, "Tu turno.")
+
+
+def test_the_hero_killed_by_the_single_target_hit_ends_the_game_and_shows_the_real_dialog(rig):
+    session, table, game, fake, cfg = rig
+    session.cfg.live_ui = True
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    put_adjacent(game, table, cfg, "hellboy", "liz")
+    dial = cfg.session_config().dials["hellboy"]
+    game.fighters["hellboy"].hp = table.dials[dial]["value"] = session.dials_written[dial] = 1
+    msgs = end_human_turn(session, table)
+    assert game.winner == 1 and said(msgs, t("game.over", winner=1)) and not said(msgs, "Tu turno.")
+    assert len(table.dialogs) == 1 and session.over_shown
+
+
+def test_a_sidekick_killed_by_the_first_turn_hit_is_taken_off_the_table(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    dial = lobster_alone_in_her_zone(game, table, cfg)
+    session.dials_written[dial] = 1
+    game.turn_no, session.first_turn_pending = 1, True
+    session._start_first_turn()
+    nick = cfg.nicknames["lobster"]
+    assert not game.fighters["lobster"].alive and not table.positions.get(nick) and table.dials[dial]["value"] == 0
+    assert said(session.messages, "cae: la he apartado fuera del tablero")
+
+
+def test_with_several_candidates_the_manual_discard_prompt_is_not_repeated(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    for fid in ("hellboy", "lobster"):
+        put_adjacent(game, table, cfg, fid, "liz")
+    msgs = end_human_turn(session, table)
+    assert said(msgs, "Elige un luchador")
+    assert not said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo"), msgs
+    msgs = press(session, table, "lobster")
+    assert not said(msgs, "devuelves 1 carta"), msgs

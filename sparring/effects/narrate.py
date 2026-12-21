@@ -278,6 +278,8 @@ def _cards(game, before: dict, run) -> list[str]:
         taken, to_deck = max(net, 0), max(-net, 0)
         if p == owner:
             to_deck = max(0, to_deck - len(run.flags.get("stacked_top") or ()))   # the bot put it on top of the deck itself
+        if p != game.bot_player and run.label == table.WILDFIRE_START and game.fx.wildfire_card is not None:
+            to_deck = 0       # the bot already took their Wildfire card and it was back in the hand before this run began: nothing went to the deck
         if taken > 0:
             out.append(tn("narr.from_deck", taken, poss=own))
         # the human's own return to the deck is done on the table: `on the table` already says it
