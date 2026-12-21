@@ -127,6 +127,7 @@ The file holds what belongs to the **table**; everything that belongs to a **her
 | `panel_position`, `panel_scale` | Where the panel floats and how big it is. |
 | `off_board_dist` | A piece farther than this from every space counts as off the board. |
 | `bot_pause` | Seconds the bot waits after each action (default 1.0, 0 turns it off). |
+| `wildfire_auto` | With you playing Liz Sherman, at the start of your turn the bot takes the bottom card of your deck for Wildfire itself: it lays it face up on your discard pile, says it, and a burning card hurts another fighter in Liz's zone (the panel asks which one if there are several) and goes back to your hand; otherwise it says Liz may move up to 2 spaces and you press End action (default `true`; `false`, or a table that refuses, keeps the old way: you do it all by hand). |
 | `action_announce_hold`, `wildfire_hold`, `ongoing_hold` | Seconds the bot shows what it is about to do before it does it (2.0, 3.0 and 1.5; 0 turns each off). |
 | `batch`, `live_ui` | Fast mode (one TTS message per button) and the live panel (status line, buttons by state, on-screen announcements). Both are `true` when the file does not mention them (`false` only in the bare `SessionConfig` of the code). |
 | `setup`, `mulligan_bot`, `mulligan_human` | Run the guided set-up; allow the one-time mulligan (all `true`). |

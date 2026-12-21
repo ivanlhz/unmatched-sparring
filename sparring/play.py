@@ -298,6 +298,7 @@ class PlayConfig:
                 batch=bool(r.get("batch", True)), live_ui=bool(r.get("live_ui", True)),
                 bot_pause=float(r.get("bot_pause", DEFAULT_BOT_PAUSE)),
                 wildfire_hold=float(r.get("wildfire_hold", DEFAULT_WILDFIRE_HOLD)),
+                wildfire_auto=r.get("wildfire_auto", True) is not False,
                 ongoing_hold=float(r.get("ongoing_hold", DEFAULT_ONGOING_HOLD)),
                 action_announce_hold=float(r.get("action_announce_hold", DEFAULT_ACTION_ANNOUNCE_HOLD)),
                 card_zoom=bool(r.get("card_zoom", True)),

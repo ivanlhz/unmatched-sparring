@@ -3710,21 +3710,22 @@ return JSON.encode({{moved = {{card.getData().CardID}}, count = 1, zone = true}}
 """
 
 
-@_registered
-def deck_top_to_discard(deck_guid: str, n: int, zone_guid: str, id_range: tuple[int, int] = BOT_CARD_IDS, *, identity,
-                        spot: tuple[float, float] | None = None, zone: str | None = None,
-                        radius: float = DECK_RADIUS) -> str:
-    """Moves the top `n` cards of a draw deck onto the discard pile of the scripting zone `zone_guid`, face up and in
-    order (the first is the top): Doctor Strange's BLIND BOOST of the human. The deck is found like `deal_cards` does
-    (GUID, `zone` or `spot`) and must be `ours` (`id_range` and the image of `identity`); the last card of a deck is a
-    loose Card near where the deck was. The pile is the first face-up Deck or Card of the zone that is `ours`: the
-    cards go above it with its turn; with no pile they go to the zone's centre. Instant, so the next reading already
-    sees them. Returns `{moved: [CardID...], count, deck, zone}` in the order they left the deck (`deck = false`: no
-    deck of ours, `zone = false`: no such zone; nothing moves in both cases). Fewer than `n` when the deck ran out."""
+def _deck_cards_to_discard(name: str, n: int, bottom: bool, deck_guid: str, zone_guid: str, id_range: tuple[int, int], identity,
+                           spot, zone, radius, zoom: ZoomSpec | None) -> str:
     if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_ROW_CARDS:
         raise ValueError(f"1 to {MAX_ROW_CARDS} cards expected")
-    return f"""-- sparring:deck_top_to_discard
-{_ours_lua(identity, id_range)}{_deck_finder(spot, radius, zone)}{_LOOSE_LUA}local deck = findDeck({_guid(deck_guid)})
+    zoom_def = _zoom_lua(zoom) if zoom is not None else ""
+    zoom_card = "  if zoomed then sparringZoom(card) end\n" if zoom is not None else ""
+    take = ('  if cur ~= nil and cur.type == "Deck" then\n'
+            "    local entries = cur.getData().ContainedObjects or {}\n"
+            "    local last = entries[#entries]\n"
+            "    card = last and cur.takeObject({guid = last.GUID, position = to, rotation = Vector(0, turn, 0), smooth = false})\n"
+            if bottom else
+            '  if cur ~= nil and cur.type == "Deck" then\n'
+            "    card = cur.takeObject({position = to, rotation = Vector(0, turn, 0), smooth = false})\n")
+    return f"""-- sparring:{name}
+{_ours_lua(identity, id_range)}{_deck_finder(spot, radius, zone)}{_LOOSE_LUA}{zoom_def}local zoomed = {"true" if zoom is not None else "false"}
+local deck = findDeck({_guid(deck_guid)})
 if deck == nil then return JSON.encode({{moved = {{}}, count = 0, deck = false, zone = true}}) end
 local pile = getObjectFromGUID({_guid(zone_guid)})
 if pile == nil then return JSON.encode({{moved = {{}}, count = 0, deck = true, zone = false}}) end
@@ -3749,9 +3750,7 @@ for _ = 1, {_i(n)} do
   local to = Vector(at.x, at.y + 1 + 0.25 * #moved, at.z)
   local cur = findDeck({_guid(deck_guid)})
   local card
-  if cur ~= nil and cur.type == "Deck" then
-    card = cur.takeObject({{position = to, rotation = Vector(0, turn, 0), smooth = false}})
-  else
+{take}  else
     card = cur or loose()
     if card ~= nil then
       card.setRotation(Vector(0, turn, 0))
@@ -3759,10 +3758,34 @@ for _ = 1, {_i(n)} do
     end
   end
   if card == nil then break end
-  table.insert(moved, card.getData().CardID)
+{zoom_card}  table.insert(moved, card.getData().CardID)
 end
 return JSON.encode({{moved = moved, count = #moved, deck = true, zone = true}})
 """
+
+
+@_registered
+def deck_top_to_discard(deck_guid: str, n: int, zone_guid: str, id_range: tuple[int, int] = BOT_CARD_IDS, *, identity,
+                        spot: tuple[float, float] | None = None, zone: str | None = None,
+                        radius: float = DECK_RADIUS) -> str:
+    """Moves the top `n` cards of a draw deck onto the discard pile of the scripting zone `zone_guid`, face up and in
+    order (the first is the top): Doctor Strange's BLIND BOOST of the human. The deck is found like `deal_cards` does
+    (GUID, `zone` or `spot`) and must be `ours` (`id_range` and the image of `identity`); the last card of a deck is a
+    loose Card near where the deck was. The pile is the first face-up Deck or Card of the zone that is `ours`: the
+    cards go above it with its turn; with no pile they go to the zone's centre. Instant, so the next reading already
+    sees them. Returns `{moved: [CardID...], count, deck, zone}` in the order they left the deck (`deck = false`: no
+    deck of ours, `zone = false`: no such zone; nothing moves in both cases). Fewer than `n` when the deck ran out."""
+    return _deck_cards_to_discard("deck_top_to_discard", n, False, deck_guid, zone_guid, id_range, identity, spot, zone, radius, None)
+
+
+@_registered
+def deck_bottom_to_discard(deck_guid: str, zone_guid: str, id_range: tuple[int, int] = BOT_CARD_IDS, *, identity,
+                           spot: tuple[float, float] | None = None, zone: str | None = None,
+                           radius: float = DECK_RADIUS, zoom: ZoomSpec | None = None) -> str:
+    """`deck_top_to_discard` for ONE card taken from the BOTTOM of the deck (the last of its contents): Liz Sherman's WILDFIRE of
+    the human. Same search of the deck and the pile, same instant move, same reply (`moved` holds the CardID that left the
+    deck). With `zoom` the card is also shown as a big copy, read in the same message."""
+    return _deck_cards_to_discard("deck_bottom_to_discard", 1, True, deck_guid, zone_guid, id_range, identity, spot, zone, radius, zoom)
 
 
 _ANY_OURS_LUA = "local function ours(o) return not o.held_by_color end\n"

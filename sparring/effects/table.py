@@ -98,12 +98,17 @@ def piece_is_physical(game, chooser: int, fighter) -> bool:
 ENGINE_RUN_TRIGGERS = frozenset({"clone_summon", "pandora_box", "resurrect", "reappear", "pack_heals", "electrical_overflow"})
 
 
+WILDFIRE_START = "wildfire_start"      # Liz Sherman's start-of-turn trigger (data/heroes/effects/liz-sherman.json)
+
+
 def start_of_turn_is_physical(game, player: int, trig: dict) -> bool:
     """The table player's start-of-turn ability (Hellboy's ANUNG discard and move, Wildfire's bottom card) reads their
     real hand or an unknown discard: it is theirs on the table, announced by the session. A trigger that only draws
     (OCCULT DETECTIVE's optional draw, Jill Trent's choice of a gadget, Bloody Mary's gained action) is not: the engine asks on the panel and the session deals the cards."""
     from .model import walk_ops
     only_draws = all(o["op"] in ("optional", "draw", "choose_effect", "counter", "gain_action") for o in walk_ops(trig["ops"]))     # Jill's gadget: a button and a counter, nothing on the table
+    if trig["id"] == WILDFIRE_START and game.fx.wildfire_turn == game.turn_no:
+        return False                      # the bot already took the bottom card of their real deck: the engine does the rest
     return physical(game, player) and trig["when"]["event"] == "start_of_turn" and not only_draws and trig["id"] not in ENGINE_RUN_TRIGGERS
 
 

@@ -1,0 +1,166 @@
+"""The human's Liz Sherman: WILDFIRE at the start of her turn is done by the bot on the table (`wildfire_auto`, Ivan 8/12).
+
+FakeTTS sessions (batch mode), bot Hellboy against a human Liz. The bot takes the bottom card of the human's real deck to their
+discard pile (`lua.deck_bottom_to_discard`), the engine runs the trigger itself with that card: a burning card hurts another
+fighter in Liz's zone (one candidate: at once; several: the panel asks) and the bot puts it back in the hand from the pile; any
+other card leaves Liz to be moved by hand, with End action. `wildfire_auto` false, an empty deck or a table that refuses keep
+the old flow, where the human does it all."""
+from __future__ import annotations
+
+import pytest
+
+from sparring.tts.ui import Event
+from test_batch import click
+from test_d3_table_effects import FxTable, bot_turn, build, card_ids, human_hand, said
+from test_e2_human_cards import press, put_adjacent
+from test_human_pile_to_hand import HandTable
+
+
+class WildfireTable(HandTable):
+    """The human's real deck (`human_deck`, the first is the top, the last the bottom) and the bottom-to-pile move."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.human_deck: list[int] = []
+        self.bottom_moves = 0
+        self.bottom_error = False
+        self.bottom_gives_nothing = False
+
+    def do_deck_bottom_to_discard(self, s):
+        self.bottom_moves += 1
+        if self.bottom_error:
+            return {"__error__": "no se pudo mover"}
+        if self.bottom_gives_nothing or not self.human_deck:
+            return {"moved": [], "count": 0, "deck": False, "zone": True}
+        card = self.human_deck.pop()
+        self.human_discard.append(card)
+        return {"moved": [card], "count": 1, "deck": True, "zone": True}
+
+
+@pytest.fixture
+def rig(tmp_path):
+    session, table, game, fake, cfg, client = build(
+        tmp_path, "hellboy", "liz-sherman", ("Glimpse Of Hell", "Right Hand Of Doom", "Excalibur", "Second Shot", "Pancakes!"), table_cls=WildfireTable)
+    yield session, table, game, fake, cfg
+    client.close()
+    fake.close()
+
+
+def set_bottom(game, table, title):
+    """The real bottom card of the human's deck is a copy of `title`; the rest of the deck is the engine's."""
+    card = next(c for c in game.players[1].deck if c.title == title)
+    table.human_deck = [c.card_id for c in game.players[1].deck if c is not card] + [card.card_id]
+    return card
+
+
+def end_human_turn(session, table):
+    return bot_turn(session, table, [])
+
+
+def test_a_burning_card_goes_to_the_pile_hurts_the_only_fighter_in_her_zone_and_returns_to_the_hand(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Fireball")
+    put_adjacent(game, table, cfg, "hellboy", "liz")
+    hp = game.fighters["hellboy"].hp
+    msgs = end_human_turn(session, table)
+    liz = cfg.nicknames["liz"]
+    assert said(msgs, f"Wildfire: {liz} descarta la carta del fondo: Fireball (fuego)"), msgs
+    assert game.turn == 1 and session.ability_wait is None
+    assert game.fighters["hellboy"].hp == hp - 1
+    assert card.card_id in table.human_hand and card.card_id not in table.human_discard
+    assert card in game.players[1].hand and card not in game.players[1].discard and card not in game.players[1].deck
+    assert table.bottom_moves == 1 and len(table.pile_moves) == 1
+    assert not said(msgs, "Hazlo en la mesa y pulsa Fin de accion"), msgs
+
+
+def far_from_liz(game, table, cfg):
+    """Every bot fighter out of Liz's zone: nobody to burn."""
+    for f in game.own(0):
+        f.pos = sorted(game.board.spaces)[-1 - ["hellboy", "lobster"].index(f.fid)]
+        table.positions[cfg.nicknames[f.fid]] = f.pos
+    assert not any(game.board.share_zone(game.hero(1).pos, f.pos) for f in game.own(0))
+
+
+def test_two_fighters_in_her_zone_the_human_chooses_who_burns(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Fireball")
+    for fid in ("hellboy", "lobster"):
+        put_adjacent(game, table, cfg, fid, "liz")
+    hp = {fid: game.fighters[fid].hp for fid in ("hellboy", "lobster")}
+    msgs = end_human_turn(session, table)
+    assert said(msgs, "Elige un luchador"), msgs
+    assert session.effect_run.awaiting.kind == "fighter" and session.effect_run.awaiting.options == ["hellboy", "lobster"]
+    assert {f.hp for f in game.own(0)} == {hp["hellboy"], hp["lobster"]}, "nobody is hurt before the human chooses"
+    assert session.ability_wait is None and card.card_id in table.human_hand and not table.human_discard
+    msgs = press(session, table, "lobster")
+    assert game.fighters["lobster"].hp == hp["lobster"] - 1 and game.fighters["hellboy"].hp == hp["hellboy"]
+    assert session.effect_run is None and card in game.players[1].hand and card.card_id in table.human_hand
+    assert said(msgs, "lobster -1 PV"), msgs
+
+
+def test_a_burning_card_with_nobody_else_in_her_zone_hurts_no_one_and_still_returns(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Fireball")
+    far_from_liz(game, table, cfg)
+    hp = {f.fid: f.hp for f in game.own(0)}
+    msgs = end_human_turn(session, table)
+    liz = cfg.nicknames["liz"]
+    assert said(msgs, f"Wildfire: no hay nadie mas en la zona de {liz} a quien quemar."), msgs
+    assert {f.fid: f.hp for f in game.own(0)} == hp and session.effect_run is None and session.ability_wait is None
+    assert card.card_id in table.human_hand and not table.human_discard and card in game.players[1].hand
+
+
+def test_a_card_that_is_not_burning_stays_on_the_pile_and_liz_is_moved_by_hand_with_end_action(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Feint")
+    msgs = end_human_turn(session, table)
+    liz = cfg.nicknames["liz"]
+    assert said(msgs, f"Wildfire: {liz} descarta la carta del fondo: Feint"), msgs
+    assert not said(msgs, "(fuego)")
+    assert said(msgs, f"Wildfire: no es de fuego, mueve a {liz} hasta 2 casillas y pulsa Fin de accion cuando termines."), msgs
+    assert card.card_id in table.human_discard and card not in game.players[1].hand and card in game.players[1].discard
+    assert not table.pile_moves and session.ability_wait is None
+    assert game.hand_moves["liz"]["steps"] == 2
+    dest = next(s for s in sorted(game.board.adj[game.hero(1).pos]) if s not in {f.pos for f in game.fighters.values()})
+    table.positions[liz] = dest
+    click(session, table, Event.END_ACTION)
+    assert game.hero(1).pos == dest and game.turn == 1 and "liz" not in game.hand_moves
+
+
+def test_an_empty_deck_does_nothing(rig, monkeypatch):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    take = session._wildfire_take
+    monkeypatch.setattr(session, "_wildfire_take", lambda: (game.players[1].deck.clear(), take())[1])      # their maneuvers would refill it
+    msgs = end_human_turn(session, table)
+    assert table.bottom_moves == 0 and session.ability_wait is None and game.turn == 1
+    assert not said(msgs, "Wildfire") and not table.human_discard
+
+
+def test_wildfire_auto_off_leaves_it_to_the_human_as_before(rig):
+    session, table, game, fake, cfg = rig
+    session.cfg.wildfire_auto = False
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    msgs = end_human_turn(session, table)
+    assert table.bottom_moves == 0 and not table.human_discard
+    assert session.ability_wait is not None and said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo")
+    assert said(msgs, "Hazlo en la mesa y pulsa Fin de accion: hasta entonces el resto de botones espera")
+    assert click(session, table, Event.MANEUVER) and game.actions_left == 2
+
+
+@pytest.mark.parametrize("failure", ["error", "nothing"])
+def test_a_table_that_refuses_the_move_leaves_it_to_the_human(rig, failure):
+    session, table, game, fake, cfg = rig
+    table.bottom_error, table.bottom_gives_nothing = failure == "error", failure == "nothing"
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    msgs = end_human_turn(session, table)
+    assert table.bottom_moves == 1 and not table.human_discard and table.human_deck
+    assert said(msgs, "No pude coger la carta del fondo de tu mazo para Wildfire"), msgs
+    assert session.ability_wait is not None and said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo")
+    assert not game.players[1].discard

@@ -329,7 +329,10 @@ def _human_cards(session, before: dict, played: frozenset, looked: bool, ctx: Ct
     # a blind boost took a card the virtual hand stood for: a placeholder of the deck took its place (`table.take_from_deck`),
     # the hand did not change and nothing was drawn
     swapped = len([i for i in g.fx.deck_discarded if i in h0["hand"] and i not in h1["hand"]])
-    drawn = 0 if looked else max(0, len([i for i in h1["hand"] if i in h0["deck"]]) - swapped) + len(redrawn)   # a look moves placeholders, not cards
+    # WILDFIRE of the human's Liz: the bot laid the bottom card of their real deck on the pile this step and the engine returned it to the hand:
+    # a pile card that goes back to the hand (below), never a draw from the deck
+    laid_by_bot = [g.fx.wildfire_card] if g.fx.wildfire_card is not None and g.fx.wildfire_card in g.fx.deck_discarded else []
+    drawn = 0 if looked else max(0, len([i for i in h1["hand"] if i in h0["deck"] and i not in laid_by_bot]) - swapped) + len(redrawn)   # a look moves placeholders, not cards
     played_back = [i for it in intents if it["op"] == "return_to_deck" and it["player"] == human and it["zone"] == "discard"
                    for i in it["cards"] if i in h1["deck"] and i not in h0["discard"] and i not in h0["deck"]]    # Relentless
     if played_back:                               # the bot puts it in the deck BEFORE the draw it owes is dealt
@@ -351,7 +354,7 @@ def _human_cards(session, before: dict, played: frozenset, looked: bool, ctx: Ct
     if not redrawn:
         for intent in _groups(intents, "return_to_deck", human, "discard", disc_to_deck, keep_order=True):
             checks += translate(session, intent, ctx) or []
-    disc_to_hand = [i for i in h0["discard"] if i in h1["hand"] and i not in redrawn]
+    disc_to_hand = [i for i in h0["discard"] + [i for i in laid_by_bot if i not in h0["discard"]] if i in h1["hand"] and i not in redrawn]
     by_engine = {c for it in intents if it["op"] == "put_in_hand" and it["player"] == human and it.get("engine") for c in it["cards"]}
     for picked_by, ids in ((True, [i for i in disc_to_hand if i in by_engine]), (False, [i for i in disc_to_hand if i not in by_engine])):
         for intent in _groups(intents, "put_in_hand", human, "discard", ids):
