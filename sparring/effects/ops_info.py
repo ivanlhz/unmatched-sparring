@@ -331,7 +331,7 @@ def _put_in_hand(run, game, spec):
             continue
         st.hand.append(card)
         table.intent(game, op="put_in_hand", player=holder, zone="discard" if zone == "combat" else zone, cards=[card.card_id],
-                     engine=by_engine and zone == "discard")
+                     engine=(by_engine or card.card_id == game.fx.wildfire_card) and zone == "discard")
         watcher = _watcher(game, holder)
         was_known_top = card.card_id in watcher.top_of_deck
         watcher.drop_top(card.card_id)

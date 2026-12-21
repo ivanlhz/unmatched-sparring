@@ -28,7 +28,7 @@ def default_dsl_heroes(game) -> set[str]:
 class EffectState:
     __slots__ = ("statuses", "ongoing", "counters", "modifiers", "dsl_heroes", "turn_start_pos", "left_space", "attacked", "taken",
                  "maneuvers", "acting", "parked", "choosers", "said", "intents", "deck_discarded", "whole_hand", "random_notice", "played", "lost", "won", "tracks", "paths", "foot",
-                 "attack_credit", "pile_unsure", "_game_ref")
+                 "attack_credit", "pile_unsure", "wildfire_turn", "wildfire_card", "_game_ref")
 
     def __init__(self) -> None:
         self.statuses: list[dict] = []                   # active status effects (name, target, until, amount)
@@ -57,6 +57,8 @@ class EffectState:
         self.deck_discarded: set[int] = set()            # CardIDs of the table player's real deck that went to their pile (blind boost, deck discards): never owed from the hand (transient)
         self.whole_hand = False                          # the discard being forced takes the player's whole hand (transient)
         self.random_notice: tuple[list[int], int] | None = None   # (positions, hand size) of a random discard just drawn, until the session says it (transient)
+        self.wildfire_turn: int | None = None            # turn_no whose WILDFIRE the bot does on the table for the table player: the engine runs the trigger (transient)
+        self.wildfire_card: int | None = None            # CardID the bot took from the bottom of their real deck for it (transient)
         self._game_ref = None
 
     def attach(self, game) -> None:

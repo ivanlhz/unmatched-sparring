@@ -164,6 +164,7 @@ class SessionConfig:
     label_font: float = lua.LABEL_FONT   # size of the floor labels' text
     bot_pause: float = 0.0         # seconds of pause after each bot action (0 = none; `play` uses 1.0)
     wildfire_hold: float = 0.0     # seconds the Wildfire card stays face up on the bot's discard before its effect (0 = no scene; `play` uses 3.0)
+    wildfire_auto: bool = True     # the bot takes the human Liz's bottom card for WILDFIRE at the start of her turn (False: the human does it by hand)
     action_announce_hold: float = 0.0   # seconds between announcing a bot action in the chat and writing it on the table (0 = say it after, as before; `play` uses 2.0)
     ongoing_hold: float = 0.0      # seconds the bot's ping on a human ONGOING scheme that left play lasts before it moves it (0 = no pause; `play` uses 1.5)
     live_ui: bool = False          # status line, buttons by state and on-screen announcements in the same script
@@ -417,6 +418,7 @@ class Session:
         self.first_turn_pending = False          # the new game's first start-of-turn triggers have not fired yet
         self.start_line: str | None = None      # what the bot Hellboy start-of-turn trigger (ANUNG or DETECTIVE) did, said before the first write
         self.wildfire_scene: dict | None = None  # what the bot's Wildfire did at the turn change, shown at its first write
+        self.human_wildfire: dict | None = None  # the human Liz's Wildfire the bot did at this turn start: {"burning", "hp"}, told once by `_announce_human_start` (transient)
         self.said_returns: set[int] = set()      # cards whose return to the bot's hand the Wildfire scene already announced
         self.limit_waived = False
         self.wildfire_owed: set[int] = set()     # burning cards a forced discard left on the pile this turn: Wildfire returns them to the hand when he picks them up
@@ -604,6 +606,7 @@ class Session:
         if g.turn_no != 1:                        # a later turn change already fired its own triggers: never twice
             return
         if g.turn != self.bot:
+            self._wildfire_take()
             g.start_first_turn()
             return
         before, fx_before = self._snapshot_bot(), bot_effects.snapshot(self)
@@ -3921,6 +3924,60 @@ class Session:
         self._persist()
         self._bot_continue()
 
+    def _wildfire_take(self) -> None:
+        """Called just before the start-of-turn triggers of the turn that begins fire. The human's Liz (WILDFIRE): the bot takes the
+        bottom card of their real deck and lays it face up on their pile, on show `wildfire_hold` seconds, and tells the engine
+        which card it was (`fx.wildfire_card`): the engine then runs the trigger itself (the hit and who takes it, the burning
+        card back to the hand, her move) instead of leaving it to the table. Anything that stops it (`wildfire_auto` off, no deck
+        or pile on the table, a table error) leaves the trigger to the human, as it always was."""
+        g, cfg, fx = self.game, self.cfg, self.game.fx
+        fx.wildfire_turn = fx.wildfire_card = None
+        st = g.players[self.human]
+        if (g.turn != self.human or not cfg.wildfire_auto or not cfg.human_deck_guid or not cfg.human_discard_zone or not st.deck
+                or not any(trig.get("id") == fx_table.WILDFIRE_START for trig in g.hero_def(self.human).triggers)):
+            return
+        try:
+            res = self._w(lua.deck_bottom_to_discard(cfg.human_deck_guid, cfg.human_discard_zone, cfg.human_card_ids,
+                                                     identity=self._identity("human"), zoom=self.zoom(),
+                                                     **self._deck_kw("human")), "cards").result
+        except TABLE_ERRORS + (ValueError, TypeError) as e:
+            self.say(t("wildfire.auto_failed", why=e), ChatKind.WARNING)
+            return
+        res = res if isinstance(res, dict) else {}
+        own = {c.card_id: c for c in st.full_set}
+        moved = [i for i in res.get("moved") or [] if i in own]
+        if res.get("deck") is not True or res.get("zone") is not True or len(moved) != 1:
+            self.say(t("wildfire.auto_failed", why=t("wildfire.why_table")), ChatKind.WARNING)
+            return
+        card = own[moved[0]]
+        first = t("wildfire.discard_burning" if "burning" in card.tags else "wildfire.discard",
+                  liz=self._name(g.hero(self.human)), title=card.title)
+        self.say(first, ChatKind.ABILITY, shown=True)
+        try:
+            for chunk in lua.ascii_text(first):
+                self._w(lua.broadcast(chunk, ChatKind.ABILITY), "misc")
+            self._hold(cfg.wildfire_hold)
+        except TABLE_ERRORS as e:
+            self.say(t("wildfire.show_fail", err=e), ChatKind.WARNING)
+        fx.wildfire_turn, fx.wildfire_card = g.turn_no, card.card_id
+        self.human_wildfire = {"burning": "burning" in card.tags, "hp": {fid: f.hp for fid, f in g.fighters.items()}}
+
+    def _say_human_wildfire(self) -> None:
+        """What is left to the human after the bot did their Wildfire and the engine ran it (`_wildfire_take`): Liz's move, by hand
+        and closed with End action, or that no fighter in her zone was there to burn. A target still to choose says nothing yet."""
+        scene, self.human_wildfire = self.human_wildfire, None
+        g = self.game
+        if scene is None or g.fx.wildfire_turn != g.turn_no or self._paused() is not None:
+            return
+        hero = g.hero(self.human)
+        if scene["burning"]:
+            if all(f.hp == scene["hp"].get(fid, f.hp) for fid, f in g.fighters.items()):
+                self.say(t("wildfire.no_target", liz=self._name(hero)), ChatKind.YOUR_TURN)
+            return
+        move = g.hand_moves.get(hero.fid)
+        if move is not None:
+            self.say(t("wildfire.move_hint", liz=self._name(hero), squares=plural(move["steps"], "noun.space")), ChatKind.YOUR_TURN)
+
     def _wildfire_probe(self) -> dict | None:
         """Called just before the bot's turn starts in the engine: Liz's WILDFIRE discards the bottom card of the deck
         and the result (damage or a move) is decided there. What it will be taken from, to show it on the table."""
@@ -4441,6 +4498,7 @@ class Session:
         self.ability_wait = human_effects.start_of_turn_ability(self)
         if self.ability_wait is not None:
             self.say(t("turn.ability_wait", wait=self.ability_wait), ChatKind.YOUR_TURN)
+        self._say_human_wildfire()
         paused = self._paused()
         if paused is not None and paused[0] == "parked":
             self.say(human_effects.ABILITY_TEXT.get(paused[2].label, paused[2].label).replace("{hero}", self._name(g.hero(self.human))), ChatKind.YOUR_TURN)
@@ -6027,6 +6085,7 @@ class Session:
         """`begin_turn`, except that the permissions of the walks an effect let the human do by hand stay alive: they are settled at
         the next read or at the start of the human's next action (`_begin_action`), never by the turn change."""
         kept = {fid: dict(m) for fid, m in game.hand_moves.items()}
+        self._wildfire_take()
         expired = game.begin_turn()
         self.only_attack_warned = None
         game.hand_moves.update(kept)

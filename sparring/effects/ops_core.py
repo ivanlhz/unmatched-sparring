@@ -197,9 +197,26 @@ def random_discard_alert(picked: list[int], size: int) -> str:
     return line if len(line) <= 64 else t("ops.random_alert_short", which=positions, size=size).upper()
 
 
+def _discard_taken_bottom(run, game, spec) -> None:
+    """The table player's WILDFIRE: the bot already took the bottom card of their real deck and laid it face up on their pile
+    (`Session._wildfire_take`); the engine's copy of that deck is placeholders, so it gives up that very card."""
+    player = run.ctx.owner
+    card_id = game.fx.wildfire_card
+    card = next(c for c in game.players[player].full_set if c.card_id == card_id)
+    table.take_from_deck(game, player, card)
+    game.players[player].discard.append(card)
+    run.flags.setdefault("deck_discards", []).append(card_id)         # the narration: not a hand discard
+    game.fx.deck_discarded.add(card_id)
+    game.fx.emit("card_discarded", player, card, "deck")
+    if "as" in spec:
+        run.bind("cards", spec["as"], [card_id], [player])
+
+
 @op("discard")
 def _discard(run, game, spec):
     sel = spec["cards"]
+    if run.label == table.WILDFIRE_START and game.fx.wildfire_card is not None:
+        return _discard_taken_bottom(run, game, spec)
     if table.hand_pick_is_physical(game, run, sel):
         # the human discards from their own hand at their own choice, at random or all of it: the engine never picks
         # those cards for them (its copy of the hand is placeholders), the table does (`Game.force_discard` -> the

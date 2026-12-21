@@ -51,3 +51,32 @@ def test_a_card_count_outside_the_bounds_is_refused():
     for n in (0, 13, True):
         with pytest.raises(ValueError):
             lua.deck_top_to_discard("abc", n, "def", identity=X_IDENT)
+
+
+to_discard_from_bottom = functools.partial(lua.deck_bottom_to_discard, id_range=X_IDS, identity=X_IDENT)
+
+
+def test_the_bottom_card_lands_above_the_pile_and_its_card_id_comes_back(rt):
+    deck(rt, n=4)
+    pile(rt)
+    out = run(rt, to_discard_from_bottom("deck01", "zone1"))
+    assert out == {"moved": [104], "count": 1, "deck": True, "zone": True}
+    assert rt.eval('getObjectFromGUID("deck01").getQuantity()') == 3
+    assert where(rt, "c4") == (10, 2.0)
+
+
+def test_the_bottom_card_of_a_deck_that_is_not_ours_or_into_a_missing_zone_moves_nothing(rt):
+    deck(rt, n=3)
+    rt.execute("mkobj({guid = 'hdeck', type = 'Deck', cards = {{cid = 201, guid = 'h1', owner = 'h'}}})")
+    assert run(rt, to_discard_from_bottom("hdeck", "zone1")) == {"moved": [], "count": 0, "deck": False, "zone": True}
+    assert run(rt, to_discard_from_bottom("deck01", "nozone")) == {"moved": [], "count": 0, "deck": True, "zone": False}
+    assert rt.eval('getObjectFromGUID("deck01").getQuantity()') == 3
+
+
+def test_the_bottom_card_can_be_shown_as_a_big_copy(rt):
+    deck(rt, n=3)
+    pile(rt)
+    zoom = lua.ZoomSpec(spot=(0.0, 12.0, 0.0), rot=(0.0, 270.0, 0.0), scale=4.0, seconds=6.0)
+    script = to_discard_from_bottom("deck01", "zone1", zoom=zoom)
+    assert "sparringZoom(card)" in script
+    assert run(rt, script)["moved"] == [103]
