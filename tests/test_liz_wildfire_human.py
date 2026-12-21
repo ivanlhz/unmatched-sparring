@@ -220,3 +220,60 @@ def test_a_card_that_may_already_be_on_the_pile_is_never_asked_to_be_taken_again
     assert said(msgs, "la carta del fondo ya pudo llegar a tu pila"), msgs
     assert not said(msgs, "hazlo tu en la mesa como siempre"), msgs
     assert not game.players[1].discard and session.ability_wait is not None
+
+
+def test_the_first_turn_of_a_human_liz_takes_her_bottom_card_writes_the_dial_and_returns_a_burning_card(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Fireball")
+    put_adjacent(game, table, cfg, "hellboy", "liz")
+    hp = game.fighters["hellboy"].hp
+    game.turn_no, session.first_turn_pending = 1, True
+    session._start_first_turn()
+    assert not session.first_turn_pending and table.bottom_moves == 1
+    assert game.fighters["hellboy"].hp == hp - 1 and dial_of(cfg, table, "hellboy") == hp - 1
+    assert card.card_id in table.human_hand and card in game.players[1].hand and not table.human_discard
+
+
+def test_the_first_turn_of_a_human_liz_without_a_burning_card_leaves_the_card_on_the_pile(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    card = set_bottom(game, table, "Feint")
+    game.turn_no, session.first_turn_pending = 1, True
+    session._start_first_turn()
+    assert card.card_id in table.human_discard and card in game.players[1].discard and game.fx.wildfire_card == card.card_id
+
+
+# ---------------------------------------------------------------- the silent fallbacks: the human does it by hand as before
+
+@pytest.mark.parametrize("missing", ["human_deck_guid", "human_discard_zone"])
+def test_without_the_deck_or_the_pile_configured_it_is_left_to_the_human(rig, missing):
+    session, table, game, fake, cfg = rig
+    setattr(session.cfg, missing, None)
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    msgs = end_human_turn(session, table)
+    assert table.bottom_moves == 0 and not table.human_discard
+    assert session.ability_wait is not None and said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo")
+
+
+def test_a_table_deck_that_is_empty_while_the_engines_is_not_leaves_it_to_the_human(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    table.human_deck = []
+    msgs = end_human_turn(session, table)
+    assert table.bottom_moves == 1 and not table.human_discard and game.players[1].deck
+    assert said(msgs, "No pude coger la carta del fondo de tu mazo para Wildfire"), msgs
+    assert session.ability_wait is not None and not game.players[1].discard
+
+
+def test_a_human_who_is_not_liz_is_never_touched(tmp_path):
+    session, table, game, fake, cfg, client = build(
+        tmp_path, "liz-sherman", "hellboy", ("Fireball", "Feint"), table_cls=WildfireTable)
+    try:
+        table.human_deck = [c.card_id for c in game.players[1].deck]
+        end_human_turn(session, table)
+        assert table.bottom_moves == 0 and not table.human_discard
+    finally:
+        client.close()
+        fake.close()

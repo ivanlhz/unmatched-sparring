@@ -418,7 +418,7 @@ class Session:
         self.first_turn_pending = False          # the new game's first start-of-turn triggers have not fired yet
         self.start_line: str | None = None      # what the bot Hellboy start-of-turn trigger (ANUNG or DETECTIVE) did, said before the first write
         self.wildfire_scene: dict | None = None  # what the bot's Wildfire did at the turn change, shown at its first write
-        self.human_wildfire_scene: dict | None = None  # the human Liz's Wildfire the bot did at this turn start: {"burning", "hp"}, told once by `_announce_human_start` (transient)
+        self.human_wildfire_scene: dict | None = None  # the human Liz's Wildfire the bot did at this turn start: {"burning", "target"}, told once by `_announce_human_start` (transient)
         self.said_returns: set[int] = set()      # cards whose return to the bot's hand the Wildfire scene already announced
         self.limit_waived = False
         self.wildfire_owed: set[int] = set()     # burning cards a forced discard left on the pile this turn: Wildfire returns them to the hand when he picks them up
@@ -607,7 +607,17 @@ class Session:
             return
         if g.turn != self.bot:
             self._wildfire_take()
+            hp0, fx_before = {fid: f.hp for fid, f in g.fighters.items()}, bot_effects.snapshot(self)
             g.start_first_turn()
+            if self.human_wildfire_scene is not None:      # the bot did the human Liz's Wildfire: the table shows what the engine did with it
+                try:
+                    fin_fx = self._project_effects(fx_before)
+                    self._flush_table()
+                    fin_fx()
+                    if any(f.hp != hp0[fid] for fid, f in g.fighters.items()):
+                        self._write_dials()
+                except TABLE_ERRORS as e:
+                    self.say(t("turn.late", err=e), ChatKind.WARNING)
             return
         before, fx_before = self._snapshot_bot(), bot_effects.snapshot(self)
         peek.turn_start_bottom(self)
@@ -3966,7 +3976,9 @@ class Session:
         except TABLE_ERRORS as e:
             self.say(t("wildfire.show_fail", err=e), ChatKind.WARNING)
         fx.wildfire_turn, fx.wildfire_card = g.turn_no, card.card_id
-        self.human_wildfire_scene = {"burning": "burning" in card.tags, "hp": {fid: f.hp for fid, f in g.fighters.items()}}
+        liz = g.hero(self.human)
+        target = any(f is not liz and f.alive and f.pos is not None and g.board.share_zone(liz.pos, f.pos) for f in g.fighters.values())
+        self.human_wildfire_scene = {"burning": "burning" in card.tags, "target": target}
 
     def _say_human_wildfire(self) -> None:
         """What is left to the human after the bot did their Wildfire and the engine ran it (`_wildfire_take`): Liz's move, by hand
@@ -3977,7 +3989,7 @@ class Session:
             return
         hero = g.hero(self.human)
         if scene["burning"]:
-            if all(f.hp == scene["hp"].get(fid, f.hp) for fid, f in g.fighters.items()):
+            if not scene["target"]:
                 self.say(t("wildfire.no_target", liz=self._name(hero)), ChatKind.YOUR_TURN)
             return
         move = g.hand_moves.get(hero.fid)
