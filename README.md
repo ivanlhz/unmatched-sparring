@@ -328,7 +328,7 @@ A real search: Information Set Monte Carlo Tree Search (`sparring/search/`), one
 
 ## 7. Roadmap
 
-Statuses come from `features.json`.
+Statuses come from `features.json`; finished features are moved to `features-archive.json`.
 
 ### Done
 
