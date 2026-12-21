@@ -88,7 +88,7 @@ def greedy_defense(game, hand, attacker, target, value: int, worth: Callable) ->
     now = min(game.combat_damage_taken(target, atk), target.hp)
     best, best_gain = None, 0.0
     for c in hand:
-        if not (c.can_defend and c.usable_by(target.name)):
+        if not ((c.can_defend or game.fx.may_defend_with(target.owner, c)) and c.usable_by(target.name)):
             continue
         net = min(game.combat_damage_taken(target, max(0, atk - (c.value or 0))), target.hp)
         gain = (now - net) - 0.3 * worth(c)

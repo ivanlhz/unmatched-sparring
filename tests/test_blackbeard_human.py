@@ -431,3 +431,29 @@ def test_the_bots_give_no_quarter_says_after_the_payment_which_line_the_coin_can
     assert said(msgs, "Give No Quarter: sin efecto"), msgs
     msgs = press(session, table, True)
     assert said(msgs, "Give No Quarter: Hellboy paga 1 doblon del Tesoro para que no se aplique: la accion extra de Blackbeard (Blackbeard tiene 2, el Tesoro 1)"), msgs
+
+
+@with_rig("pandora", "blackbeard", "Hindsight", "Hera's Curiosity", "Forged by Hephaestus", "Offering to the Gods", "Offering to the Gods")
+def test_fearsome_ransom_can_keep_a_defense_and_spend_another_card_as_boost(rig, monkeypatch):
+    from sparring import ai_blackbeard
+    session, table, game, fake, cfg = rig
+    press(session, table, False)
+    put_adjacent(game, table, cfg, "blackbeard", "pandora")
+    set_coins(game, 1, 2, 1)
+    monkeypatch.setattr(ai_blackbeard, "ransom_pays", lambda ai, g, req: True)
+    bot_defends_with(session, game, "Offering to the Gods", monkeypatch)
+    boost = next(c for c in game.players[0].hand if c.title == "Forged by Hephaestus")
+    monkeypatch.setattr(session.ai, "choose_combat_boost", lambda *args: boost)
+    human_hand(table, game, "Fearsome and Calculating", "Give No Quarter")
+    human_attack(session, table, game, "blackbeard", "pandora", "Fearsome and Calculating")
+    click(session, table, Event.REVEAL)
+    assert session.look["mode"] == "pick"
+    target = next(c for c in game.players[0].hand if c.title == "Offering to the Gods")
+    i = session.look["ids"].index(target.card_id) + 1
+    click(session, table, Event.CHOICE, {"i": i})
+    assert boost in game.players[0].discard and boost not in game.players[0].hand
+    assert boost.card_id in session._table_discard()
+    assert boost.card_id not in table.resolve_args["returned"]
+    assert target in game.players[0].hand and coins(game, 1) == (3, 0)
+    assert game.fighters["blackbeard"].hp == 11 and game.fighters["pandora"].hp == 14
+    assert not session.dirty

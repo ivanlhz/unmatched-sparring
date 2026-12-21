@@ -32,7 +32,7 @@ def strike_spots(board, target_pos: int, ranged: bool, reach: int = 0) -> frozen
     return r
 
 
-_boosts_cache: dict[str, tuple[tuple[tuple[int, int], ...], dict[int, int]]] = {}   # hero -> (boost steps by value with their copies, steps per card id)
+_boosts_cache: dict[tuple[str, int, bool], tuple[tuple[tuple[int, int], ...], dict[int, int]]] = {}   # hero -> (boost steps by value with their copies, steps per card id)
 
 
 def boost_reach(game: Game, player: int) -> int:
@@ -42,14 +42,21 @@ def boost_reach(game: Game, player: int) -> int:
     A card that also feeds the hero's maneuver bonus as it lands in the pile (Sinbad's Voyage Home: BOOST 1, and a VOYAGE card in the
     discard adds a space) is worth that much more (`Game.maneuver_bonus` with the card, less without it)."""
     st = game.players[player]
-    by_value = _boosts_cache.get(st.hero_name)
+    if not st.full_set:
+        return 0
+    # The table can shift every CardID of the same hero's deck. The
+    # discard must be matched against the IDs of this deck, not the IDs
+    # of a previous table. The first card identifies the uniform shift.
+    slug = st.hero.slug
+    key = (slug, st.full_set[0].card_id, slug in game.fx.dsl_heroes)
+    by_value = _boosts_cache.get(key)
     if by_value is None:
-        base = game.maneuver_bonus(player)
-        steps = {c.card_id: c.boost + game.maneuver_bonus(player, c) - base for c in st.full_set if c.boost > 0}
+        base = game.maneuver_bonus(player, public=True)
+        steps = {c.card_id: c.boost + game.maneuver_bonus(player, c, public=True) - base for c in st.full_set if c.boost > 0}
         counts: dict[int, int] = {}
         for v in steps.values():
             counts[v] = counts.get(v, 0) + 1
-        by_value = _boosts_cache[st.hero_name] = (tuple(sorted(counts.items(), reverse=True)), steps)
+        by_value = _boosts_cache[key] = (tuple(sorted(counts.items(), reverse=True)), steps)
     by_value, steps = by_value
     played: dict[int, int] = {}
     in_play = game.fx.ongoing_card_id(player)

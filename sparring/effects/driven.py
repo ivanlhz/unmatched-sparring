@@ -24,7 +24,10 @@ def fighter_options(game, owner: int, ops: list, this_fid: str, card_id: int | N
     view = EffectRun([], Ctx(owner=owner, this_fid=this_fid, card_id=card_id))
     for op in walk_ops(ops):
         if op["op"] in _PICKING and "target" in op:          # a player-scoped status picks nobody
-            return fighter_candidates(game, view, op["target"])[0]
+            ctrl = game.controllers.get(owner)
+            ally_only = (op["op"] == "revive" and not getattr(ctrl, "human", False)
+                         and getattr(ctrl, "revive_allies_only", False))
+            return fighter_candidates(game, view, op["target"], only_owner=owner if ally_only else None)[0]
     return []
 
 

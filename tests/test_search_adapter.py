@@ -131,7 +131,8 @@ def test_pending_attack_card_is_sampled_among_legal_attacks(game):
     assert ("defend", None) in moves and ("defend", "Hiss and Slither") in moves and ("defend", "Feint") in moves
 
 
-def test_pending_attack_without_legal_attack_in_public_pool_falls_back(game):
+@pytest.mark.parametrize("from_sample", (False, True))
+def test_pending_attack_without_legal_attack_in_public_pool_falls_back(game, from_sample):
     """Out-of-sync discard: every attack Hellboy can use is already in his discard. It does not blow up and the defense
     is decided against any card of the pool."""
     place(game, medusa=4, hellboy=3, lobster=27, harpy1=20, harpy2=21, harpy3=22)
@@ -142,7 +143,8 @@ def test_pending_attack_without_legal_attack_in_public_pool_falls_back(game):
     st1.deck = st1.deck[3:]
     medusa_hand(game, "Hiss and Slither")
     game.turn, game.actions_left = 1, 1
-    st = EngineState(game, observer=0, pending=("hellboy", "medusa", None))
+    st = EngineState(game, observer=0, pending=("hellboy", "medusa", None),
+                     weights=EvalWeights(hidden_attack=from_sample))
     for seed in range(5):
         sample = st.clone()
         sample.determinize(0, random.Random(seed))

@@ -434,6 +434,39 @@ def test_queen_annes_revenge_defending_is_paid_down_by_the_attacker(bprd):
     assert res.def_value == 3 and b.hp == 13 - 3 and coins(g) == (2, 1)      # two doubloons paid in, then one out for the damage Blackbeard takes
 
 
+def test_search_models_declining_queens_revenge_when_attack_is_too_small(bprd):
+    from sparring.ai_medusa import MedusaAI
+    from sparring.search.adapter import EngineState
+
+    g = mk(bprd, turn=1)
+    g.controllers[1] = MedusaAI(1)
+    set_coins(g, 1, 2)
+    foe, b = pair(g, FOE, "blackbeard")
+    at, df = katana(g), give(g, 0, "Queen Anne's Revenge")
+    sim = EngineState(g, observer=0).game
+    for side in (g, sim):
+        res = side.attack(side.fighters[foe.fid], side.fighters[b.fid], at, df,
+                          values=(2-at.value, 0))
+        assert res.atk_value == 2 and res.def_value == 7
+        assert coins(side) == (1, 2)
+
+
+def test_search_models_paying_more_than_one_coin_to_stop_queens_revenge(bprd):
+    from sparring.ai_medusa import MedusaAI
+    from sparring.search.adapter import EngineState
+
+    g = mk(bprd)
+    g.controllers[1] = MedusaAI(1)
+    set_coins(g, 0, 3)
+    b, foe = pair(g, "blackbeard", FOE)
+    at = give(g, 0, "Queen Anne's Revenge")
+    sim = EngineState(g, observer=1).game
+    for side in (g, sim):
+        res = side.attack(side.fighters[b.fid], side.fighters[foe.fid], at, None)
+        assert res.atk_value == 1
+        assert coins(side) == (3, 0)
+
+
 def test_queen_annes_revenge_effects_cannot_be_cancelled(bprd):
     g = mk(bprd)
     b = g.fighters["blackbeard"]
