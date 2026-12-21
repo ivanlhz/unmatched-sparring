@@ -4456,8 +4456,8 @@ class Session:
         hp0 = {fid: f.hp for fid, f in g.fighters.items()}
         self._attack_announced = None
         g.end_turn()                              # may discard for hand limit: that is also a table debt
-        hurt_at_end = any(f.hp != hp0[fid] for fid, f in g.fighters.items())      # Pact Of Peace hurts who attacked
-        expired = self._begin_turn(g)
+        expired = self._begin_turn(g)             # the human Liz's Wildfire hits here too
+        hurt_at_end = any(f.hp != hp0[fid] for fid, f in g.fighters.items())      # Pact Of Peace hurts who attacked; Wildfire, who burns
         if len(g.players[self.bot].discard) > seen:
             self.say(t("combat.bot_discards", list=self._discard_list(seen, {}, t("cause.hand_limit"))))
         self._mark_dirty()
@@ -4465,7 +4465,8 @@ class Session:
         for n, label in (expired if in_play is None else []):      # a DSL card in play is said by `left_play`
             self.say(t("scheme.expired", label=label, n=n), ChatKind.SCHEME)
         self._say_triggers()                      # your Pact at the end of the bot's turn, before "Your turn"
-        self._announce_human_start()
+        if g.winner is None:
+            self._announce_human_start()
         try:
             fin_fx = self._project_effects(fx_before, cause=t("cause.expired"))   # the bot's form, your ONGOING that expired
             self._flush_table()
@@ -4474,6 +4475,9 @@ class Session:
                 self._write_dials()
         except TABLE_ERRORS as e:
             self.say(t("turn.late", err=e), ChatKind.WARNING)
+        if g.winner is not None:                  # the human Liz's Wildfire killed a fighter at the start of her turn
+            self.say(t("game.over", winner=g.winner))
+            self._game_over_dialog()
 
     def _bot_breath(self) -> None:
         """Pause after a bot action so the table is seen moving step by step and not all at once. It is a Python

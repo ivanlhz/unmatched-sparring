@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import pytest
 
+from sparring.i18n import t
+
 from sparring.tts.ui import Event
 from test_batch import click
 from test_d3_table_effects import FxTable, bot_turn, build, card_ids, human_hand, said
@@ -164,3 +166,38 @@ def test_a_table_that_refuses_the_move_leaves_it_to_the_human(rig, failure):
     assert said(msgs, "No pude coger la carta del fondo de tu mazo para Wildfire"), msgs
     assert session.ability_wait is not None and said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo")
     assert not game.players[1].discard
+
+
+def dial_of(cfg, table, fid):
+    return table.dials[cfg.session_config().dials[fid]]["value"]
+
+
+def test_the_single_target_hit_is_written_to_the_life_dial_and_end_action_finds_no_mismatch(rig):
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    put_adjacent(game, table, cfg, "hellboy", "liz")
+    hp = game.fighters["hellboy"].hp
+    msgs = end_human_turn(session, table)
+    assert game.fighters["hellboy"].hp == hp - 1
+    assert dial_of(cfg, table, "hellboy") == hp - 1, "the table dial follows the Wildfire hit"
+    assert session.dials_written[cfg.session_config().dials["hellboy"]] == hp - 1
+    msgs = click(session, table, Event.END_ACTION)
+    assert not said(msgs, "dial"), msgs
+
+
+def test_a_lethal_wildfire_hit_ends_the_game_with_the_game_over_line_and_no_your_turn(rig, monkeypatch):
+    session, table, game, fake, cfg = rig
+    dialogs = []
+    monkeypatch.setattr(session, "_game_over_dialog", lambda: dialogs.append(game.winner))
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    set_bottom(game, table, "Fireball")
+    put_adjacent(game, table, cfg, "hellboy", "liz")
+    game.fighters["hellboy"].hp = 1
+    table.dials[cfg.session_config().dials["hellboy"]]["value"] = 1
+    session.dials_written[cfg.session_config().dials["hellboy"]] = 1
+    msgs = end_human_turn(session, table)
+    assert game.winner == 1
+    assert said(msgs, t("game.over", winner=1)), msgs
+    assert not said(msgs, "Tu turno."), msgs
+    assert dial_of(cfg, table, "hellboy") == 0 and dialogs == [1]
