@@ -17,6 +17,7 @@ from sparring.heroes import available_heroes, load_hero
 from sparring.play import ConfigError, load_config
 from sparring.session import Session
 from sparring.state import Game
+from sparring.tts.lua import ChatKind
 from sparring.tts import lua, ui
 from sparring.tts.client import TTSClient
 from sparring.tts.hero_table import TTS_DIR
@@ -122,10 +123,10 @@ def test_the_panel_attacker_buttons_come_from_the_humans_fighters(tmp_path, bot,
 
 
 # ---------- a session with any pair ----------
-def build(tmp_path, bot, human):
+def build(tmp_path, bot, human, table_cls=Table):
     cfg = config_for(tmp_path, bot, human)
     scfg = cfg.session_config()
-    table = Table(cfg.nicknames, {fid: g for fid, g in scfg.pieces.items()}, bot_cards=scfg.bot_card_ids[0])
+    table = table_cls(cfg.nicknames, {fid: g for fid, g in scfg.pieces.items()}, bot_cards=scfg.bot_card_ids[0])
     # a piece that changes GUID answers for either one
     table.guid_name = {g: cfg.nicknames[fid] for fid, v in scfg.pieces.items() for g in play.piece_guids(v)}
     fake = FakeTTS(return_value=table)
@@ -154,13 +155,19 @@ def build(tmp_path, bot, human):
     table.bot_deck = [c.card_id for c in game.players[0].full_set if c.card_id not in table.bot_hand]
     session.read_bot_hand()
     session.snap = None
+    if human == "liz-sherman":                # the real deck behind her Wildfire: the last card is the bottom one
+        table.human_deck = [c.card_id for c in game.players[1].deck]
     return session, table, game, fake, cfg, client
 
 
 @pytest.fixture
 def pair(tmp_path, request):
     bot, human = request.param
-    session, table, game, fake, cfg, client = build(tmp_path, bot, human)
+    if human == "liz-sherman":                # imported here: that module imports this one
+        from test_liz_wildfire_human import WildfireTable as table_cls
+    else:
+        table_cls = Table
+    session, table, game, fake, cfg, client = build(tmp_path, bot, human, table_cls)
     yield session, table, game, fake, cfg
     client.close()
     fake.close()
@@ -195,9 +202,17 @@ def test_a_game_with_any_pair_starts_and_the_buttons_cost_what_they_cost_before(
     # test_message_counts; bot Liz's Wildfire acts at the start of her turn (a discard and a move reach the table
     # before her first action, D3): one message more, and one more to read the bottom card of her real deck first
     # (F-LIZ-REAL-BOTTOM: the engine's deck order is not the table's)
+    human_liz = cfg.heroes[1] == "liz-sherman"
     budget = {"maneuver": 1, "end action": 1, "attack": 1, "reveal": 3,
-              "bot turn": 5 if "liz-sherman" in cfg.heroes else 3}      # a human Liz: the bot takes her bottom card (a move and a broadcast) at the turn change
+              "bot turn": 5 if cfg.heroes[0] == "liz-sherman" else 3}
+    if human_liz:
+        # the bot takes the human Liz's bottom card for her Wildfire (the automatic path, `WildfireTable`): a card that is not burning
+        # in this seed costs one message over the plain turn change; `test_liz_wildfire_human` pins the cost of each case
+        assert table.bottom_moves == 1 and not any(m.kind is ChatKind.WARNING for m in session.messages), session.messages
+        budget["bot turn"] = 4
     assert spent.keys() == budget.keys() and all(0 < spent[k] <= budget[k] for k in budget), spent
+    if human_liz:
+        assert spent["bot turn"] == 4, spent
 
 
 @pytest.mark.parametrize("pair", PAIRS, ids=[f"{b}-vs-{h}" for b, h in PAIRS], indirect=True)

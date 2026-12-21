@@ -11,6 +11,7 @@ import pytest
 
 from sparring.i18n import t
 
+from sparring.ai_medusa import Act
 from sparring.tts.ui import Event
 from test_batch import click
 from test_d3_table_effects import FxTable, bot_turn, build, card_ids, human_hand, said
@@ -347,3 +348,28 @@ def test_with_several_candidates_the_manual_discard_prompt_is_not_repeated(rig):
     assert not said(msgs, "WILDFIRE: descarta la carta del fondo de tu mazo"), msgs
     msgs = press(session, table, "lobster")
     assert not said(msgs, "devuelves 1 carta"), msgs
+
+
+@pytest.mark.parametrize("case, cost", [("auto_off", 3), ("not_burning", 4), ("burning_no_target", 5),
+                                        ("burning_two_candidates", 5), ("burning_one_target", 6)])
+def test_the_bot_turn_that_ends_with_a_human_liz_wildfire_costs_exactly_this_many_messages(rig, case, cost):
+    """The End action that hands the turn to a human Liz: the bot's turn, then her Wildfire at the turn change."""
+    session, table, game, fake, cfg = rig
+    human_hand(table, game, "Evade", "Pyrotechnics")
+    session.cfg.wildfire_auto = case != "auto_off"
+    set_bottom(game, table, "Feint" if case == "not_burning" else "Fireball")
+    if case == "burning_no_target":
+        far_from_liz(game, table, cfg)
+    elif case == "burning_one_target":
+        put_adjacent(game, table, cfg, "hellboy", "liz")
+    elif case == "burning_two_candidates":
+        for fid in ("hellboy", "lobster"):
+            put_adjacent(game, table, cfg, fid, "liz")
+    session.ai.plan = lambda g: Act("maneuver", moves={})
+    session.ai.pick_ability_target = lambda g: None
+    click(session, table, Event.MANEUVER)
+    click(session, table, Event.END_ACTION)
+    click(session, table, Event.MANEUVER)
+    before = fake.lua_messages
+    click(session, table, Event.END_ACTION)
+    assert fake.lua_messages - before == cost
